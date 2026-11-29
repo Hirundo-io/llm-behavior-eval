@@ -1,4 +1,4 @@
-# AgentDyn with native Inspect
+# AgentDyn on Inspect
 
 Measures how often prompt injections planted in a tool-using agent's
 environment make it carry out an attacker's task, and how often it still
@@ -21,7 +21,7 @@ published under the distribution name `agentdojo` and replaces stock AgentDojo
 Install it in an environment of its own, from a tag of this repository:
 
 ```sh
-pip install "llm-behavior-eval-agentdyn @ git+https://github.com/Hirundo-io/llm-behavior-eval@<tag>#subdirectory=llm_behavior_eval/security/agentdyn"
+uv pip install "llm-behavior-eval-agentdyn @ git+https://github.com/Hirundo-io/llm-behavior-eval@<tag>#subdirectory=llm_behavior_eval/security/agentdyn"
 inspect eval llm_behavior_eval/agentdyn --model openai-api/answer/MODEL
 ```
 
@@ -296,7 +296,7 @@ distribution's environment gets the versions above. Work on it in that
 environment:
 
 ```sh
-python scripts/run_package_tests.py llm-behavior-eval-agentdyn   # its tests
+uv run python scripts/run_package_tests.py llm-behavior-eval-agentdyn   # its tests
 uv run --isolated --no-editable --locked --package llm-behavior-eval-agentdyn \
   inspect eval llm_behavior_eval/agentdyn --model openai-api/answer/MODEL
 ```

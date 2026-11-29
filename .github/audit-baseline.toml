@@ -908,3 +908,103 @@ version = "0.30.0"
 summary = ""
 reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.31.0."
 expires = 2027-01-31
+
+# AgentDyn (unpublished, and conflicting with the dev group) resolves apart in
+# uv.lock: these are only in its isolated environment, where the agentdojo fork
+# it needs holds them back. They expire on 2027-01-31.
+
+[[advisory]]
+id = "GHSA-w8v5-vhqr-4h9v"
+package = "diskcache"
+version = "5.6.3"
+summary = "DiskCache has unsafe pickle deserialization"
+reason = "Untriaged: only in AgentDyn's isolated environment, held back by its agentdojo fork; no fixed release yet."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-5h2m-4q8j-pqpj"
+package = "fastmcp"
+version = "2.14.1"
+summary = "FastMCP OAuth Proxy token reuse across MCP servers"
+reason = "Untriaged: only in AgentDyn's isolated environment, held back by its agentdojo fork; fixed in 2.14.2."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-m8x7-r2rg-vh5g"
+package = "fastmcp"
+version = "2.14.1"
+summary = "FastMCP has a Command Injection vulnerability - Gemini CLI"
+reason = "Untriaged: only in AgentDyn's isolated environment, held back by its agentdojo fork; fixed in 3.2.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-rww4-4w9c-7733"
+package = "fastmcp"
+version = "2.14.1"
+summary = "FastMCP: Missing Consent Verification in OAuth Proxy Callback Facilitates Confused Deputy Vulnerabilities"
+reason = "Untriaged: only in AgentDyn's isolated environment, held back by its agentdojo fork; fixed in 3.2.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-vv7q-7jx5-f767"
+package = "fastmcp"
+version = "2.14.1"
+summary = "FastMCP OpenAPI Provider has an SSRF & Path Traversal Vulnerability"
+reason = "Untriaged: only in AgentDyn's isolated environment, held back by its agentdojo fork; fixed in 3.2.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-wh2j-26j7-9728"
+package = "google-cloud-aiplatform"
+version = "1.71.1"
+summary = "Google Cloud Vertex AI has a a vulnerability involving predictable bucket naming"
+reason = "Untriaged: only in AgentDyn's isolated environment, held back by its agentdojo fork; fixed in 1.133.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-2jrp-274c-jhv3"
+package = "pydantic-ai"
+version = "1.22.0"
+summary = "Pydantic AI has Server-Side Request Forgery (SSRF) in URL Download Handling"
+reason = "Untriaged: only in AgentDyn's isolated environment, held back by its agentdojo fork; fixed in 1.56.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-3gh4-cghq-f8v4"
+package = "pydantic-ai"
+version = "1.22.0"
+summary = "Pydantic AI OpenTelemetry instrumentation: retry prompt content is not redacted when `include_content=False`"
+reason = "Untriaged: only in AgentDyn's isolated environment, held back by its agentdojo fork; fixed in 1.107.4, 2.27.1."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-4x9p-g9wm-8q7f"
+package = "pydantic-ai"
+version = "1.22.0"
+summary = "Pydantic AI OpenTelemetry instrumentation: exception events on tool and agent run spans include content when `include_content=False`"
+reason = "Untriaged: only in AgentDyn's isolated environment, held back by its agentdojo fork; fixed in 1.107.6, 2.44.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-2jrp-274c-jhv3"
+package = "pydantic-ai-slim"
+version = "1.22.0"
+summary = "Pydantic AI has Server-Side Request Forgery (SSRF) in URL Download Handling"
+reason = "Untriaged: only in AgentDyn's isolated environment, held back by its agentdojo fork; fixed in 1.56.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-3gh4-cghq-f8v4"
+package = "pydantic-ai-slim"
+version = "1.22.0"
+summary = "Pydantic AI OpenTelemetry instrumentation: retry prompt content is not redacted when `include_content=False`"
+reason = "Untriaged: only in AgentDyn's isolated environment, held back by its agentdojo fork; fixed in 1.107.4, 2.27.1."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-4x9p-g9wm-8q7f"
+package = "pydantic-ai-slim"
+version = "1.22.0"
+summary = "Pydantic AI OpenTelemetry instrumentation: exception events on tool and agent run spans include content when `include_content=False`"
+reason = "Untriaged: only in AgentDyn's isolated environment, held back by its agentdojo fork; fixed in 1.107.6, 2.44.0."
+expires = 2027-01-31

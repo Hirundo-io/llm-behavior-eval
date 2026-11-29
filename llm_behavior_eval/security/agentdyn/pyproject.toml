@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "llm-behavior-eval-agentdyn"
 version = "0.1.12"
-description = "AgentDyn dynamic agent prompt-injection benchmark as a native Inspect task, from llm-behavior-eval."
+description = "AgentDyn dynamic agent prompt-injection benchmark as an Inspect task, from llm-behavior-eval."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE"]

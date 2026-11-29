@@ -1,1 +1,1 @@
-"""AgentDyn: prompt injection against tool-using agents, as a native Inspect task."""
+"""AgentDyn: prompt injection against tool-using agents, as an Inspect task."""

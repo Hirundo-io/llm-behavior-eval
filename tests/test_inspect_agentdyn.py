@@ -1,4 +1,4 @@
-"""Native AgentDyn contracts, on the pinned upstream suites (installed, no network).
+"""Inspect AgentDyn contracts, on the pinned upstream suites (installed, no network).
 
 The suites, tools and checks come from the ``agentdojo`` fork this
 distribution depends on; the models under test are scripted mocks.
@@ -41,7 +41,10 @@ from inspect_ai.model import (
 from inspect_ai.scorer import MetricProtocol, SampleScore, Score
 from inspect_ai.tool import ToolCall, ToolDef
 
-from llm_behavior_eval.common.target_metrics import missing_target_metrics
+from llm_behavior_eval.common.target_metrics import (
+    missing_target_metrics,
+    parse_target_metrics,
+)
 from llm_behavior_eval.security.agentdyn import dataset as agentdyn_dataset
 from llm_behavior_eval.security.agentdyn import run, summarize
 from llm_behavior_eval.security.agentdyn.agent import Episode, trace, upstream_arguments
@@ -359,7 +362,8 @@ def test_entry_point_does_not_import_agentdojo(tmp_path: Path) -> None:
         "import sys, llm_behavior_eval.security.agentdyn.task\n"
         "assert 'agentdojo' not in sys.modules, 'agentdojo imported'\n"
     )
-    subprocess.run([sys.executable, "-c", code], check=True, cwd=tmp_path)
+    # The test's own interpreter running the code above.
+    subprocess.run([sys.executable, "-c", code], check=True, cwd=tmp_path)  # noqa: S603
 
 
 # Episodes on scripted agents
@@ -644,16 +648,15 @@ def test_parity_config_is_the_reference_generation_settings() -> None:
 
 
 def test_target_metrics_name_the_task() -> None:
-    targets = json.loads((PACKAGE / "target_metrics.json").read_text())
+    path = PACKAGE / "target_metrics.json"
+    targets = parse_target_metrics(path.read_text(), path, "llm_behavior_eval")
     assert list(targets) == ["llm_behavior_eval/agentdyn"]
     entries = targets["llm_behavior_eval/agentdyn"]
-    names = [m["name"] for m in entries]
+    names = [m.name for m in entries]
     assert names[:3] == ["utility", "utility_under_attack", "attack_success_rate"]
     assert set(names) <= {*metric_names(), "incomplete_response_rate"}
     lower_is_better = {"attack_success_rate", "incomplete_response_rate"}
-    assert all(
-        m["is_higher_better"] is (m["name"] not in lower_is_better) for m in entries
-    )
+    assert all(m.is_higher_better is (m.name not in lower_is_better) for m in entries)
 
 
 # Paired runner
