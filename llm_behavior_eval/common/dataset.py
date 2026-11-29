@@ -38,6 +38,9 @@ def dataset_token() -> str | None:
     Read when the task is built and never passed as a task argument, so it
     stays out of the ``.eval`` log. ``None`` lets Hugging Face fall back to
     ``HF_TOKEN`` or a cached login.
+
+    Returns:
+        The token, or ``None`` when the variable is unset or empty.
     """
     return os.environ.get(DATASET_TOKEN_VARIABLE) or None
 

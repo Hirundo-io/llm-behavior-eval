@@ -1,4 +1,4 @@
-"""Run each native distribution's tests in its own light environment.
+"""Run each workspace member's tests in its own light environment.
 
 For every workspace member with tests (``tests/test_inspect_<leaf>.py``, see
 ``workspace.benchmark_test_files``), runs::
@@ -16,7 +16,7 @@ uv caches a workspace member's wheel by its ``pyproject.toml`` alone, so
 ``--reinstall-package`` rebuilds every member from the working tree each run;
 otherwise an edit to a member's modules or data files would test the old wheel.
 
-Usage: ``python scripts/run_package_tests.py [distribution ...]`` (all by
+Usage: ``uv run python scripts/run_package_tests.py [distribution ...]`` (all by
 default). Extra arguments after ``--`` go to pytest.
 """
 
@@ -81,7 +81,9 @@ def main() -> None:
             continue
         relative = [path.relative_to(ROOT).as_posix() for path in tests]
         print(f"{member.name}: {' '.join(relative)}", flush=True)
-        if subprocess.run(
+        # `uv run ... pytest` (see command()); pytest_args come from this script's
+        # own command line.
+        if subprocess.run(  # noqa: S603
             command(member.name, relative, pytest_args, names), cwd=ROOT
         ).returncode:
             failed.append(member.name)

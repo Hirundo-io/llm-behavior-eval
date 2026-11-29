@@ -20,19 +20,21 @@ outside the copy and checks the log's ``eval.task``, the target metrics, which
 ``llm_behavior_eval/__init__.py`` Python imports (none in ``light``) and that
 the legacy engine stayed unloaded. Dependency versions come from ``uv.lock``.
 
-Usage: ``python scripts/check_installs.py [--group GROUP] [--keep DIR]``.
+Usage: ``uv run python scripts/check_installs.py [--group GROUP] [--keep DIR]``.
 ``--group`` stages the benchmark inside a group (``llm_behavior_eval.<group>``,
 in ``llm_behavior_eval/<group>/example/``) and installs that group's
 distribution with it when the workspace has one.
 """
 
-import argparse
 import json
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Annotated
+
+import typer
 
 from workspace import EXAMPLE, NAMESPACE, ROOT, members, normalize, root
 
@@ -75,7 +77,8 @@ def run(*args: str | Path, cwd: Path = ROOT) -> str:
     Raises:
         SystemExit: The command failed; the message holds its output.
     """
-    result = subprocess.run(
+    # Callers pass this script's own uv and python commands, never outside input.
+    result = subprocess.run(  # noqa: S603
         [str(arg) for arg in args], cwd=cwd, capture_output=True, text=True
     )
     if result.returncode:
@@ -143,6 +146,21 @@ def stage_example(repository: Path, group: str | None) -> Path:
     return target
 
 
+def venv_script(venv: Path, name: str) -> Path:
+    """An executable in a virtual environment, on this platform's layout.
+
+    Args:
+        venv: The environment's directory.
+        name: The executable, without a suffix (``python``, ``inspect``).
+
+    Returns:
+        ``Scripts/<name>.exe`` on Windows, ``bin/<name>`` elsewhere.
+    """
+    if sys.platform == "win32":
+        return venv / "Scripts" / f"{name}.exe"
+    return venv / "bin" / name
+
+
 def check(scenario: str, python: Path, work: Path, expected_file: str | None) -> dict:
     """Run the synthetic task in one environment and check the result.
 
@@ -181,44 +199,11 @@ def check(scenario: str, python: Path, work: Path, expected_file: str | None) ->
     return found
 
 
-def venv_script(venv: Path, name: str) -> Path:
-    """An executable in a virtual environment, on this platform's layout.
-
-    Args:
-        venv: The environment's directory.
-        name: The executable, without a suffix (``python``, ``inspect``).
-
-    Returns:
-        ``Scripts/<name>.exe`` on Windows, ``bin/<name>`` elsewhere.
-    """
-    if sys.platform == "win32":
-        return venv / "Scripts" / f"{name}.exe"
-    return venv / "bin" / name
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--group", help="stage the benchmark in this group")
-    parser.add_argument("--keep", type=Path, help="work here and keep the files")
-    args = parser.parse_args()
-    # Absolute, because the builds run with the repository copy as their working
-    # directory; a relative --keep would send their output elsewhere.
-    work = (args.keep or Path(tempfile.mkdtemp(prefix="check-installs-"))).resolve()
-    work.mkdir(parents=True, exist_ok=True)
-    try:
-        check_all(args, work)
-    finally:
-        # Without --keep, the copies, wheels and environments go even when a
-        # check fails.
-        if args.keep is None:
-            shutil.rmtree(work, ignore_errors=True)
-
-
-def check_all(args: argparse.Namespace, work: Path) -> None:
+def check_all(group: str | None, work: Path) -> None:
     """Build everything in ``work`` and check each install scenario.
 
     Args:
-        args: The command line (``--group``).
+        group: Stage the benchmark in this group (``--group``), or ``None``.
         work: The working directory for copies, builds and environments.
 
     Raises:
@@ -226,7 +211,7 @@ def check_all(args: argparse.Namespace, work: Path) -> None:
     """
     dist = work / "dist"
     repository = copy_repository(work / "repository")
-    example = stage_example(repository, args.group)
+    example = stage_example(repository, group)
     run("uv", "build", "--all-packages", "--out-dir", dist, cwd=repository)
     run("uv", "build", "--out-dir", dist, example, cwd=repository)
     constraints = work / "constraints.txt"
@@ -243,8 +228,8 @@ def check_all(args: argparse.Namespace, work: Path) -> None:
     common = next(m for m in members() if m.name == "llm-behavior-eval-common")
     native = [wheel(common.name), wheel("llm-behavior-eval-example")]
     editable = [repository / common.relative, example]
-    if args.group:
-        name = normalize(f"llm-behavior-eval-{args.group}")
+    if group:
+        name = normalize(f"llm-behavior-eval-{group}")
         for member in members():
             if member.name == name:
                 native.append(wheel(name))
@@ -285,5 +270,27 @@ def check_all(args: argparse.Namespace, work: Path) -> None:
         print(f"{scenario}: {results[scenario]['task']}", flush=True)
 
 
+def main(
+    group: Annotated[
+        str | None, typer.Option(help="Stage the benchmark in this group.")
+    ] = None,
+    keep: Annotated[
+        Path | None, typer.Option(help="Work here and keep the files.")
+    ] = None,
+) -> None:
+    """Install the distributions three ways and check Inspect's task names."""
+    # Absolute, because the builds run with the repository copy as their working
+    # directory; a relative --keep would send their output elsewhere.
+    work = (keep or Path(tempfile.mkdtemp(prefix="check-installs-"))).resolve()
+    work.mkdir(parents=True, exist_ok=True)
+    try:
+        check_all(group, work)
+    finally:
+        # Without --keep, the copies, wheels and environments go even when a
+        # check fails.
+        if keep is None:
+            shutil.rmtree(work, ignore_errors=True)
+
+
 if __name__ == "__main__":
-    main()
+    typer.run(main)

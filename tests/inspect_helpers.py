@@ -1,4 +1,4 @@
-"""Test helpers the native benchmark suites share.
+"""Test helpers the Inspect benchmark suites share.
 
 ``pytest`` puts ``tests/`` on ``sys.path`` (``pythonpath`` in ``pyproject.toml``),
 so import them as ``from inspect_helpers import ...``. Fixtures live in

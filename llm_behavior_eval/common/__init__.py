@@ -1,4 +1,4 @@
-"""Code every native Inspect benchmark here needs, and nothing else.
+"""Code every Inspect benchmark here needs, and nothing else.
 
 Benchmarks are self-contained: each owns its prompts, dataset contract, scorer
 and metrics. This package holds only what they would otherwise copy:

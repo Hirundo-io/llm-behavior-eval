@@ -2,8 +2,8 @@
 
 The root ``pyproject.toml`` is the ``llm-behavior-eval`` distribution (the
 legacy engine) and the workspace root; ``[tool.uv.workspace] members`` lists
-the native distributions, each a directory inside ``llm_behavior_eval/`` that
-holds its package and its ``pyproject.toml`` (see "Packaging" in
+the benchmark distributions and the shared package, each a directory inside
+``llm_behavior_eval/`` that holds its package and its ``pyproject.toml`` (see "Packaging" in
 ``INSPECT_MIGRATION.md``). Tests and the scripts in this directory read the
 layout from here rather than from hard-coded lists, so adding a benchmark
 needs no edit to them.
@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import tomllib
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMESPACE = "llm_behavior_eval"
@@ -57,8 +58,74 @@ def requirement_name(requirement: str) -> str:
     return normalize(match.group(1))
 
 
+class _Table(BaseModel):
+    """A TOML table: the fields this module reads, strictly typed; others ignored."""
+
+    model_config = ConfigDict(extra="ignore", frozen=True, strict=True)
+
+
+class LicenseFile(_Table):
+    """``license = { file = "..." }`` (the root distribution's legacy form)."""
+
+    file: str
+
+
+class Project(_Table):
+    """The ``[project]`` fields this module reads."""
+
+    name: str = Field(min_length=1)
+    version: str = Field(min_length=1)
+    dependencies: list[str] = Field(default_factory=list)
+    optional_dependencies: dict[str, list[str]] = Field(
+        default_factory=dict, alias="optional-dependencies"
+    )
+    entry_points: dict[str, dict[str, str]] = Field(
+        default_factory=dict, alias="entry-points"
+    )
+    license: str | LicenseFile | None = None
+    license_files: list[str] = Field(default_factory=list, alias="license-files")
+
+
+class Setuptools(_Table):
+    """The ``[tool.setuptools]`` fields this module reads.
+
+    ``packages`` is a list for a workspace member (empty for a group
+    distribution) and a ``find`` table for the root, which this module does
+    not read.
+    """
+
+    packages: list[str] | dict[str, Any] = Field(default_factory=list)
+    package_dir: dict[str, str] = Field(default_factory=dict, alias="package-dir")
+
+
+class UvWorkspace(_Table):
+    """``[tool.uv.workspace]``."""
+
+    members: list[str] = Field(default_factory=list)
+
+
+class Uv(_Table):
+    """The ``[tool.uv]`` fields this module reads."""
+
+    workspace: UvWorkspace | None = None
+
+
+class Tool(_Table):
+    """The ``[tool]`` tables this module reads."""
+
+    setuptools: Setuptools = Setuptools()
+    uv: Uv = Uv()
+
+
+class PyProject(_Table):
+    """A ``pyproject.toml``, as far as this module reads it."""
+
+    project: Project
+    tool: Tool = Tool()
+
+
 def load_pyproject(directory: Path) -> dict[str, Any]:
-    """Parse a project's ``pyproject.toml``.
+    """Parse a project's ``pyproject.toml``, without validating it.
 
     Args:
         directory: The project directory.
@@ -74,6 +141,26 @@ def load_pyproject(directory: Path) -> dict[str, Any]:
         return tomllib.load(file)
 
 
+def validate_pyproject(document: dict[str, Any], path: Path) -> PyProject:
+    """The fields of a parsed ``pyproject.toml`` this module reads, validated.
+
+    Args:
+        document: The parsed TOML (``load_pyproject``).
+        path: The file, for the error message.
+
+    Returns:
+        The typed fields.
+
+    Raises:
+        ValueError: A field this module reads is missing or has the wrong type;
+            the message names ``path``.
+    """
+    try:
+        return PyProject.model_validate(document)
+    except ValidationError as error:
+        raise ValueError(f"{path}: {error}") from error
+
+
 @dataclass(frozen=True)
 class Distribution:
     """One distribution of the repository: its directory and ``pyproject.toml``."""
@@ -82,19 +169,30 @@ class Distribution:
 
     @cached_property
     def pyproject(self) -> dict[str, Any]:
+        """The whole parsed ``pyproject.toml``, unvalidated (``config`` is typed)."""
         return load_pyproject(self.path)
 
+    @cached_property
+    def config(self) -> PyProject:
+        """The fields of ``pyproject.toml`` this module reads, validated once.
+
+        Raises:
+            ValueError: The file lacks a field or has the wrong type (see
+                ``validate_pyproject``).
+        """
+        return validate_pyproject(self.pyproject, self.path / "pyproject.toml")
+
     @property
-    def project(self) -> dict[str, Any]:
-        return self.pyproject["project"]
+    def project(self) -> Project:
+        return self.config.project
 
     @property
     def name(self) -> str:
-        return normalize(self.project["name"])
+        return normalize(self.project.name)
 
     @property
     def version(self) -> str:
-        return self.project["version"]
+        return self.project.version
 
     @property
     def relative(self) -> str:
@@ -107,18 +205,18 @@ class Distribution:
         return self.path == ROOT
 
     @property
-    def setuptools(self) -> dict[str, Any]:
-        return self.pyproject.get("tool", {}).get("setuptools", {})
+    def setuptools(self) -> Setuptools:
+        return self.config.tool.setuptools
 
     @property
     def entry_points(self) -> dict[str, str]:
         """This distribution's ``inspect_ai`` entry points (name to value)."""
-        return self.project.get("entry-points", {}).get(ENTRY_POINT_GROUP, {})
+        return self.project.entry_points.get(ENTRY_POINT_GROUP, {})
 
     @property
     def is_metapackage(self) -> bool:
         """A group distribution: no modules, only dependencies on benchmarks."""
-        return self.setuptools.get("packages") == []
+        return self.setuptools.packages == []
 
     @property
     def is_benchmark(self) -> bool:
@@ -126,14 +224,14 @@ class Distribution:
 
     @property
     def packages(self) -> list[str]:
-        """The dotted packages a native distribution lists in ``[tool.setuptools]``.
+        """The dotted packages a workspace member lists in ``[tool.setuptools]``.
 
         The first is the distribution's own package (``llm_behavior_eval.common``
         or ``llm_behavior_eval.[<group>.]<benchmark>``), any others its
         subpackages. Empty for a group distribution and for the root, which
         finds its packages instead.
         """
-        packages = self.setuptools.get("packages", [])
+        packages = self.setuptools.packages
         return list(packages) if isinstance(packages, list) else []
 
     @property
@@ -159,7 +257,7 @@ class Distribution:
         Raises:
             ValueError: No ``package-dir`` entry covers ``package``.
         """
-        mapping = self.setuptools.get("package-dir", {})
+        mapping = self.setuptools.package_dir
         for prefix in sorted(mapping, key=len, reverse=True):
             if package == prefix or package.startswith(f"{prefix}."):
                 rest = package[len(prefix) :].lstrip(".").split(".")
@@ -168,11 +266,14 @@ class Distribution:
 
     @property
     def requirements(self) -> list[str]:
-        return list(self.project.get("dependencies", []))
+        return list(self.project.dependencies)
 
     @property
     def optional_requirements(self) -> dict[str, list[str]]:
-        return dict(self.project.get("optional-dependencies", {}))
+        return {
+            extra: list(requirements)
+            for extra, requirements in self.project.optional_dependencies.items()
+        }
 
 
 def root() -> Distribution:
@@ -185,16 +286,21 @@ def root() -> Distribution:
 
 
 def members() -> list[Distribution]:
-    """The workspace members (every native distribution), in the order listed.
+    """The workspace members (the shared package and every benchmark distribution), in the order listed.
 
     The root is not a member, although every member's directory is inside it;
     a group distribution's directory contains its benchmarks' directories.
 
     Returns:
         One distribution per ``[tool.uv.workspace] members`` entry.
+
+    Raises:
+        ValueError: The root ``pyproject.toml`` has no ``[tool.uv.workspace]``.
     """
-    listed = root().pyproject["tool"]["uv"]["workspace"]["members"]
-    return [Distribution(ROOT / member) for member in listed]
+    workspace = root().config.tool.uv.workspace
+    if workspace is None:
+        raise ValueError(f"{ROOT / 'pyproject.toml'}: no [tool.uv.workspace]")
+    return [Distribution(ROOT / member) for member in workspace.members]
 
 
 def benchmark_test_files(distribution: Distribution) -> list[Path]:
@@ -212,9 +318,3 @@ def benchmark_test_files(distribution: Distribution) -> list[Path]:
     """
     leaves = [package.rsplit(".", 1)[-1] for package in distribution.top_packages]
     return [ROOT / "tests" / f"test_inspect_{leaf}.py" for leaf in leaves]
-
-
-if __name__ == "__main__":
-    # The workspace members' directories, one per line (.devcontainer/setup.sh).
-    for member in members():
-        print(member.path)

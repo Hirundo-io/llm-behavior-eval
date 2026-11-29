@@ -17,9 +17,12 @@ import zipfile
 from pathlib import Path
 
 import pytest
+import typer
 from packaging.requirements import Requirement
 from packaging.version import Version
+from typer.testing import CliRunner
 
+import check_installs
 import run_package_tests
 from check_artifact_licenses import check_artifact, check_directory
 from workspace import (
@@ -36,7 +39,7 @@ from workspace import (
 
 NATIVE = [*members(), Distribution(EXAMPLE)]
 HEAVY = {"torch", "transformers", "vllm", "accelerate", "llm-behavior-eval"}
-"""Requirements a native distribution must not declare: the legacy engine's."""
+"""Requirements a benchmark distribution or the shared package must not declare: the legacy engine's."""
 
 
 def ids(distribution: Distribution) -> str:
@@ -67,9 +70,9 @@ def is_build_output(path: Path) -> bool:
 
 @pytest.mark.parametrize("distribution", NATIVE, ids=ids)
 def test_native_distribution_metadata(distribution: Distribution) -> None:
-    project = distribution.project
+    project = distribution.pyproject["project"]
     assert distribution.name.startswith("llm-behavior-eval-")
-    # Each native distribution's directory is inside the legacy package.
+    # Each workspace member's directory is inside the legacy package.
     assert distribution.path == EXAMPLE or (
         distribution.path.is_relative_to(ROOT / NAMESPACE)
         and distribution.path != ROOT / NAMESPACE
@@ -89,7 +92,7 @@ def test_native_distribution_metadata(distribution: Distribution) -> None:
 
 @pytest.mark.parametrize("distribution", NATIVE, ids=ids)
 def test_native_distribution_licenses(distribution: Distribution) -> None:
-    project = distribution.project
+    project = distribution.pyproject["project"]
     assert isinstance(project["license"], str)
     assert "LICENSE" in project["license-files"]
     for name in project["license-files"]:
@@ -158,7 +161,7 @@ def test_benchmark_distribution(distribution: Distribution) -> None:
     # Inspect loads only entry points named after a task's package prefix.
     assert distribution.entry_points == {NAMESPACE: f"{package}.task"}
     assert (directory / "task.py").is_file()
-    assert (distribution.path / distribution.project["readme"]) == (
+    assert (distribution.path / distribution.pyproject["project"]["readme"]) == (
         directory / "README.md"
     )
     targets = json.loads((directory / "target_metrics.json").read_text())
@@ -208,7 +211,7 @@ def test_workspace_registers_every_member() -> None:
 
 
 def test_root_installs_every_member() -> None:
-    # Installing llm-behavior-eval installs every merged native distribution,
+    # Installing llm-behavior-eval installs every merged benchmark distribution,
     # directly or through a group distribution (or one of its extras).
     by_name = {member.name: member for member in members()}
     reached: set[str] = set()
@@ -228,8 +231,8 @@ def test_root_distribution_is_the_legacy_engine() -> None:
     distribution = root()
     assert distribution.is_root
     assert not distribution.entry_points
-    assert distribution.project["license"] == {"file": "LICENSE"}
-    # The flat layout, shipping only the legacy packages: the native
+    assert distribution.pyproject["project"]["license"] == {"file": "LICENSE"}
+    # The flat layout, shipping only the legacy packages: the Inspect
     # distributions' directories under llm_behavior_eval/ are excluded.
     assert distribution.pyproject["tool"]["setuptools"]["packages"]["find"] == {
         "include": [NAMESPACE, f"{NAMESPACE}.evaluation_utils*"],
@@ -242,7 +245,7 @@ def test_root_distribution_is_the_legacy_engine() -> None:
     package = ROOT / NAMESPACE
     assert (package / "__init__.py").is_file()
     assert not (ROOT / "src").exists()
-    # Every other directory in the package holds native distributions.
+    # Every other directory in the package holds workspace members.
     member_paths = {member.path for member in members()}
     for directory in package.iterdir():
         if not directory.is_dir() or directory.name in {
@@ -285,7 +288,7 @@ def root_is_editable() -> bool:
 @pytest.mark.skipif(not root_is_editable(), reason="needs the editable workspace")
 def test_editable_workspace_imports_the_legacy_package(tmp_path: Path) -> None:
     # From outside the repository, llm_behavior_eval is the legacy regular
-    # package (its __init__ runs), and every native package is found in place
+    # package (its __init__ runs), and every member's package is found in place
     # below it. A member's editable install registers llm_behavior_eval as a
     # namespace; only the root's compat mode keeps the regular package first.
     code = """
@@ -306,7 +309,8 @@ print(json.dumps({
         for package in distribution.packages
     }
     env = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
-    result = subprocess.run(
+    # The test's own interpreter running the code above.
+    result = subprocess.run(  # noqa: S603
         [sys.executable, "-c", code, *packages],
         capture_output=True,
         text=True,
@@ -447,8 +451,9 @@ def test_built_artifacts_carry_their_licenses(tmp_path: Path) -> None:
         # A copy, so the build leaves nothing in the repository.
         copy = tmp_path / source.name
         shutil.copytree(source, copy, ignore=ignore)
-        subprocess.run(
-            ["uv", "build", "--quiet", "--out-dir", str(out), str(copy)],
+        # uv from PATH, building a copy of a workspace member.
+        subprocess.run(  # noqa: S603
+            ["uv", "build", "--quiet", "--out-dir", str(out), str(copy)],  # noqa: S607
             check=True,
             cwd=tmp_path,
         )
@@ -532,3 +537,43 @@ def test_lazy_exports_match_the_type_checking_imports() -> None:
     exports = llm_behavior_eval._EXPORTS  # noqa: SLF001
     assert typed == exports
     assert set(llm_behavior_eval.__all__) == set(exports)
+
+
+def test_install_check_options(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    calls: list[tuple[str | None, Path]] = []
+    monkeypatch.setattr(
+        check_installs, "check_all", lambda group, work: calls.append((group, work))
+    )
+    app = typer.Typer()
+    app.command()(check_installs.main)
+    keep = tmp_path / "keep"
+    result = CliRunner().invoke(app, ["--group", "security", "--keep", str(keep)])
+    assert result.exit_code == 0, result.output
+    assert calls == [("security", keep.resolve())]
+    assert keep.is_dir()  # --keep leaves the work directory in place
+    result = CliRunner().invoke(app, [])
+    assert result.exit_code == 0, result.output
+    group, work = calls[-1]
+    assert group is None
+    assert not work.exists()  # without --keep it is removed
+
+
+@pytest.mark.parametrize(
+    ("project", "message"),
+    [
+        ('name = "x"', r"project\.version\n  Field required"),
+        (
+            'name = "x"\nversion = 1',
+            r"project\.version\n  Input should be a valid string",
+        ),
+        ('name = "x"\nversion = "1"\ndependencies = "y"', r"project\.dependencies"),
+    ],
+)
+def test_pyproject_is_validated_once_with_its_path(
+    tmp_path: Path, project: str, message: str
+) -> None:
+    (tmp_path / "pyproject.toml").write_text(f"[project]\n{project}\n")
+    distribution = Distribution(tmp_path)
+    with pytest.raises(ValueError, match=message) as error:
+        distribution.config  # noqa: B018 (validation runs on first access)
+    assert str(tmp_path / "pyproject.toml") in str(error.value)

@@ -169,7 +169,6 @@ cython_debug/
 
 */results/*
 *.json
-!.devcontainer/devcontainer.json
 !.github/renovate.json
 !.github/renovate-global.json
 # Benchmark-owned report metrics ship with each package (and the synthetic one).
