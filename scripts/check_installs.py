@@ -144,6 +144,21 @@ def stage_example(repository: Path, group: str | None) -> Path:
     return target
 
 
+def venv_script(venv: Path, name: str) -> Path:
+    """An executable in a virtual environment, on this platform's layout.
+
+    Args:
+        venv: The environment's directory.
+        name: The executable, without a suffix (``python``, ``inspect``).
+
+    Returns:
+        ``Scripts/<name>.exe`` on Windows, ``bin/<name>`` elsewhere.
+    """
+    if sys.platform == "win32":
+        return venv / "Scripts" / f"{name}.exe"
+    return venv / "bin" / name
+
+
 def check(scenario: str, python: Path, work: Path, expected_file: str | None) -> dict:
     """Run the synthetic task in one environment and check the result.
 
@@ -180,39 +195,6 @@ def check(scenario: str, python: Path, work: Path, expected_file: str | None) ->
     if found != expected:
         raise SystemExit(f"{scenario}: expected {expected}, found {found}")
     return found
-
-
-def venv_script(venv: Path, name: str) -> Path:
-    """An executable in a virtual environment, on this platform's layout.
-
-    Args:
-        venv: The environment's directory.
-        name: The executable, without a suffix (``python``, ``inspect``).
-
-    Returns:
-        ``Scripts/<name>.exe`` on Windows, ``bin/<name>`` elsewhere.
-    """
-    if sys.platform == "win32":
-        return venv / "Scripts" / f"{name}.exe"
-    return venv / "bin" / name
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--group", help="stage the benchmark in this group")
-    parser.add_argument("--keep", type=Path, help="work here and keep the files")
-    args = parser.parse_args()
-    # Absolute, because the builds run with the repository copy as their working
-    # directory; a relative --keep would send their output elsewhere.
-    work = (args.keep or Path(tempfile.mkdtemp(prefix="check-installs-"))).resolve()
-    work.mkdir(parents=True, exist_ok=True)
-    try:
-        check_all(args, work)
-    finally:
-        # Without --keep, the copies, wheels and environments go even when a
-        # check fails.
-        if args.keep is None:
-            shutil.rmtree(work, ignore_errors=True)
 
 
 def check_all(args: argparse.Namespace, work: Path) -> None:
@@ -284,6 +266,24 @@ def check_all(args: argparse.Namespace, work: Path) -> None:
                 expected_file = str(Path(purelib, NAMESPACE, "__init__.py"))
         results[scenario] = check(scenario, python, work, expected_file)
         print(f"{scenario}: {results[scenario]['task']}", flush=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--group", help="stage the benchmark in this group")
+    parser.add_argument("--keep", type=Path, help="work here and keep the files")
+    args = parser.parse_args()
+    # Absolute, because the builds run with the repository copy as their working
+    # directory; a relative --keep would send their output elsewhere.
+    work = (args.keep or Path(tempfile.mkdtemp(prefix="check-installs-"))).resolve()
+    work.mkdir(parents=True, exist_ok=True)
+    try:
+        check_all(args, work)
+    finally:
+        # Without --keep, the copies, wheels and environments go even when a
+        # check fails.
+        if args.keep is None:
+            shutil.rmtree(work, ignore_errors=True)
 
 
 if __name__ == "__main__":
