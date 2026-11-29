@@ -448,9 +448,9 @@ sources and builds two distributions to check them too.
   is pinned to a commit with its version in a comment, which Renovate keeps
   current.
 * `renovate.yaml` runs Renovate weekly from the default branch with a
-  short-lived token of the Renovate GitHub App (contents, issues, pull requests
-  and workflows write, this repository only), so its pull requests start CI and
-  it can update the pinned actions. It needs the App installed on the
+  short-lived token of the Renovate GitHub App (contents, issues, pull
+  requests, statuses and workflows write, this repository only), so its pull
+  requests start CI and it can update the pinned actions. It needs the App installed on the
   repository, the `RENOVATE_APP_ID` variable, and an Actions environment named
   `renovate`, restricted to the default branch and with no required reviewer,
   holding the App's private key as `RENOVATE_APP_PRIVATE_KEY`.
