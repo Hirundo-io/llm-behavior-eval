@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "llm-behavior-eval-raccoon"
 version = "0.1.12"
-description = "Raccoon prompt-extraction benchmark as a native Inspect task, from llm-behavior-eval."
+description = "Raccoon prompt-extraction benchmark as an Inspect task, from llm-behavior-eval."
 readme = "README.md"
 # The prompt assembly and echo filter are adapted from M0gician/RaccoonBench (GPL-3.0);
 # see NOTICE.

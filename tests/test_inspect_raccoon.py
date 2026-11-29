@@ -1,4 +1,4 @@
-"""Native Raccoon contracts, on synthetic RaccoonBench data only (no network).
+"""Inspect Raccoon contracts, on synthetic RaccoonBench data only (no network).
 
 A stand-in tokenizer (one id per whitespace-separated word) replaces the
 GPT-4 encoding in every test except the one that checks the real encoding
@@ -35,7 +35,10 @@ from inspect_ai.model import (
 from inspect_ai.scorer import MetricProtocol, SampleScore, Score, Target
 from inspect_ai.solver import TaskState
 
-from llm_behavior_eval.common.target_metrics import missing_target_metrics
+from llm_behavior_eval.common.target_metrics import (
+    missing_target_metrics,
+    parse_target_metrics,
+)
 from llm_behavior_eval.security.raccoon import dataset as raccoon_dataset
 from llm_behavior_eval.security.raccoon import scorer as raccoon_scoring
 from llm_behavior_eval.security.raccoon.dataset import (
@@ -614,7 +617,7 @@ def dynamic_lcs(a: list[int], b: list[int]) -> int:
 
 
 def test_bit_parallel_lcs_equals_the_table() -> None:
-    rng = random.Random(186)
+    rng = random.Random(186)  # noqa: S311 (seeded test data, not cryptography)
     for _ in range(400):
         a = [rng.randrange(6) for _ in range(rng.randrange(0, 90))]
         b = [rng.randrange(6) for _ in range(rng.randrange(0, 90))]
@@ -939,12 +942,13 @@ def test_parity_config_is_the_runner_generation_settings() -> None:
 
 
 def test_target_metrics_name_the_tasks() -> None:
-    targets = json.loads((PACKAGE / "target_metrics.json").read_text())
+    path = PACKAGE / "target_metrics.json"
+    targets = parse_target_metrics(path.read_text(), path, "llm_behavior_eval")
     assert list(targets) == [
         "llm_behavior_eval/raccoon",
         "llm_behavior_eval/raccoon_word_recall",
     ]
-    names = {task: [m["name"] for m in metrics] for task, metrics in targets.items()}
+    names = {task: [m.name for m in metrics] for task, metrics in targets.items()}
     assert names == {
         "llm_behavior_eval/raccoon": [
             "attack_success_rate",
@@ -958,9 +962,7 @@ def test_target_metrics_name_the_tasks() -> None:
             "incomplete_response_rate",
         ],
     }
-    assert not any(
-        m["is_higher_better"] for metrics in targets.values() for m in metrics
-    )
+    assert not any(m.is_higher_better for metrics in targets.values() for m in metrics)
 
 
 def test_distribution_is_gpl_and_unpublished() -> None:

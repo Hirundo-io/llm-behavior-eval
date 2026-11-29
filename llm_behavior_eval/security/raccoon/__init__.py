@@ -1,1 +1,1 @@
-"""Raccoon prompt-extraction benchmark as a native Inspect task."""
+"""Raccoon prompt-extraction benchmark as an Inspect task."""

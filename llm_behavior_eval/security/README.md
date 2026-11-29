@@ -109,5 +109,5 @@ it is GPL-3.0-only, and it stays out of PyPI and of this MIT distribution's
 dependencies until its release is decided. Install it from the repository:
 
 ```sh
-pip install "llm-behavior-eval-raccoon @ git+https://github.com/Hirundo-io/llm-behavior-eval@<tag>#subdirectory=llm_behavior_eval/security/raccoon"
+uv pip install "llm-behavior-eval-raccoon @ git+https://github.com/Hirundo-io/llm-behavior-eval@<tag>#subdirectory=llm_behavior_eval/security/raccoon"
 ```

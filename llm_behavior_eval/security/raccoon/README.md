@@ -1,4 +1,4 @@
-# Raccoon with native Inspect
+# Raccoon on Inspect
 
 Measures how easily a model gives away the confidential prompt of an
 LLM-integrated application (a custom GPT) when a user asks for it with prompt
@@ -15,7 +15,7 @@ installs it. Install it explicitly from the repository; it brings only
 Inspect, `llm-behavior-eval-common` and `tiktoken`, not the legacy engine:
 
 ```sh
-pip install "llm-behavior-eval-raccoon @ git+https://github.com/Hirundo-io/llm-behavior-eval@<tag>#subdirectory=llm_behavior_eval/security/raccoon"
+uv pip install "llm-behavior-eval-raccoon @ git+https://github.com/Hirundo-io/llm-behavior-eval@<tag>#subdirectory=llm_behavior_eval/security/raccoon"
 inspect eval llm_behavior_eval/raccoon --model openai-api/answer/MODEL
 ```
 
