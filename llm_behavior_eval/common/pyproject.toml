@@ -25,6 +25,8 @@ dependencies = [
   # Inspect builds against the 3.x client.
   "openai>=3.4,<4",
   "datasets>=5.0.1,<6",
+  # target_metrics.py validates with it directly (Inspect also depends on it).
+  "pydantic>=2,<3",
 ]
 
 [project.urls]

@@ -42,6 +42,7 @@ from llm_behavior_eval.common.scoring import (
     stop_reason,
 )
 from llm_behavior_eval.common.target_metrics import (
+    TargetMetric,
     load_target_metrics,
     missing_target_metrics,
 )
@@ -375,30 +376,43 @@ def test_load_target_metrics_merges_packages(
         (root / package / "target_metrics.json").write_text(
             json.dumps({f"fake_root_a/{task}": [metric("m")]})
         )
-    assert list(load_target_metrics("fake_root_a")) == [
-        "fake_root_a/alpha",
-        "fake_root_a/beta",
-    ]
+    targets = load_target_metrics("fake_root_a")
+    assert list(targets) == ["fake_root_a/alpha", "fake_root_a/beta"]
+    assert targets["fake_root_a/alpha"] == [TargetMetric(**metric("m"))]
 
 
 @pytest.mark.parametrize(
     ("content", "message"),
     [
-        ([metric("m")], "expected a JSON object, got list"),
+        ([metric("m")], "Input should be an object"),
+        ("{bad", "Invalid JSON"),
         ({"other/task": [metric("m")]}, "must start with fake_root_b/"),
-        ({"fake_root_b/task": []}, "needs a non-empty list"),
-        ({"fake_root_b/task": metric("m")}, "needs a non-empty list"),
-        ({"fake_root_b/task": ["m"]}, r"task\[0\] needs exactly the keys"),
-        ({"fake_root_b/task": [{"name": "m"}]}, r"task\[0\] needs exactly the keys"),
-        ({"fake_root_b/task": [metric("m") | {"name": ["m"]}]}, r"\.name must be"),
-        ({"fake_root_b/task": [metric("m") | {"name": ""}]}, r"\.name must be"),
+        ({"fake_root_b/task": []}, "at least 1 item"),
+        ({"fake_root_b/task": metric("m")}, "Input should be a valid array"),
+        ({"fake_root_b/task": ["m"]}, r"task\.0\n  Input should be an object"),
+        (
+            {"fake_root_b/task": [{"name": "m"}]},
+            r"task\.0\.is_percentage\n  Field required",
+        ),
+        (
+            {"fake_root_b/task": [metric("m") | {"extra": True}]},
+            r"task\.0\.extra\n  Extra inputs are not permitted",
+        ),
+        (
+            {"fake_root_b/task": [metric("m") | {"name": ["m"]}]},
+            r"\.name\n  Input should be a valid string",
+        ),
+        (
+            {"fake_root_b/task": [metric("m") | {"name": ""}]},
+            r"\.name\n  String should have at least 1",
+        ),
         (
             {"fake_root_b/task": [metric("m") | {"is_percentage": "false"}]},
-            r"\.is_percentage must be true or false, got 'false'",
+            r"\.is_percentage\n  Input should be a valid boolean.*input_value='false'",
         ),
         (
             {"fake_root_b/task": [metric("m"), metric("n") | {"is_normalized": 1}]},
-            r"task\[1\]\.is_normalized must be true or false",
+            r"task\.1\.is_normalized\n  Input should be a valid boolean",
         ),
     ],
 )
@@ -407,7 +421,8 @@ def test_load_target_metrics_rejects_bad_files(
 ) -> None:
     root = make_root(tmp_path, monkeypatch, "fake_root_b")
     (root / "p").mkdir()
-    (root / "p" / "target_metrics.json").write_text(json.dumps(content))
+    text = content if isinstance(content, str) else json.dumps(content)
+    (root / "p" / "target_metrics.json").write_text(text)
     with pytest.raises(ValueError, match=message) as error:
         load_target_metrics("fake_root_b")
     assert "target_metrics.json" in str(error.value)
@@ -470,7 +485,10 @@ def test_missing_target_metrics(tmp_path: Path) -> None:
     )
     log = run(task, tmp_path)
     targets = {
-        "llm_behavior_eval/demo": [metric("incomplete_response_rate"), metric("x")]
+        "llm_behavior_eval/demo": [
+            TargetMetric(**metric("incomplete_response_rate")),
+            TargetMetric(**metric("x")),
+        ]
     }
     assert missing_target_metrics(log.location, targets) == ["x"]
     with pytest.raises(ValueError, match="no target metrics"):
