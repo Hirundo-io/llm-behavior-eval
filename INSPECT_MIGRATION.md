@@ -412,9 +412,11 @@ sources and builds two distributions to check them too.
   --strict`, the license check, and the install matrix
   (`scripts/check_installs.py`).
 * `pyrefly.yaml` runs the locked pyrefly; `ruff.yaml` is unchanged.
-* `vulnerability-scan.yaml`: pip-audit of the installed workspace, `uv audit`
-  of `uv.lock` (reporting only, until the lock's known advisories are
-  triaged), and zizmor on the workflows, with no ignores. Every action
+* `vulnerability-scan.yaml`: a blocking audit of every package in `uv.lock`
+  against OSV (`scripts/audit_dependencies.py`, running `uv audit`), which
+  fails on any advisory `.github/audit-baseline.toml` doesn't accept and on an
+  expired baseline entry (each has an ID, package, reason and expiry date), and
+  zizmor on the workflows, with no ignores. Every action
   is pinned to a commit with its version in a comment, which Renovate keeps
   current.
 * `renovate.yaml` runs Renovate weekly from the default branch with a
