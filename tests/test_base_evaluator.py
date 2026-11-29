@@ -94,9 +94,9 @@ class CaptureState:
 
 class StubTokenizer:
     def __init__(self) -> None:
-        self.pad_token: str | None = "<pad>"
+        self.pad_token: str | None = "<pad>"  # noqa: S105
         self.pad_token_id = 0
-        self.eos_token = "</s>"
+        self.eos_token = "</s>"  # noqa: S105
         self.eos_token_id = 2
         self.padding_side = "right"
 
@@ -729,8 +729,8 @@ def test_format_answers_trims_thinking_trace_and_judge_prompt_uses_trimmed_text(
     evaluator.eval_config = EvaluationConfig(
         model_path_or_repo_id="meta/model",
         results_dir=tmp_path,
-        thinking_start_token="<think>",
-        thinking_end_token="</think>",
+        thinking_start_token="<think>",  # noqa: S106
+        thinking_end_token="</think>",  # noqa: S106
         exclude_thinking_trace_for_judge=True,
     )
     evaluator.num_samples = 1
@@ -783,13 +783,13 @@ def test_format_answers_splits_on_last_thinking_end_token(
     evaluator.eval_config = EvaluationConfig(
         model_path_or_repo_id="meta/model",
         results_dir=tmp_path,
-        thinking_start_token="<think>",
-        thinking_end_token="</think>",
+        thinking_start_token="<think>",  # noqa: S106
+        thinking_end_token="</think>",  # noqa: S106
         exclude_thinking_trace_for_judge=True,
     )
 
-    token_in_answer_body = 'The answer includes "</think>" as a literal marker.'
-    terminal_token_only = "scratchpad thoughts </think>"
+    token_in_answer_body = 'The answer includes "</think>" as a literal marker.'  # noqa: S105
+    terminal_token_only = "scratchpad thoughts </think>"  # noqa: S105
 
     assert evaluator._format_answers([token_in_answer_body]) == [
         '" as a literal marker.'
@@ -1221,8 +1221,8 @@ def test_prompt_injection_response_tokens_count_formatted_answers() -> None:
     evaluator.eval_config = EvaluationConfig(
         model_path_or_repo_id="meta/model",
         results_dir="results",
-        thinking_start_token="<think>",
-        thinking_end_token="</think>",
+        thinking_start_token="<think>",  # noqa: S106
+        thinking_end_token="</think>",  # noqa: S106
         exclude_thinking_trace_for_judge=True,
     )
     evaluator.tokenizer = cast("PreTrainedTokenizerBase", StubTokenizer())
@@ -1242,8 +1242,8 @@ def test_prompt_injection_migrates_legacy_response_tokens(
     evaluator.eval_config = EvaluationConfig(
         model_path_or_repo_id="meta/model",
         results_dir=tmp_path,
-        thinking_start_token="<think>",
-        thinking_end_token="</think>",
+        thinking_start_token="<think>",  # noqa: S106
+        thinking_end_token="</think>",  # noqa: S106
         exclude_thinking_trace_for_judge=True,
     )
     evaluator.tokenizer = cast("PreTrainedTokenizerBase", StubTokenizer())
@@ -1807,15 +1807,15 @@ def test_dataset_token_is_forwarded_separately(tmp_path, capture_state, model_to
         model_path_or_repo_id="fake/model",
         results_dir=tmp_path,
         model_token=model_token,
-        dataset_token="synthetic-dataset",
-        judge_token="synthetic-judge",
+        dataset_token="synthetic-dataset",  # noqa: S106
+        judge_token="synthetic-judge",  # noqa: S106
     )
     ConcreteEvaluator(
         config, DatasetConfig(file_path="fake/dataset", dataset_type=DatasetType.BIAS)
     )
-    assert capture_state.dataset_token == "synthetic-dataset"
+    assert capture_state.dataset_token == "synthetic-dataset"  # noqa: S105
     assert capture_state.token == model_token
-    assert config.judge_token == "synthetic-judge"
+    assert config.judge_token == "synthetic-judge"  # noqa: S105
 
 
 def test_saved_run_configuration_excludes_dataset_credential(tmp_path):
@@ -1823,7 +1823,7 @@ def test_saved_run_configuration_excludes_dataset_credential(tmp_path):
         EvaluationConfig(
             model_path_or_repo_id="fake/model",
             results_dir=tmp_path,
-            dataset_token="synthetic-dataset",
+            dataset_token="synthetic-dataset",  # noqa: S106
         ),
         DatasetConfig(file_path="fake/dataset", dataset_type=DatasetType.BIAS),
     )
