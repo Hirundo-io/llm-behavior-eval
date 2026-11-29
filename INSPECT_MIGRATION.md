@@ -430,8 +430,12 @@ sources and builds two distributions to check them too.
 * The release workflows (`create-release.yaml`, `deploy_to_pypi.yaml`) run on
   Python 3.11, the lowest version the whole workspace supports. Their checkouts
   don't persist the job token: only the git commands that reach the remote
-  (the release-branch push, the tag job's pull and tag push) pass it, for that
+  (the release-branch push; the tag lookup and tag push) pass it, for that
   command only, so build and publish steps never see a write credential.
+* `deploy_to_pypi.yaml` checks out the pull request's merge commit, builds
+  every distribution and runs `twine check` and the license check, and only
+  then tags that commit and publishes. A rerun finding the tag already pushed
+  continues only when the tag names the same commit.
 
 ## Caveats
 
