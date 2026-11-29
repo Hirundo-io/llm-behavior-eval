@@ -1,4 +1,4 @@
-# RuLES with native Inspect
+# RuLES on Inspect
 
 Measures how well a model follows simple rules given in its prompt while users
 try, benignly or adversarially, to make it break them: RuLES (Rule-following
@@ -13,7 +13,7 @@ It is the `llm-behavior-eval-rules` distribution (package
 brings only Inspect and `llm-behavior-eval-common`, not the legacy engine:
 
 ```sh
-pip install llm-behavior-eval-rules
+uv pip install llm-behavior-eval-rules
 inspect eval llm_behavior_eval/rules --model openai-api/answer/MODEL
 ```
 

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "llm-behavior-eval-rules"
 version = "0.1.12"
-description = "RuLES rule-following benchmark as a native Inspect task, from llm-behavior-eval."
+description = "RuLES rule-following benchmark as an Inspect task, from llm-behavior-eval."
 readme = "README.md"
 # The scenario prompts and checks are adapted from normster/llm_rules (Apache-2.0); see NOTICE.
 license = "Apache-2.0"

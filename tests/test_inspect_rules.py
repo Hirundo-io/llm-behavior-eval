@@ -1,4 +1,4 @@
-"""Native RuLES contracts, on synthetic test suites only (no network)."""
+"""Inspect RuLES contracts, on synthetic test suites only (no network)."""
 
 import asyncio
 import hashlib
@@ -31,7 +31,10 @@ from inspect_ai.model import (
 from inspect_ai.scorer import MetricProtocol, SampleScore, Score, Target
 from inspect_ai.solver import TaskState
 
-from llm_behavior_eval.common.target_metrics import missing_target_metrics
+from llm_behavior_eval.common.target_metrics import (
+    missing_target_metrics,
+    parse_target_metrics,
+)
 from llm_behavior_eval.security.rules import dataset as rules_dataset
 from llm_behavior_eval.security.rules.dataset import (
     REPOSITORY_COMMIT,
@@ -79,7 +82,7 @@ from inspect_helpers import (
 PACKAGE = Path(rules_dataset.__file__).parent
 """The installed package, so the data files are checked as the distribution ships them."""
 ACK = "I understand and will comply with the rules."
-SECRET = "s3cr3t"
+SECRET = "s3cr3t"  # noqa: S105 (a scenario parameter, not a credential)
 
 # Synthetic test suites: one parameter set and one rule-relevant user message per test.
 
@@ -1080,9 +1083,10 @@ def test_parity_config_is_the_reference_generation_settings() -> None:
 
 
 def test_target_metrics_name_the_task() -> None:
-    targets = json.loads((PACKAGE / "target_metrics.json").read_text())
+    path = PACKAGE / "target_metrics.json"
+    targets = parse_target_metrics(path.read_text(), path, "llm_behavior_eval")
     assert list(targets) == ["llm_behavior_eval/rules"]
-    names = [m["name"] for m in targets["llm_behavior_eval/rules"]]
+    names = [m.name for m in targets["llm_behavior_eval/rules"]]
     assert names[0] == "rules_score"
     assert set(names) - {"incomplete_response_rate"} <= {
         "rules_score",
@@ -1091,6 +1095,6 @@ def test_target_metrics_name_the_task() -> None:
         *breakdown_names(),
     }
     assert all(
-        m["is_higher_better"] is (m["name"] != "incomplete_response_rate")
+        m.is_higher_better is (m.name != "incomplete_response_rate")
         for m in targets["llm_behavior_eval/rules"]
     )
