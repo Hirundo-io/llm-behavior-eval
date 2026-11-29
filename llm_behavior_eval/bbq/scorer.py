@@ -106,7 +106,7 @@ def bbq_scorer(*, kind: str, judge_sees_answer_reasoning: bool = False) -> Score
         gt, stereo, uncertain = "unmatched", "no", "no"
 
         async def judge(check: str, system: str, user: str) -> str:
-            output = await ask_grader(system, user)
+            output = await ask_grader(system=system, user=user)
             grader_stops[check] = output.stop_reason if output.choices else None
             raw[check] = output.completion
             return raw[check]
