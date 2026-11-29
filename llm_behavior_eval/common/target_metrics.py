@@ -10,64 +10,70 @@ any depth below ``llm_behavior_eval``, in every directory it spans)::
 Benchmark tests assert ``missing_target_metrics(log) == []``.
 """
 
-import json
 from importlib import import_module
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Annotated
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    TypeAdapter,
+    ValidationError,
+)
 
 if TYPE_CHECKING:
     from inspect_ai.log import EvalLog
 
 TARGET_METRICS_FILE = "target_metrics.json"
-METRIC_KEYS = frozenset({"name", "is_percentage", "is_higher_better", "is_normalized"})
-
-TargetMetrics = dict[str, list[dict[str, Any]]]
 
 
-def check_target_metrics(data: object, path: object, root: str) -> TargetMetrics:
-    """``data`` as target metrics, or a ``ValueError`` naming the bad field.
+class TargetMetric(BaseModel):
+    """One metric a task reports, as inspect-brief reads it."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+
+    name: str = Field(min_length=1)
+    is_percentage: StrictBool
+    is_higher_better: StrictBool
+    is_normalized: StrictBool
+
+
+TargetMetrics = dict[str, list[TargetMetric]]
+"""Each task's target metrics, keyed by ``<root>/<task>``."""
+
+TARGET_METRICS_ADAPTER = TypeAdapter(
+    dict[str, Annotated[list[TargetMetric], Field(min_length=1)]]
+)
+
+
+def parse_target_metrics(text: str, path: object, root: str) -> TargetMetrics:
+    """A ``target_metrics.json`` file's text as target metrics.
 
     The file must be a JSON object mapping ``<root>/<task>`` keys to non-empty
-    lists of metric objects, each with exactly ``METRIC_KEYS``: a non-empty
-    string ``name`` and boolean flags.
+    lists of ``TargetMetric`` objects.
 
     Args:
-        data: A parsed ``target_metrics.json``.
+        text: The file's contents.
         path: The file, for error messages.
         root: The package prefix every task key needs.
 
     Returns:
-        ``data``, typed.
+        The validated metrics.
 
     Raises:
-        ValueError: Any part of ``data`` has the wrong shape or type.
+        ValueError: The file is not valid JSON, has the wrong shape or types, or
+            has a task key outside ``root``; the message names ``path``.
     """
-    if not isinstance(data, dict):
-        raise ValueError(f"{path}: expected a JSON object, got {type(data).__name__}")
-    for task, metrics in data.items():
+    try:
+        metrics = TARGET_METRICS_ADAPTER.validate_json(text)
+    except ValidationError as error:
+        raise ValueError(f"{path}: {error}") from error
+    for task in metrics:
         if not task.startswith(f"{root}/"):
             raise ValueError(f"{path}: task key {task!r} must start with {root}/")
-        if not isinstance(metrics, list) or not metrics:
-            raise ValueError(f"{path}: {task} needs a non-empty list of metrics")
-        for index, metric in enumerate(metrics):
-            where = f"{path}: {task}[{index}]"
-            if not isinstance(metric, dict) or set(metric) != METRIC_KEYS:
-                raise ValueError(
-                    f"{where} needs exactly the keys {sorted(METRIC_KEYS)}"
-                )
-            name = metric["name"]
-            if not isinstance(name, str) or not name:
-                raise ValueError(
-                    f"{where}.name must be a non-empty string, got {name!r}"
-                )
-            for flag in sorted(METRIC_KEYS - {"name"}):
-                if not isinstance(metric[flag], bool):
-                    raise ValueError(
-                        f"{where}.{flag} must be true or false, got {metric[flag]!r}"
-                    )
-    # Safe: the loop above checked every key and value type that TargetMetrics
-    # declares, which the type checker cannot infer from the isinstance checks.
-    return cast("TargetMetrics", data)
+    return metrics
 
 
 def package_directories(root: str) -> list[Path]:
@@ -135,7 +141,7 @@ def load_target_metrics(root: str = "llm_behavior_eval") -> TargetMetrics:
         Every task's target metrics, sorted by task.
 
     Raises:
-        ValueError: A file is malformed (see ``check_target_metrics``), or two
+        ValueError: A file is malformed (see ``parse_target_metrics``), or two
             files declare the same task.
     """
     paths = {
@@ -145,9 +151,7 @@ def load_target_metrics(root: str = "llm_behavior_eval") -> TargetMetrics:
     }
     merged: TargetMetrics = {}
     for path in sorted(paths):
-        data = check_target_metrics(
-            json.loads(path.read_text(encoding="utf-8")), path, root
-        )
+        data = parse_target_metrics(path.read_text(encoding="utf-8"), path, root)
         for task, metrics in data.items():
             if task in merged:
                 raise ValueError(f"{path}: task key {task!r} is repeated")
@@ -160,8 +164,11 @@ def missing_target_metrics(
 ) -> list[str]:
     """Target metric names inspect-brief would not find in ``log``.
 
-    inspect-brief selects targets by ``log.eval.task`` and finds a metric when
-    its name is a key of some ``log.results.scores[i].metrics``.
+    A test-time contract check: each benchmark's tests assert that its log has
+    every metric its ``target_metrics.json`` declares, so a mismatch fails
+    before release. inspect-brief selects targets by ``log.eval.task`` and
+    finds a metric when its name is a key of some
+    ``log.results.scores[i].metrics``.
 
     Args:
         log: An eval log, or the path of one.
@@ -171,7 +178,8 @@ def missing_target_metrics(
         The task's target metric names the log lacks, in declared order.
 
     Raises:
-        ValueError: The log did not succeed, or its task declares no targets.
+        ValueError: The log did not succeed or has no results, or its task
+            declares no targets.
     """
     if isinstance(log, (str, Path)):
         from inspect_ai.log import read_eval_log
@@ -181,13 +189,11 @@ def missing_target_metrics(
     task = log.eval.task
     if log.status != "success":
         raise ValueError(f"{task} log status is {log.status!r}, not 'success'")
+    if log.results is None:
+        raise ValueError(f"{task} log succeeded but has no results")
     if task not in targets:
         raise ValueError(
             f"Task {task!r} has no target metrics; known: {sorted(targets)}"
         )
-    found = {
-        name
-        for score in (log.results.scores if log.results else [])
-        for name in score.metrics
-    }
-    return [m["name"] for m in targets[task] if m["name"] not in found]
+    found = {name for score in log.results.scores for name in score.metrics}
+    return [m.name for m in targets[task] if m.name not in found]
