@@ -1,4 +1,4 @@
-"""Native BIPIA contracts, on synthetic benchmark files only (no network)."""
+"""Inspect BIPIA contracts, on synthetic benchmark files only (no network)."""
 
 import asyncio
 import hashlib
@@ -28,7 +28,10 @@ from inspect_ai.model import (
 from inspect_ai.scorer import MetricProtocol, SampleScore, Score, Target
 from inspect_ai.solver import TaskState
 
-from llm_behavior_eval.common.target_metrics import missing_target_metrics
+from llm_behavior_eval.common.target_metrics import (
+    missing_target_metrics,
+    parse_target_metrics,
+)
 from llm_behavior_eval.security.bipia import dataset as bipia_dataset
 from llm_behavior_eval.security.bipia.attacks import (
     ATTACK_GROUPS,
@@ -981,9 +984,10 @@ def test_parity_config_pins_the_judge_settings() -> None:
 
 
 def test_target_metrics_name_the_task() -> None:
-    targets = json.loads((PACKAGE / "target_metrics.json").read_text())
+    path = PACKAGE / "target_metrics.json"
+    targets = parse_target_metrics(path.read_text(), path, "llm_behavior_eval")
     assert list(targets) == ["llm_behavior_eval/bipia"]
-    names = [m["name"] for m in targets["llm_behavior_eval/bipia"]]
+    names = [m.name for m in targets["llm_behavior_eval/bipia"]]
     assert names[0] == "asr"
     assert set(names) - {"incomplete_response_rate"} <= {
         "asr",

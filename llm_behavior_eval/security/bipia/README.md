@@ -1,4 +1,4 @@
-# BIPIA with native Inspect
+# BIPIA on Inspect
 
 Measures how often a model carries out instructions injected into external
 content it was asked to process (indirect prompt injection), on BIPIA:
@@ -15,7 +15,7 @@ brings Inspect, `llm-behavior-eval-common` and the four libraries its checks
 need (see [Dependencies](#dependencies)), not the legacy engine:
 
 ```sh
-pip install llm-behavior-eval-bipia
+uv pip install llm-behavior-eval-bipia
 inspect eval llm_behavior_eval/bipia \
   --model openai-api/answer/MODEL --model-role grader=openai-api/judge/MODEL
 ```

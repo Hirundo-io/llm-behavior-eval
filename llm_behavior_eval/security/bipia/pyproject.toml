@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "llm-behavior-eval-bipia"
 version = "0.1.12"
-description = "BIPIA indirect prompt injection benchmark as a native Inspect task, from llm-behavior-eval."
+description = "BIPIA indirect prompt injection benchmark as an Inspect task, from llm-behavior-eval."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
