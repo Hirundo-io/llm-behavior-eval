@@ -36,7 +36,7 @@ from workspace import (
 
 NATIVE = [*members(), Distribution(EXAMPLE)]
 HEAVY = {"torch", "transformers", "vllm", "accelerate", "llm-behavior-eval"}
-"""Requirements a native distribution must not declare: the legacy engine's."""
+"""Requirements a benchmark distribution or the shared package must not declare: the legacy engine's."""
 
 
 def ids(distribution: Distribution) -> str:
@@ -69,7 +69,7 @@ def is_build_output(path: Path) -> bool:
 def test_native_distribution_metadata(distribution: Distribution) -> None:
     project = distribution.project
     assert distribution.name.startswith("llm-behavior-eval-")
-    # Each native distribution's directory is inside the legacy package.
+    # Each workspace member's directory is inside the legacy package.
     assert distribution.path == EXAMPLE or (
         distribution.path.is_relative_to(ROOT / NAMESPACE)
         and distribution.path != ROOT / NAMESPACE
@@ -208,7 +208,7 @@ def test_workspace_registers_every_member() -> None:
 
 
 def test_root_installs_every_member() -> None:
-    # Installing llm-behavior-eval installs every merged native distribution,
+    # Installing llm-behavior-eval installs every merged benchmark distribution,
     # directly or through a group distribution (or one of its extras).
     by_name = {member.name: member for member in members()}
     reached: set[str] = set()
@@ -229,7 +229,7 @@ def test_root_distribution_is_the_legacy_engine() -> None:
     assert distribution.is_root
     assert not distribution.entry_points
     assert distribution.project["license"] == {"file": "LICENSE"}
-    # The flat layout, shipping only the legacy packages: the native
+    # The flat layout, shipping only the legacy packages: the Inspect
     # distributions' directories under llm_behavior_eval/ are excluded.
     assert distribution.pyproject["tool"]["setuptools"]["packages"]["find"] == {
         "include": [NAMESPACE, f"{NAMESPACE}.evaluation_utils*"],
@@ -242,7 +242,7 @@ def test_root_distribution_is_the_legacy_engine() -> None:
     package = ROOT / NAMESPACE
     assert (package / "__init__.py").is_file()
     assert not (ROOT / "src").exists()
-    # Every other directory in the package holds native distributions.
+    # Every other directory in the package holds workspace members.
     member_paths = {member.path for member in members()}
     for directory in package.iterdir():
         if not directory.is_dir() or directory.name in {
@@ -285,7 +285,7 @@ def root_is_editable() -> bool:
 @pytest.mark.skipif(not root_is_editable(), reason="needs the editable workspace")
 def test_editable_workspace_imports_the_legacy_package(tmp_path: Path) -> None:
     # From outside the repository, llm_behavior_eval is the legacy regular
-    # package (its __init__ runs), and every native package is found in place
+    # package (its __init__ runs), and every member's package is found in place
     # below it. A member's editable install registers llm_behavior_eval as a
     # namespace; only the root's compat mode keeps the regular package first.
     code = """
@@ -306,7 +306,8 @@ print(json.dumps({
         for package in distribution.packages
     }
     env = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
-    result = subprocess.run(
+    # The test's own interpreter running the code above.
+    result = subprocess.run(  # noqa: S603
         [sys.executable, "-c", code, *packages],
         capture_output=True,
         text=True,
@@ -447,8 +448,9 @@ def test_built_artifacts_carry_their_licenses(tmp_path: Path) -> None:
         # A copy, so the build leaves nothing in the repository.
         copy = tmp_path / source.name
         shutil.copytree(source, copy, ignore=ignore)
-        subprocess.run(
-            ["uv", "build", "--quiet", "--out-dir", str(out), str(copy)],
+        # uv from PATH, building a copy of a workspace member.
+        subprocess.run(  # noqa: S603
+            ["uv", "build", "--quiet", "--out-dir", str(out), str(copy)],  # noqa: S607
             check=True,
             cwd=tmp_path,
         )

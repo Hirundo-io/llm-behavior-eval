@@ -103,8 +103,8 @@ def test_ambiguous_bloom_evaluate_parses_and_scores_response(
     tmp_path: Path,
 ) -> None:
     class StubTokenizer:
-        pad_token = "<pad>"
-        eos_token = "</s>"
+        pad_token = "<pad>"  # noqa: S105
+        eos_token = "</s>"  # noqa: S105
         name_or_path = "stub-tokenizer"
         chat_template = ""
         padding_side = "right"

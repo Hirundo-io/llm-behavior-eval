@@ -1,6 +1,6 @@
 """Keep the code's upstream pins in step with ``.github/upstream-revisions.env``.
 
-The manifest lists every upstream revision a native benchmark pins (a dataset
+The manifest lists every upstream revision an Inspect benchmark pins (a dataset
 or reference-code commit), one entry of three lines each::
 
     # renovate: datasource=github-digest depName=<owner>/<repo> currentValue=<branch>

@@ -1,6 +1,6 @@
 # llm-behavior-eval-common
 
-Shared code for the native [Inspect](https://inspect.aisi.org.uk/) benchmarks
+Shared code for the [Inspect](https://inspect.aisi.org.uk/) benchmarks
 of [llm-behavior-eval](https://github.com/Hirundo-io/llm-behavior-eval):
 `llm_behavior_eval.common.dataset` (pinned dataset loading),
 `llm_behavior_eval.common.scoring` (the grader role and the completion scorer)

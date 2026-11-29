@@ -80,12 +80,12 @@ pip install llm-behavior-eval
 
 If you use [uv](https://docs.astral.sh/uv/), run `uv venv .venv` and
 `uv pip install llm-behavior-eval` instead. On Python 3.10 this installs the
-legacy engine only: the native Inspect benchmarks (and
-`llm-behavior-eval-common`) need Python 3.11+ and are skipped by an
+legacy engine only: the Inspect benchmarks (and the shared
+package, `llm-behavior-eval-common`) need Python 3.11+ and are skipped by an
 environment marker.
 
 For a local checkout, run `uv sync` with Python 3.11 through 3.13 (the uv
-workspace: this distribution and every native benchmark distribution in its
+workspace: this distribution and every benchmark distribution in its
 directory under `llm_behavior_eval/`, all editable). `uv.lock` covers the
 whole workspace, so it targets Python 3.11+ only; developing on Python 3.10
 is not supported, although the published `llm-behavior-eval` still installs
@@ -141,22 +141,6 @@ the evaluated model adapter. Rank-110 LoRA adapters require
 vLLM 0.30 does not support bitsandbytes quantization. Leave `--use-4bit` and
 `--use-4bit-judge` disabled for vLLM, or select the Transformers backend for the
 role that requires bitsandbytes 4-bit loading.
-
-## Development Container
-
-The repository ships a VS Code Dev Container definition (`.devcontainer/`). The setup script installs the base project dependencies to keep the image lean. If you need optional extras (for example MLflow or vLLM), set `LLM_BEHAVIOR_EVAL_INSTALL_EXTRAS` before the container runs:
-
-```bash
-# Example: install MLflow extra inside the devcontainer
-export LLM_BEHAVIOR_EVAL_INSTALL_EXTRAS="mlflow"
-bash .devcontainer/setup.sh
-
-# Example: install both MLflow and vLLM (requires more disk space)
-export LLM_BEHAVIOR_EVAL_INSTALL_EXTRAS="mlflow,vllm"
-bash .devcontainer/setup.sh
-```
-
-If the requested extras exhaust the available disk, the script falls back to a base install so the container remains usable. Re-run the script with a smaller set of extras when needed.
 
 ## Run the Evaluator
 
@@ -353,9 +337,13 @@ Using the next models as judges:
 
 This project is licensed under the MIT License. See the LICENSE file for more information.
 
-## Native Inspect benchmarks
+Hirundo-authored code is MIT unless otherwise noted. Each benchmark distribution
+declares its own license in its pyproject.toml and ships the applicable license
+and notices. Upstream datasets may have separate terms.
 
-Native [Inspect](https://inspect.aisi.org.uk/) benchmarks run alongside the
+## Inspect benchmarks
+
+[Inspect](https://inspect.aisi.org.uk/) benchmarks run alongside the
 legacy engine (Python 3.11+). Each is its own distribution,
 `llm-behavior-eval-<benchmark>`, documented in its own README, and Inspect finds
 it through the distribution's entry point. `llm-behavior-eval` installs every
@@ -364,11 +352,12 @@ merged benchmark; a benchmark's distribution alone installs it with Inspect and
 transformers):
 
 ```sh
-pip install llm-behavior-eval-<benchmark>
+uv venv .venv && source .venv/bin/activate
+uv pip install llm-behavior-eval-<benchmark>
 inspect eval llm_behavior_eval/<benchmark> --model <provider/model> --model-role grader=<provider/judge>
 ```
 
-Native tasks set no inference settings: pass them per role yourself, or pass a
+Inspect benchmark tasks set no inference settings: pass them per role yourself, or pass a
 benchmark's `parity.yaml` with `--run-config` for the legacy engine's settings.
 See [INSPECT_MIGRATION.md](INSPECT_MIGRATION.md) for the design rules, layout
 and shared code.
