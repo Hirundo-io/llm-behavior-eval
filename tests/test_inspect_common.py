@@ -1,5 +1,6 @@
 """Contracts of the shared code in ``llm_behavior_eval.common`` and its discovery."""
 
+import importlib.metadata
 import json
 import math
 import subprocess
@@ -610,7 +611,14 @@ def test_load_target_metrics_spans_namespace_portions(
 
 def test_entry_points_do_not_load_the_legacy_engine() -> None:
     # Inspect loads every inspect_ai entry point named after a task's package
-    # prefix; none of them may import the legacy engine (torch, transformers).
+    # prefix. Without llm-behavior-eval (a benchmark's own environment) none of
+    # them may import the legacy engine (torch, transformers); with it, the
+    # legacy __init__.py imports the engine for any llm_behavior_eval module.
+    if any(
+        distribution.metadata["Name"] == "llm-behavior-eval"
+        for distribution in importlib.metadata.distributions()
+    ):
+        pytest.skip("llm-behavior-eval's __init__.py imports the legacy engine")
     code = (
         "import sys; from importlib.metadata import entry_points; "
         "[ep.load() for ep in entry_points(group='inspect_ai') "
