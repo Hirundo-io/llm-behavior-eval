@@ -213,8 +213,3 @@ def benchmark_test_files(distribution: Distribution) -> list[Path]:
     leaves = [package.rsplit(".", 1)[-1] for package in distribution.top_packages]
     return [ROOT / "tests" / f"test_inspect_{leaf}.py" for leaf in leaves]
 
-
-if __name__ == "__main__":
-    # The workspace members' directories, one per line (.devcontainer/setup.sh).
-    for member in members():
-        print(member.path)
