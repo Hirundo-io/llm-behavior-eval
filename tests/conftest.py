@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 # inspect-ai is only installed on Python >= 3.11 (see pyproject.toml markers),
-# so the native Inspect tests are not collected on 3.10. Fixtures below import
+# so the Inspect benchmark tests are not collected on 3.10. Fixtures below import
 # Inspect lazily for the same reason.
 collect_ignore_glob = ["test_inspect_*.py"] if sys.version_info < (3, 11) else []
 

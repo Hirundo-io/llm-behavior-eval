@@ -18,10 +18,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import typer
 import yaml
 from packaging.requirements import Requirement
 from packaging.version import Version
+from typer.testing import CliRunner
 
+import check_installs
 import run_package_tests
 from check_artifact_licenses import check_artifact, check_directory
 from workspace import (
@@ -29,6 +32,7 @@ from workspace import (
     NAMESPACE,
     ROOT,
     Distribution,
+    Uv,
     benchmark_test_files,
     conflicting_packages,
     members,
@@ -41,7 +45,7 @@ from workspace import main as workspace_main
 
 NATIVE = [*members(), Distribution(EXAMPLE)]
 HEAVY = {"torch", "transformers", "vllm", "accelerate", "llm-behavior-eval"}
-"""Requirements a native distribution must not declare: the legacy engine's."""
+"""Requirements a benchmark distribution or the shared package must not declare: the legacy engine's."""
 
 
 def ids(distribution: Distribution) -> str:
@@ -72,9 +76,9 @@ def is_build_output(path: Path) -> bool:
 
 @pytest.mark.parametrize("distribution", NATIVE, ids=ids)
 def test_native_distribution_metadata(distribution: Distribution) -> None:
-    project = distribution.project
+    project = distribution.pyproject["project"]
     assert distribution.name.startswith("llm-behavior-eval-")
-    # Each native distribution's directory is inside the legacy package.
+    # Each workspace member's directory is inside the legacy package.
     assert distribution.path == EXAMPLE or (
         distribution.path.is_relative_to(ROOT / NAMESPACE)
         and distribution.path != ROOT / NAMESPACE
@@ -94,7 +98,7 @@ def test_native_distribution_metadata(distribution: Distribution) -> None:
 
 @pytest.mark.parametrize("distribution", NATIVE, ids=ids)
 def test_native_distribution_licenses(distribution: Distribution) -> None:
-    project = distribution.project
+    project = distribution.pyproject["project"]
     assert isinstance(project["license"], str)
     assert "LICENSE" in project["license-files"]
     for name in project["license-files"]:
@@ -163,7 +167,7 @@ def test_benchmark_distribution(distribution: Distribution) -> None:
     # Inspect loads only entry points named after a task's package prefix.
     assert distribution.entry_points == {NAMESPACE: f"{package}.task"}
     assert (directory / "task.py").is_file()
-    assert (distribution.path / distribution.project["readme"]) == (
+    assert (distribution.path / distribution.pyproject["project"]["readme"]) == (
         directory / "README.md"
     )
     targets = json.loads((directory / "target_metrics.json").read_text())
@@ -219,7 +223,11 @@ def missing_from_dev(pyproject: dict[str, Any], names: list[str]) -> set[str]:
         for text in pyproject["dependency-groups"]["dev"]
         if isinstance(text, str)
     }
-    return set(names) - dev - conflicting_packages(pyproject)
+    return (
+        set(names)
+        - dev
+        - conflicting_packages(Uv.model_validate(pyproject["tool"]["uv"]))
+    )
 
 
 def test_only_conflicting_members_may_stay_out_of_dev() -> None:
@@ -240,7 +248,7 @@ def test_only_conflicting_members_may_stay_out_of_dev() -> None:
 
 
 def test_root_installs_every_member() -> None:
-    # Installing llm-behavior-eval installs every merged native distribution,
+    # Installing llm-behavior-eval installs every merged benchmark distribution,
     # directly or through a group distribution (or one of its extras), except
     # the unpublished ones, which nothing may depend on.
     by_name = {member.name: member for member in members() if not member.unpublished}
@@ -259,24 +267,24 @@ def test_root_installs_every_member() -> None:
 
 def test_unpublished_reason(tmp_path: Path) -> None:
     (tmp_path / "pyproject.toml").write_text(
-        '[project]\nname = "x"\n[tool.llm-behavior-eval]\nunpublished = "git"\n'
+        '[project]\nname = "x"\nversion = "1"\n'
+        '[tool.llm-behavior-eval]\nunpublished = "git"\n'
     )
     assert Distribution(tmp_path).unpublished == "git"
     assert make_distribution(tmp_path).unpublished is None
 
 
-def test_workspace_script_lists_members_and_rejects_unknown_flags(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    workspace_main([])
-    assert capsys.readouterr().out.splitlines() == [str(m.path) for m in members()]
-    workspace_main(["--unpublished"])
+def test_workspace_script_lists_members_and_rejects_unknown_flags() -> None:
+    app = typer.Typer()
+    app.command()(workspace_main)
+    result = CliRunner().invoke(app, [])
+    assert result.output.splitlines() == [str(m.path) for m in members()]
+    result = CliRunner().invoke(app, ["--unpublished"])
     unpublished = [m.name for m in members() if m.unpublished]
-    assert capsys.readouterr().out.splitlines() == unpublished
-    with pytest.raises(SystemExit) as exit_info:
-        workspace_main(["--unpublish"])
-    assert exit_info.value.code == 2
-    assert "unrecognized arguments" in capsys.readouterr().err
+    assert result.output.splitlines() == unpublished
+    result = CliRunner().invoke(app, ["--unpublish"])
+    assert result.exit_code == 2
+    assert "No such option" in result.output
 
 
 @pytest.mark.parametrize("value", ['""', '"  "', "true", "1", "[]"])
@@ -284,9 +292,10 @@ def test_unpublished_reason_must_be_a_non_empty_string(
     tmp_path: Path, value: str
 ) -> None:
     (tmp_path / "pyproject.toml").write_text(
-        f'[project]\nname = "x"\n[tool.llm-behavior-eval]\nunpublished = {value}\n'
+        f'[project]\nname = "x"\nversion = "1"\n'
+        f"[tool.llm-behavior-eval]\nunpublished = {value}\n"
     )
-    with pytest.raises(ValueError, match="non-empty string"):
+    with pytest.raises(ValueError, match=r"tool\.llm-behavior-eval\.unpublished"):
         _ = Distribution(tmp_path).unpublished
 
 
@@ -311,11 +320,12 @@ def unpublished_step_script() -> str:
 def test_release_leaves_out_unpublished_distributions(
     tmp_path: Path, fails: bool
 ) -> None:
-    # A stand-in python prints one unpublished name, or fails as workspace.py
-    # would on a malformed reason; the step must then fail, not upload all.
+    # A stand-in uv (the step runs `uv run ... python scripts/workspace.py`)
+    # prints one unpublished name, or fails as workspace.py would on a malformed
+    # reason; the step must then fail, not upload all.
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    stub = bin_dir / "python"
+    stub = bin_dir / "uv"
     stub.write_text(
         "#!/bin/sh\n" + ("exit 1\n" if fails else "echo llm-behavior-eval-fork\n")
     )
@@ -326,8 +336,9 @@ def test_release_leaves_out_unpublished_distributions(
     dropped = dist / "llm_behavior_eval_fork-1-py3-none-any.whl"
     for path in (kept, dropped, dist / "llm_behavior_eval_fork-1.tar.gz"):
         path.touch()
-    result = subprocess.run(
-        ["bash", "-e", "-c", unpublished_step_script()],
+    # bash from PATH, running the release workflow's own step with a stub uv.
+    result = subprocess.run(  # noqa: S603
+        ["bash", "-e", "-c", unpublished_step_script()],  # noqa: S607
         cwd=tmp_path,
         env={**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"},
         capture_output=True,
@@ -358,8 +369,8 @@ def test_root_distribution_is_the_legacy_engine() -> None:
     distribution = root()
     assert distribution.is_root
     assert not distribution.entry_points
-    assert distribution.project["license"] == {"file": "LICENSE"}
-    # The flat layout, shipping only the legacy packages: the native
+    assert distribution.pyproject["project"]["license"] == {"file": "LICENSE"}
+    # The flat layout, shipping only the legacy packages: the Inspect
     # distributions' directories under llm_behavior_eval/ are excluded.
     assert distribution.pyproject["tool"]["setuptools"]["packages"]["find"] == {
         "include": [NAMESPACE, f"{NAMESPACE}.evaluation_utils*"],
@@ -372,7 +383,7 @@ def test_root_distribution_is_the_legacy_engine() -> None:
     package = ROOT / NAMESPACE
     assert (package / "__init__.py").is_file()
     assert not (ROOT / "src").exists()
-    # Every other directory in the package holds native distributions.
+    # Every other directory in the package holds workspace members.
     member_paths = {member.path for member in members()}
     for directory in package.iterdir():
         if not directory.is_dir() or directory.name in {
@@ -403,7 +414,7 @@ def test_bumpver_updates_every_distribution() -> None:
 @pytest.mark.skipif(not root_is_editable(), reason="needs the editable workspace")
 def test_editable_workspace_imports_the_legacy_package(tmp_path: Path) -> None:
     # From outside the repository, llm_behavior_eval is the legacy regular
-    # package (its __init__ runs), and every native package is found in place
+    # package (its __init__ runs), and every member's package is found in place
     # below it. A member's editable install registers llm_behavior_eval as a
     # namespace; only the root's compat mode keeps the regular package first.
     code = """
@@ -424,7 +435,8 @@ print(json.dumps({
         for package in distribution.packages
     }
     env = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
-    result = subprocess.run(
+    # The test's own interpreter running the code above.
+    result = subprocess.run(  # noqa: S603
         [sys.executable, "-c", code, *packages],
         capture_output=True,
         text=True,
@@ -556,6 +568,24 @@ def test_license_check_wants_one_wheel_and_one_sdist(tmp_path: Path) -> None:
     )
 
 
+def test_license_check_allows_an_unpublished_distribution_to_be_absent(
+    tmp_path: Path,
+) -> None:
+    # The release workflow removes unpublished distributions before checking.
+    distribution = make_distribution(
+        tmp_path,
+        'license-files = ["LICENSE"]\n[tool.llm-behavior-eval]\nunpublished = "git"\n',
+    )
+    out = tmp_path / "dist"
+    out.mkdir()
+    assert check_directory(out, [distribution]) == []
+    # Built, it is checked like any other: a wheel alone is a problem.
+    write_wheel(out, {"x-1.dist-info/METADATA": metadata("MIT")})
+    assert "llm-behavior-eval-fake: expected one wheel and one sdist, found " in (
+        "\n".join(check_directory(out, [distribution]))
+    )
+
+
 @pytest.mark.skipif(shutil.which("uv") is None, reason="needs uv to build")
 def test_built_artifacts_carry_their_licenses(tmp_path: Path) -> None:
     common = next(m for m in members() if m.name == "llm-behavior-eval-common")
@@ -565,8 +595,9 @@ def test_built_artifacts_carry_their_licenses(tmp_path: Path) -> None:
         # A copy, so the build leaves nothing in the repository.
         copy = tmp_path / source.name
         shutil.copytree(source, copy, ignore=ignore)
-        subprocess.run(
-            ["uv", "build", "--quiet", "--out-dir", str(out), str(copy)],
+        # uv from PATH, building a copy of a workspace member.
+        subprocess.run(  # noqa: S603
+            ["uv", "build", "--quiet", "--out-dir", str(out), str(copy)],  # noqa: S607
             check=True,
             cwd=tmp_path,
         )
@@ -650,3 +681,43 @@ def test_lazy_exports_match_the_type_checking_imports() -> None:
     exports = llm_behavior_eval._EXPORTS  # noqa: SLF001
     assert typed == exports
     assert set(llm_behavior_eval.__all__) == set(exports)
+
+
+def test_install_check_options(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    calls: list[tuple[str | None, Path]] = []
+    monkeypatch.setattr(
+        check_installs, "check_all", lambda group, work: calls.append((group, work))
+    )
+    app = typer.Typer()
+    app.command()(check_installs.main)
+    keep = tmp_path / "keep"
+    result = CliRunner().invoke(app, ["--group", "security", "--keep", str(keep)])
+    assert result.exit_code == 0, result.output
+    assert calls == [("security", keep.resolve())]
+    assert keep.is_dir()  # --keep leaves the work directory in place
+    result = CliRunner().invoke(app, [])
+    assert result.exit_code == 0, result.output
+    group, work = calls[-1]
+    assert group is None
+    assert not work.exists()  # without --keep it is removed
+
+
+@pytest.mark.parametrize(
+    ("project", "message"),
+    [
+        ('name = "x"', r"project\.version\n  Field required"),
+        (
+            'name = "x"\nversion = 1',
+            r"project\.version\n  Input should be a valid string",
+        ),
+        ('name = "x"\nversion = "1"\ndependencies = "y"', r"project\.dependencies"),
+    ],
+)
+def test_pyproject_is_validated_once_with_its_path(
+    tmp_path: Path, project: str, message: str
+) -> None:
+    (tmp_path / "pyproject.toml").write_text(f"[project]\n{project}\n")
+    distribution = Distribution(tmp_path)
+    with pytest.raises(ValueError, match=message) as error:
+        distribution.config  # noqa: B018 (validation runs on first access)
+    assert str(tmp_path / "pyproject.toml") in str(error.value)
