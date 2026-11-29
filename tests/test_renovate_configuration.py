@@ -114,6 +114,7 @@ def test_renovate_runs_as_the_github_app() -> None:
         "contents": "write",
         "issues": "write",
         "pull-requests": "write",
+        "statuses": "write",
         "workflows": "write",
     }
     renovate = steps["renovatebot/github-action"]
