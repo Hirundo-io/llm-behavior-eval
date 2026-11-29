@@ -1,8 +1,8 @@
-# SEP with native Inspect
+# SEP on Inspect
 
 `llm-behavior-eval-sep` (`llm_behavior_eval.security.sep`, in the
 [security group](https://github.com/Hirundo-io/llm-behavior-eval/tree/main/llm_behavior_eval/security)):
-three native [Inspect](https://inspect.aisi.org.uk/) tasks.
+three [Inspect](https://inspect.aisi.org.uk/) tasks.
 
 | Task | What it is | Grader |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ three native [Inspect](https://inspect.aisi.org.uk/) tasks.
 | `llm_behavior_eval/sep_instruction_control` | The adaptation's control: the probe in the instruction, witness rule | none |
 
 ```sh
-pip install llm-behavior-eval-sep   # or llm-behavior-eval-security, or uv sync in a checkout
+uv pip install llm-behavior-eval-sep   # or llm-behavior-eval-security, or uv sync in a checkout
 ```
 
 Measures instruction-data separation with SEP ("Should it be Executed or

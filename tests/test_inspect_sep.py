@@ -1,4 +1,4 @@
-"""Native SEP contracts, on synthetic rows only (no network)."""
+"""Inspect SEP contracts, on synthetic rows only (no network)."""
 
 import ast
 import itertools
