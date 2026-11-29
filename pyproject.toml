@@ -80,12 +80,18 @@ dev = [
   "pyrefly>=0.63.1",
   "types-PyYAML",
   "types-tqdm",
+  # The scripts' command lines (also in ci, for the CI steps that run them).
+  "typer>=0.27.3,<0.28",
 ]
 # Tools CI runs without installing the project (`uv run --only-group ci ...`); a
 # default group, so the dev environment has them too.
 ci = [
   "twine>=6.1,<7",
   "zizmor>=1.16,<2",
+  # The scripts' imports: typer (command lines) and pydantic (workspace.py), so
+  # `uv run --only-group ci python scripts/...` runs them without the project.
+  "typer>=0.27.3,<0.28",
+  "pydantic>=2,<3",
 ]
 
 [tool.uv]
@@ -177,6 +183,7 @@ unfixable = ["F401"]
 # tests/inspect_helpers.py and the scripts/ modules, imported through pytest's pythonpath.
 known-local-folder = [
   "inspect_helpers",
+  "audit_dependencies",
   "check_artifact_licenses",
   "check_installs",
   "run_package_tests",

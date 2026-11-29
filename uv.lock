@@ -2464,7 +2464,9 @@ vllm = [
 
 [package.dev-dependencies]
 ci = [
+    { name = "pydantic" },
     { name = "twine" },
+    { name = "typer" },
     { name = "zizmor" },
 ]
 dev = [
@@ -2477,6 +2479,7 @@ dev = [
     { name = "pytest" },
     { name = "pyyaml" },
     { name = "ruff" },
+    { name = "typer" },
     { name = "types-pyyaml" },
     { name = "types-tqdm" },
 ]
@@ -2510,7 +2513,9 @@ provides-extras = ["mlflow", "vllm", "gcs", "azure", "gpt-oss"]
 
 [package.metadata.requires-dev]
 ci = [
+    { name = "pydantic", specifier = ">=2,<3" },
     { name = "twine", specifier = ">=6.1,<7" },
+    { name = "typer", specifier = ">=0.27.3,<0.28" },
     { name = "zizmor", specifier = ">=1.16,<2" },
 ]
 dev = [
@@ -2523,6 +2528,7 @@ dev = [
     { name = "pytest", specifier = ">=8.3.5" },
     { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "ruff", specifier = ">=0.11.11,<1.0.0" },
+    { name = "typer", specifier = ">=0.27.3,<0.28" },
     { name = "types-pyyaml" },
     { name = "types-tqdm" },
 ]

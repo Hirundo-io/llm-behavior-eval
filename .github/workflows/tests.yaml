@@ -52,7 +52,8 @@ jobs:
         with:
           python-version-file: "pyproject.toml"
       - name: Run each distribution's tests in its own environment
-        run: python scripts/run_package_tests.py -- -v
+        # workspace.py needs pydantic, from the ci group; the project is not installed.
+        run: uv run --locked --only-group ci python scripts/run_package_tests.py -- -v
 
   distributions:
     # Build every distribution, check its metadata and license files, and check
@@ -78,6 +79,7 @@ jobs:
       - name: Check distribution metadata
         run: uv run --locked --only-group ci twine check --strict dist/*
       - name: Check license metadata and files
-        run: python scripts/check_artifact_licenses.py dist
+        run: uv run --locked --only-group ci python scripts/check_artifact_licenses.py dist
       - name: Check installs and Inspect task names
-        run: python scripts/check_installs.py
+        # typer and pydantic come from the ci group; the project is not installed.
+        run: uv run --locked --only-group ci python scripts/check_installs.py

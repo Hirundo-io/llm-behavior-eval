@@ -255,7 +255,7 @@ def test_judged_answer_and_stop_reason() -> None:
 @scorer(metrics=[])
 def echo_grader() -> Scorer:
     async def score(state: TaskState, target: Target) -> Score:
-        output = await ask_grader("system text", "user text")
+        output = await ask_grader(system="system text", user="user text")
         return Score(value=0, answer=output.completion)
 
     return score
@@ -493,6 +493,8 @@ def test_missing_target_metrics(tmp_path: Path) -> None:
     assert missing_target_metrics(log.location, targets) == ["x"]
     with pytest.raises(ValueError, match="no target metrics"):
         missing_target_metrics(log, {})
+    with pytest.raises(ValueError, match="has no results"):
+        missing_target_metrics(log.model_copy(update={"results": None}), targets)
 
 
 def test_load_target_metrics_spans_namespace_portions(

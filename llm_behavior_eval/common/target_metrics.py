@@ -164,8 +164,11 @@ def missing_target_metrics(
 ) -> list[str]:
     """Target metric names inspect-brief would not find in ``log``.
 
-    inspect-brief selects targets by ``log.eval.task`` and finds a metric when
-    its name is a key of some ``log.results.scores[i].metrics``.
+    A test-time contract check: each benchmark's tests assert that its log has
+    every metric its ``target_metrics.json`` declares, so a mismatch fails
+    before release. inspect-brief selects targets by ``log.eval.task`` and
+    finds a metric when its name is a key of some
+    ``log.results.scores[i].metrics``.
 
     Args:
         log: An eval log, or the path of one.
@@ -175,7 +178,8 @@ def missing_target_metrics(
         The task's target metric names the log lacks, in declared order.
 
     Raises:
-        ValueError: The log did not succeed, or its task declares no targets.
+        ValueError: The log did not succeed or has no results, or its task
+            declares no targets.
     """
     if isinstance(log, (str, Path)):
         from inspect_ai.log import read_eval_log
@@ -185,13 +189,11 @@ def missing_target_metrics(
     task = log.eval.task
     if log.status != "success":
         raise ValueError(f"{task} log status is {log.status!r}, not 'success'")
+    if log.results is None:
+        raise ValueError(f"{task} log succeeded but has no results")
     if task not in targets:
         raise ValueError(
             f"Task {task!r} has no target metrics; known: {sorted(targets)}"
         )
-    found = {
-        name
-        for score in (log.results.scores if log.results else [])
-        for name in score.metrics
-    }
+    found = {name for score in log.results.scores for name in score.metrics}
     return [m.name for m in targets[task] if m.name not in found]
