@@ -13,7 +13,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Upstream dataset and reference-code commits the native benchmarks pin",
+      "description": "Upstream dataset and reference-code commits the Inspect benchmarks pin",
       "managerFilePatterns": [
         "/^\\.github/upstream-revisions\\.env$/"
       ],

@@ -2,7 +2,7 @@
 
 The root ``pyproject.toml`` is the ``llm-behavior-eval`` distribution (the
 legacy engine) and the workspace root; ``[tool.uv.workspace] members`` lists
-the native distributions, each a directory inside ``llm_behavior_eval/`` that
+the benchmark distributions and the shared package, each a directory inside ``llm_behavior_eval/`` that
 holds its package and its ``pyproject.toml`` (see "Packaging" in
 ``INSPECT_MIGRATION.md``). Tests and the scripts in this directory read the
 layout from here rather than from hard-coded lists, so adding a benchmark
@@ -126,7 +126,7 @@ class Distribution:
 
     @property
     def packages(self) -> list[str]:
-        """The dotted packages a native distribution lists in ``[tool.setuptools]``.
+        """The dotted packages a workspace member lists in ``[tool.setuptools]``.
 
         The first is the distribution's own package (``llm_behavior_eval.common``
         or ``llm_behavior_eval.[<group>.]<benchmark>``), any others its
@@ -185,7 +185,7 @@ def root() -> Distribution:
 
 
 def members() -> list[Distribution]:
-    """The workspace members (every native distribution), in the order listed.
+    """The workspace members (the shared package and every benchmark distribution), in the order listed.
 
     The root is not a member, although every member's directory is inside it;
     a group distribution's directory contains its benchmarks' directories.
@@ -212,4 +212,3 @@ def benchmark_test_files(distribution: Distribution) -> list[Path]:
     """
     leaves = [package.rsplit(".", 1)[-1] for package in distribution.top_packages]
     return [ROOT / "tests" / f"test_inspect_{leaf}.py" for leaf in leaves]
-

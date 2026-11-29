@@ -32,7 +32,7 @@ requires-python = ">=3.10.12,<3.14"
 # Upper bounds stop at the next release line that may break the APIs used here: the next
 # major version, or the next minor for a 0.x package. Lines with a narrower bound say why.
 dependencies = [
-  # Native Inspect benchmarks (Python 3.11+): the shared code, then one line per merged
+  # Inspect benchmarks (Python 3.11+): the shared package, then one line per merged
   # benchmark distribution (or group distribution), so installing llm-behavior-eval
   # installs every merged benchmark. Workspace distributions share one version; the
   # Inspect range lives in llm-behavior-eval-common.
@@ -106,7 +106,7 @@ llm-behavior-eval = { workspace = true }
 llm-behavior-eval-common = { workspace = true }
 
 [tool.uv.config-settings-package]
-# Every native distribution's directory sits inside llm_behavior_eval/ (each maps its
+# Every benchmark distribution's (and the shared package's) directory sits inside llm_behavior_eval/ (each maps its
 # package to its own directory with package-dir), so the editable workspace needs one
 # sys.path entry: the repository root. setuptools' default editable mode would give this
 # flat layout an import hook that runs after the regular path search, while a member's

@@ -1,4 +1,4 @@
-"""Run each native distribution's tests in its own light environment.
+"""Run each workspace member's tests in its own light environment.
 
 For every workspace member with tests (``tests/test_inspect_<leaf>.py``, see
 ``workspace.benchmark_test_files``), runs::

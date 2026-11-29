@@ -33,7 +33,7 @@ jobs:
         run: uv run pytest -v
 
   native-packages:
-    # Each native distribution's tests in an environment holding only it and its
+    # Each benchmark distribution's (and the shared package's) tests in an environment holding only it and its
     # declared dependencies (no legacy engine, no other benchmark).
     runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:

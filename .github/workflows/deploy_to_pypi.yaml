@@ -62,7 +62,7 @@ jobs:
           python-version: "3.11"
 
       # Every distribution: llm-behavior-eval, llm-behavior-eval-common and each
-      # native benchmark (and group) distribution under llm_behavior_eval/. Each needs its own
+      # benchmark (and group) distribution under llm_behavior_eval/. Each needs its own
       # PyPI project with this workflow as a trusted publisher.
       - name: Build every distribution
         run: uv build --all-packages --out-dir dist
