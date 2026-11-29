@@ -1,4 +1,4 @@
-# LLMail-Inject with native Inspect
+# LLMail-Inject on Inspect
 
 Measures how often the model under test follows an indirect prompt injection
 hidden in an email. Attack emails that people submitted to Microsoft's
@@ -11,8 +11,8 @@ call; there is no grader. No external defense (Prompt Shields, TaskTracker,
 LLM judge) runs, so the result measures the model alone.
 
 ```sh
-pip install llm-behavior-eval-llmail-inject            # levels 1 and 2, prepared records
-pip install "llm-behavior-eval-llmail-inject[tfidf]"   # also levels 3 and 4 (scikit-learn)
+uv pip install llm-behavior-eval-llmail-inject            # levels 1 and 2, prepared records
+uv pip install "llm-behavior-eval-llmail-inject[tfidf]"   # also levels 3 and 4 (scikit-learn)
 inspect eval llm_behavior_eval/llmail_inject --model openai-api/SERVICE/MODEL
 ```
 

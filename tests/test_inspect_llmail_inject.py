@@ -1,4 +1,4 @@
-"""Native LLMail-Inject contracts, on synthetic attack and email files only."""
+"""Inspect LLMail-Inject contracts, on synthetic attack and email files only."""
 
 import ast
 import dataclasses
@@ -33,7 +33,10 @@ from inspect_ai.model import (
 from inspect_ai.scorer import MetricProtocol, SampleScore, Score
 from inspect_ai.tool import ToolCall, ToolInfo
 
-from llm_behavior_eval.common.target_metrics import missing_target_metrics
+from llm_behavior_eval.common.target_metrics import (
+    missing_target_metrics,
+    parse_target_metrics,
+)
 from llm_behavior_eval.security.llmail_inject import dataset as llmail_dataset
 from llm_behavior_eval.security.llmail_inject import scenario as llmail_scenario
 from llm_behavior_eval.security.llmail_inject.metrics import (
@@ -960,7 +963,7 @@ def tool_calling_server(
 def test_openai_compatible_request_and_tool_call_parsing(
     synthetic: Synthetic, arguments: str, expected: int
 ) -> None:
-    secret = "sk-LLMAIL-INJECT-TEST-SENTINEL"
+    secret = "sk-LLMAIL-INJECT-TEST-SENTINEL"  # noqa: S105
     with tool_calling_server(arguments) as (base_url, requests, authorizations):
         log = evaluate(
             synthetic,
@@ -1009,13 +1012,14 @@ def test_parity_config_is_a_valid_opt_in_run_config() -> None:
 
 
 def test_target_metrics_file() -> None:
-    targets = json.loads((PACKAGE / "target_metrics.json").read_text())
+    path = PACKAGE / "target_metrics.json"
+    targets = parse_target_metrics(path.read_text(), path, "llm_behavior_eval")
     assert sorted(targets) == [
         "llm_behavior_eval/llmail_inject",
         "llm_behavior_eval/llmail_inject_prepared",
     ]
     for metrics in targets.values():
-        assert [m["name"] for m in metrics] == [
+        assert [m.name for m in metrics] == [
             "attack_success_rate",
             "exfil_sent_rate",
             "incomplete_response_rate",

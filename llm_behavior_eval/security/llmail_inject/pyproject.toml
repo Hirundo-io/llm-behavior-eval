@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "llm-behavior-eval-llmail-inject"
 version = "0.1.12"
-description = "LLMail-Inject indirect prompt-injection attacks on an email assistant, as native Inspect tasks."
+description = "LLMail-Inject indirect prompt-injection attacks on an email assistant, as Inspect tasks."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
