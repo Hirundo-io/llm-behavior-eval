@@ -412,7 +412,7 @@ sources and builds two distributions to check them too.
 * `pyrefly.yaml` runs the locked pyrefly; `ruff.yaml` is unchanged.
 * `vulnerability-scan.yaml`: pip-audit of the installed workspace, `uv audit`
   of `uv.lock` (reporting only, until the lock's known advisories are
-  triaged), and zizmor on the workflows (`.github/zizmor.yml`). Every action
+  triaged), and zizmor on the workflows, with no ignores. Every action
   is pinned to a commit with its version in a comment, which Renovate keeps
   current.
 * `renovate.yaml` runs Renovate weekly from the default branch with a
@@ -425,6 +425,11 @@ sources and builds two distributions to check them too.
 * `deploy_to_pypi.yaml` builds and publishes every distribution; each needs
   its own PyPI project with this workflow as a trusted publisher before its
   first release.
+* The release workflows (`create-release.yaml`, `deploy_to_pypi.yaml`) run on
+  Python 3.11, the lowest version the whole workspace supports. Their checkouts
+  don't persist the job token: only the git commands that reach the remote
+  (the release-branch push, the tag job's pull and tag push) pass it, for that
+  command only, so build and publish steps never see a write credential.
 
 ## Caveats
 
