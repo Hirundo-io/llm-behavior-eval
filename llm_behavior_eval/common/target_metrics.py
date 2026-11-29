@@ -85,7 +85,8 @@ def package_directories(root: str) -> list[Path]:
 
     Args:
         root: The package's dotted name (imported, which for
-            ``llm_behavior_eval`` loads only the lazy legacy ``__init__``).
+            ``llm_behavior_eval`` with ``llm-behavior-eval`` installed runs the
+            legacy ``__init__`` and so loads the legacy engine).
 
     Returns:
         Each ``__path__`` entry, resolved, in order.
