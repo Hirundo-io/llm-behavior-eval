@@ -8,17 +8,20 @@ package), then, in a fresh virtual environment each:
 
 * ``light``: ``llm-behavior-eval-common`` and the benchmark as wheels, without
   ``llm-behavior-eval`` (``llm_behavior_eval`` is a PEP 420 namespace);
-* ``together``: the same plus the ``llm-behavior-eval`` wheel, all in one
-  ``site-packages`` directory (installed ``--no-deps``: the legacy engine's
-  torch and transformers do not change the layout and are not needed here);
+* ``together``: the same plus the ``llm-behavior-eval`` wheel and the legacy
+  engine's dependencies (torch, transformers…), all in one ``site-packages``
+  directory;
 * ``editable``: the copy's ``llm-behavior-eval`` (``editable_mode=compat``, as
-  ``[tool.uv.config-settings-package]`` makes ``uv sync`` install it),
-  ``llm-behavior-eval-common`` and the benchmark installed editable.
+  ``[tool.uv.config-settings-package]`` makes ``uv sync`` install it) with the
+  legacy engine's dependencies, and ``llm-behavior-eval-common`` and the
+  benchmark installed editable.
 
 In each it runs ``inspect eval llm_behavior_eval/example`` on mock models from
 outside the copy and checks the log's ``eval.task``, the target metrics, which
-``llm_behavior_eval/__init__.py`` Python imports (none in ``light``) and that
-the legacy engine stayed unloaded. Dependency versions come from ``uv.lock``.
+``llm_behavior_eval/__init__.py`` Python imports (none in ``light``) and whether
+the legacy engine was loaded: the legacy ``__init__.py`` imports it, so it is
+loaded exactly when ``llm-behavior-eval`` is installed. Dependency versions
+come from ``uv.lock``.
 
 Usage: ``uv run python scripts/check_installs.py [--group GROUP] [--keep DIR]``.
 ``--group`` stages the benchmark inside a group (``llm_behavior_eval.<group>``,
@@ -192,7 +195,7 @@ def check(scenario: str, python: Path, work: Path, expected_file: str | None) ->
         "package_file": expected_file,
         "version": None if scenario == "light" else root().version,
         "root_distribution": scenario != "light",
-        "legacy_loaded": False,
+        "legacy_loaded": scenario != "light",
     }
     if found != expected:
         raise SystemExit(f"{scenario}: expected {expected}, found {found}")
@@ -218,6 +221,16 @@ def check_all(group: str | None, work: Path) -> None:
     run(
         "uv", "export", "--frozen", "--all-packages", "--no-emit-workspace",
         "--no-hashes", "--no-header", "--no-annotate", "--output-file", constraints,
+        cwd=repository,
+    )  # fmt: skip
+    # The legacy engine's third-party requirements (torch, transformers…), which
+    # the legacy __init__.py imports; the workspace distributions are installed
+    # from the wheels or editable instead.
+    legacy = work / "legacy-requirements.txt"
+    run(
+        "uv", "export", "--frozen", "--package", "llm-behavior-eval",
+        "--no-default-groups", "--no-emit-workspace", "--no-hashes", "--no-header",
+        "--no-annotate", "--output-file", legacy,
         cwd=repository,
     )  # fmt: skip
 
@@ -248,6 +261,7 @@ def check_all(group: str | None, work: Path) -> None:
                 *install, "--no-deps", "-C", "editable_mode=compat", "-e", repository,
                 cwd=work,
             )  # fmt: skip
+            run(*install, "-r", legacy, cwd=work)
             run(
                 *install,
                 "-c",
@@ -260,6 +274,7 @@ def check_all(group: str | None, work: Path) -> None:
             run(*install, "-c", constraints, *native, cwd=work)
             if scenario == "together":
                 run(*install, "--no-deps", wheel("llm-behavior-eval"), cwd=work)
+                run(*install, "-r", legacy, cwd=work)
                 purelib = run(
                     python,
                     "-c",

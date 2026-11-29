@@ -115,7 +115,9 @@ or a benchmark.
   directory have no `__init__.py` of theirs).
 * Wheels installed together land in one `site-packages/llm_behavior_eval/`
   directory, each distribution owning its own files, under the legacy
-  `__init__.py`.
+  `__init__.py`. That file imports the legacy engine (torch, transformers…),
+  so with `llm-behavior-eval` installed, importing any benchmark loads it too;
+  install a benchmark on its own to keep it light.
 * A benchmark installed without `llm-behavior-eval` (Inspect,
   `llm-behavior-eval-common` and the benchmark) makes `llm_behavior_eval` a
   PEP 420 namespace package: the legacy engine is absent, not just unloaded.
@@ -129,7 +131,7 @@ or a benchmark.
   `<dir>/llm_behavior_eval/…`) registers `llm_behavior_eval` as a namespace
   on `sys.path`. Outside the repository root that namespace would win, and
   `import llm_behavior_eval` would skip the legacy `__init__.py`
-  (`__version__`, the lazy exports). In compat mode the repository root is a
+  (`__version__` and the legacy exports). In compat mode the repository root is a
   `sys.path` entry, and Python prefers a regular package on any `sys.path`
   entry to namespace portions. To install the root editable outside `uv sync`,
   pass `-C editable_mode=compat` (`uv pip install` run in the repository root
