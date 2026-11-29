@@ -429,7 +429,9 @@ def test_is_model_multimodal_passes_token_on_remote_fallback(
     """Test that is_model_multimodal passes the token parameter on remote fallback."""
     # Test with token parameter
     result = is_model_multimodal(
-        "test/model", trust_remote_code=False, token="test_token"
+        "test/model",
+        trust_remote_code=False,
+        token="test_token",  # noqa: S106
     )
 
     # Verify that both calls occurred (local then remote)
@@ -448,7 +450,9 @@ def test_is_model_multimodal_passes_token_on_local_load(
     """Test that is_model_multimodal passes the token parameter when loading locally."""
     # Test with token parameter
     result = is_model_multimodal(
-        "test/model", trust_remote_code=False, token="test_token"
+        "test/model",
+        trust_remote_code=False,
+        token="test_token",  # noqa: S106
     )
 
     # Verify that only the local call occurred
@@ -561,7 +565,7 @@ def test_get_lora_slug_uses_checkpoint_artifact_slug_for_tracking_uri_subpath() 
         ("mlflow://abc123/hf_checkpoints/checkpoint-000020", 20),
         ("mlflow://abc123/checkpoint-40", 40),
         ("https://example.com/path/checkpoint-000001/adapter", 1),
-        ("/tmp/my_adapter", None),
+        ("/tmp/my_adapter", None),  # noqa: S108
         ("mlflow://abc123/no-checkpoint-here", None),
         (None, None),
     ],
@@ -581,7 +585,7 @@ def test_extract_mlflow_run_id_from_adapter_ref_mlflow_scheme() -> None:
 
 
 def test_extract_mlflow_run_id_from_adapter_ref_non_mlflow_path() -> None:
-    assert extract_mlflow_run_id_from_adapter_ref("/tmp/checkpoint-1") is None
+    assert extract_mlflow_run_id_from_adapter_ref("/tmp/checkpoint-1") is None  # noqa: S108
 
 
 def test_extract_mlflow_run_id_from_adapter_ref_http_tracking_uri_subpath() -> None:

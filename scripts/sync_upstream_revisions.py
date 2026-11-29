@@ -1,6 +1,6 @@
 """Keep the code's upstream pins in step with ``.github/upstream-revisions.env``.
 
-The manifest lists every upstream revision a native benchmark pins (a dataset
+The manifest lists every upstream revision an Inspect benchmark pins (a dataset
 or reference-code commit), one entry of three lines each::
 
     # renovate: datasource=github-digest depName=<owner>/<repo> currentValue=<branch>
@@ -12,8 +12,9 @@ for one value of a module-level dict literal. Renovate (``.github/renovate.json`
 reads the first and third lines and proposes a new commit when the branch
 moves. ``tests/test_upstream_revisions.py`` then fails until the code agrees:
 
-* ``python scripts/sync_upstream_revisions.py --check`` lists the mismatches;
-* ``python scripts/sync_upstream_revisions.py`` replaces the old commit with the
+* ``uv run python scripts/sync_upstream_revisions.py --check`` lists the
+  mismatches;
+* ``uv run python scripts/sync_upstream_revisions.py`` replaces the old commit with the
   manifest's in every text file of the distribution that owns the source file
   (its code, README and target metrics), then lists what it changed.
 
@@ -22,11 +23,13 @@ derived from the data (checksums, expected row counts, parity notes) in the
 same pull request.
 """
 
-import argparse
 import ast
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Annotated
+
+import typer
 
 from workspace import ROOT, members
 
@@ -272,18 +275,31 @@ def sync(pins: list[Pin]) -> list[Path]:
     return changed
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--check", action="store_true", help="only list mismatches")
-    args = parser.parse_args()
+# The \f in the docstring ends --help's text, so Args stays out of it.
+def main(
+    check: Annotated[
+        bool,
+        typer.Option("--check", help="Only list mismatches; exit 1 if there are any."),
+    ] = False,
+) -> None:
+    """Keep the code's upstream pins in step with .github/upstream-revisions.env.
+
+    \f
+    Args:
+        check: Only list the pins whose code disagrees with the manifest, and
+            exit 1 if there are any (``--check``); otherwise sync them.
+
+    Raises:
+        typer.Exit: With ``--check``, 1 when a pin is stale, else 0.
+    """
     pins = parse_manifest(MANIFEST.read_text(encoding="utf-8"))
     stale = mismatches(pins)
-    if args.check:
+    if check:
         for pin, current in stale.items():
             print(
                 f"{pin.key}: {pin.source} is {current}, the manifest says {pin.revision}"
             )
-        raise SystemExit(1 if stale else 0)
+        raise typer.Exit(1 if stale else 0)
     for path in sync(pins):
         print(f"updated {path.relative_to(ROOT)}")
     print(
@@ -292,4 +308,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    typer.run(main)

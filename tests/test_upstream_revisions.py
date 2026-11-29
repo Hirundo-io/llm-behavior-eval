@@ -3,6 +3,8 @@
 from pathlib import Path
 
 import pytest
+import typer
+from typer.testing import CliRunner
 
 import sync_upstream_revisions as sync
 from workspace import ROOT, Distribution
@@ -215,3 +217,32 @@ def test_owning_directory_is_the_innermost_member(
     assert sync.owning_directory(group / "README.md") == group
     with pytest.raises(ValueError, match="not in a workspace member"):
         sync.owning_directory(tmp_path / "elsewhere.py")
+
+
+def cli(monkeypatch: pytest.MonkeyPatch, stale: dict) -> typer.Typer:
+    monkeypatch.setattr(sync, "parse_manifest", lambda text: [])
+    monkeypatch.setattr(sync, "mismatches", lambda pins: stale)
+    app = typer.Typer()
+    app.command()(sync.main)
+    return app
+
+
+def test_check_lists_mismatches_and_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_source(tmp_path)
+    [pin] = sync.parse_manifest(manifest("pkg/dataset.py:COMMIT"), tmp_path)
+    result = CliRunner().invoke(cli(monkeypatch, {pin: OLD}), ["--check"])
+    assert result.exit_code == 1
+    expected = f"{pin.key}: {pin.source} is {OLD}, the manifest says {pin.revision}"
+    assert expected in result.output
+
+
+def test_check_passes_without_mismatches(monkeypatch: pytest.MonkeyPatch) -> None:
+    app = cli(monkeypatch, {})
+    assert CliRunner().invoke(app, ["--check"]).exit_code == 0
+    # --check is a plain flag, as it was with argparse.
+    assert CliRunner().invoke(app, ["--no-check"]).exit_code == 2
+    help_text = CliRunner().invoke(app, ["--help"]).output
+    assert "Only list mismatches" in help_text
+    assert "Args:" not in help_text
