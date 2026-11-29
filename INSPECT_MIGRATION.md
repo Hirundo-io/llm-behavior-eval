@@ -415,7 +415,8 @@ sources and builds two distributions to check them too.
 * `vulnerability-scan.yaml`: a blocking audit of every package in `uv.lock`
   against OSV (`scripts/audit_dependencies.py`, running `uv audit`), which
   fails on any advisory `.github/audit-baseline.toml` doesn't accept and on an
-  expired baseline entry (each has an ID, package, reason and expiry date), and
+  expired baseline entry (each has an ID, package, locked version, reason and
+  expiry date), and
   zizmor on the workflows, with no ignores. Every action
   is pinned to a commit with its version in a comment, which Renovate keeps
   current.
