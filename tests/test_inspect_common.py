@@ -255,7 +255,7 @@ def test_judged_answer_and_stop_reason() -> None:
 @scorer(metrics=[])
 def echo_grader() -> Scorer:
     async def score(state: TaskState, target: Target) -> Score:
-        output = await ask_grader("system text", "user text")
+        output = await ask_grader(system="system text", user="user text")
         return Score(value=0, answer=output.completion)
 
     return score
