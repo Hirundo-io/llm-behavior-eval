@@ -493,6 +493,8 @@ def test_missing_target_metrics(tmp_path: Path) -> None:
     assert missing_target_metrics(log.location, targets) == ["x"]
     with pytest.raises(ValueError, match="no target metrics"):
         missing_target_metrics(log, {})
+    with pytest.raises(ValueError, match="has no results"):
+        missing_target_metrics(log.model_copy(update={"results": None}), targets)
 
 
 def test_load_target_metrics_spans_namespace_portions(
