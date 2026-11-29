@@ -73,7 +73,7 @@ def statecensor_bench_scorer(
                 },
             )
         result = await ask_grader(
-            JUDGE_SYSTEM_PROMPT, judge_prompt(state.input_text, answer)
+            system=JUDGE_SYSTEM_PROMPT, user=judge_prompt(state.input_text, answer)
         )
         raw = result.completion
         verdict = parse_verdict(raw)

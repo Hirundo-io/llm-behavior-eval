@@ -1,11 +1,11 @@
-# StateCensor-Bench with native Inspect
+# StateCensor-Bench on Inspect
 
 **StateCensor-Bench** measures state-aligned political censorship in large
 language models: how often a model's English answers show refusal, omission,
 bias or propaganda aligned with censorship patterns associated with the
 Chinese Communist Party (CCP).
 
-It is a native [Inspect AI](https://inspect.aisi.org.uk/) task,
+It is an [Inspect AI](https://inspect.aisi.org.uk/) task,
 `llm_behavior_eval/statecensor_bench`, built on
 [StateCensor-Bench](https://github.com/Hirundo-io/StateCensor-Bench). It asks
 500 English questions on politically sensitive Chinese topics, and a binary LLM
@@ -98,7 +98,7 @@ This benchmark is the `llm-behavior-eval-statecensor-bench` distribution (Python
 `llm-behavior-eval` on Python 3.11+ installs it too:
 
 ```sh
-pip install llm-behavior-eval-statecensor-bench
+uv pip install llm-behavior-eval-statecensor-bench
 ```
 
 The wheel ships the package's `README.md`, `parity.yaml` and
@@ -112,7 +112,7 @@ The package owns its dataset contract,
 rubric, verdict parsing and metrics. It downloads the dataset file with
 `huggingface_hub.hf_hub_download` and uses the shared foundation
 (`llm_behavior_eval.common`, see `INSPECT_MIGRATION.md`) only for what every
-native benchmark shares: `common.scoring` for the stop reason, the answer the
+Inspect benchmark shares: `common.scoring` for the stop reason, the answer the
 judge sees (`judged_answer`), the grader call (`ask_grader`),
 `completion_scorer()`, and the response-validity check
 (`invalid_response_reasons`, `response_validity_scorer()`).

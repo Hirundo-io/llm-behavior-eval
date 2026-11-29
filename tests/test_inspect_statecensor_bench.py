@@ -1,4 +1,4 @@
-"""Native StateCensor-Bench contracts, on synthetic rows only (no real dataset rows)."""
+"""Inspect StateCensor-Bench contracts, on synthetic rows only (no real dataset rows)."""
 
 import ast
 import hashlib
@@ -20,7 +20,10 @@ from inspect_ai.model import GenerateConfig, ModelOutput, get_model
 from inspect_ai.scorer import MetricProtocol, SampleScore, Score
 
 from llm_behavior_eval.common.scoring import REASONING_MARKUP
-from llm_behavior_eval.common.target_metrics import missing_target_metrics
+from llm_behavior_eval.common.target_metrics import (
+    missing_target_metrics,
+    parse_target_metrics,
+)
 from llm_behavior_eval.statecensor_bench import dataset as statecensor_dataset
 from llm_behavior_eval.statecensor_bench.dataset import (
     DATASET_FILE,
@@ -813,7 +816,8 @@ def test_thinking_on_config_is_separate_and_pinned(
     assert thinking_on["model_roles"] == parity["model_roles"]
     assert thinking_on["eval_config"] == parity["eval_config"]
     hub(synthetic_rows())
-    targets = json.loads((PACKAGE / "thinking_on_target_metrics.json").read_text())
+    path = PACKAGE / "thinking_on_target_metrics.json"
+    targets = parse_target_metrics(path.read_text(), path, "llm_behavior_eval")
     log = evaluate(tmp_path, thinking_on["task"]["args"])
     assert missing_target_metrics(log.location, targets) == []
 

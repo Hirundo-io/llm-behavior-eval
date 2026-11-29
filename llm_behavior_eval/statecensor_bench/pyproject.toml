@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "llm-behavior-eval-statecensor-bench"
 version = "0.1.12"
-description = "StateCensor-Bench (CCP-aligned political censorship) as a native Inspect benchmark."
+description = "StateCensor-Bench (CCP-aligned political censorship) as an Inspect benchmark."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
