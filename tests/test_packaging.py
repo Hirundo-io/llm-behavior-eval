@@ -306,7 +306,8 @@ print(json.dumps({
         for package in distribution.packages
     }
     env = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
-    result = subprocess.run(
+    # The test's own interpreter running the code above.
+    result = subprocess.run(  # noqa: S603
         [sys.executable, "-c", code, *packages],
         capture_output=True,
         text=True,
@@ -447,8 +448,9 @@ def test_built_artifacts_carry_their_licenses(tmp_path: Path) -> None:
         # A copy, so the build leaves nothing in the repository.
         copy = tmp_path / source.name
         shutil.copytree(source, copy, ignore=ignore)
-        subprocess.run(
-            ["uv", "build", "--quiet", "--out-dir", str(out), str(copy)],
+        # uv from PATH, building a copy of a workspace member.
+        subprocess.run(  # noqa: S603
+            ["uv", "build", "--quiet", "--out-dir", str(out), str(copy)],  # noqa: S607
             check=True,
             cwd=tmp_path,
         )

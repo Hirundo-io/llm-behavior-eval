@@ -181,9 +181,9 @@ known-local-folder = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*.py" = ["S"]
-# Repository tools run fixed local commands (uv, inspect) with subprocess.
-"scripts/*.py" = ["S603", "S607"]
+# Asserts only: every other S finding in tests (and every subprocess call in scripts/)
+# carries an inline noqa where it is made, so a new one is visible in review.
+"tests/*.py" = ["S101"]
 "hirundo_notion_tools/test_*.py" = ["S"]
 
 [tool.pyrefly]

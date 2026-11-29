@@ -75,7 +75,8 @@ def run(*args: str | Path, cwd: Path = ROOT) -> str:
     Raises:
         SystemExit: The command failed; the message holds its output.
     """
-    result = subprocess.run(
+    # Callers pass this script's own uv and python commands, never outside input.
+    result = subprocess.run(  # noqa: S603
         [str(arg) for arg in args], cwd=cwd, capture_output=True, text=True
     )
     if result.returncode:

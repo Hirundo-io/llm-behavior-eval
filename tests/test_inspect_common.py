@@ -528,7 +528,8 @@ def test_entry_points_do_not_load_the_legacy_engine() -> None:
         "print(any(m.startswith(('llm_behavior_eval.evaluation_utils', 'torch')) "
         "for m in sys.modules))"
     )
-    result = subprocess.run(
+    # The test's own interpreter running the code above.
+    result = subprocess.run(  # noqa: S603
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
     assert result.stdout.strip() == "False"
