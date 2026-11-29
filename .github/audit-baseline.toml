@@ -1,0 +1,910 @@
+# Known advisories in uv.lock that scripts/audit_dependencies.py (the blocking
+# "Dependency audit" job in vulnerability-scan.yaml) accepts until they expire.
+#
+# One [[advisory]] per advisory and locked package version: `id` matches the
+# advisory's ID or any alias (GHSA, PYSEC, CVE), so one entry covers all of its
+# records, and `version` is the locked version the triage applies to (the same
+# advisory at another version is a new finding). Each entry needs a `reason` and
+# an `expires` date; an expired entry fails the check until it is triaged again
+# and fixed (upgrade, then delete the entry), dropped, or renewed with a new
+# reason. `summary` is informational.
+#
+# The entries below were in uv.lock when the audit became blocking (2026-11-29)
+# and are not yet triaged; the fixed releases
+# they list need a major upgrade or a constraint change. They expire on 2027-01-31.
+
+[[advisory]]
+id = "GHSA-4j2p-28q2-5m79"
+package = "accelerate"
+version = "1.10.1"
+summary = "Accelerate path traversal and denial of service via sharded checkpoint weight_map entries"
+reason = "Untriaged: in uv.lock when the audit became blocking; no fixed release yet."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-69hj-f68j-2879"
+package = "filelock"
+version = "3.20.0"
+summary = "filelock: UnixFileLock truncates and chmods any regular file another user renames or hard-links onto the lock path"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 4.2.1."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-8mx5-7m5m-r77g"
+package = "filelock"
+version = "3.20.0"
+summary = "filelock: WindowsFileLock ignores mode: a 0o600 lock file and the ReadWriteLock database inherit the directory ACL"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 4.2.1."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-qmgc-5h2g-mvrw"
+package = "filelock"
+version = "3.20.0"
+summary = "filelock Time-of-Check-Time-of-Use (TOCTOU) Symlink Vulnerability in SoftFileLock"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.20.3."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-w853-jp5j-5j7f"
+package = "filelock"
+version = "3.20.0"
+summary = "filelock has a TOCTOU race condition which allows symlink attacks during lock file creation"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.20.1."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-mf5v-w3w3-f6cg"
+package = "opentelemetry-api"
+version = "1.38.0"
+summary = "OpenTelemetry Python API: Denial of service through quadratic-time traceparent parsing"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.45.2."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-xcq7-p3pf-p88h"
+package = "opentelemetry-api"
+version = "1.38.0"
+summary = "OpenTelemetry Python: Unbounded tracestate parsing in opentelemetry-api"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.45.1."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-22hg-r758-rrw9"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Infinite loop in MIC n_frames when the embedded TIFF"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-24rc-8hj2-v98c"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: BMP RLE decoder memory-amplification DoS via unbounded delta escape / absolute mode"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-254f-3936-288h"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: PdfParser can recurse without limit in get_value() and linearize_page_tree()"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-27h8-gf7j-v5hc"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: NULL dereference in ImagingExpand via rank filters on zero-size images"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-332p-7hrc-92wf"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Heap buffer overflow in _tiffWriteProc when saving TIFF to BytesIO"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-3j72-p6qg-6xp7"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: TarIO negative size field causes infinite CPU-spin loop"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-4558-3h8r-v8xp"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: P;2L and P;4L decoders may read 1 to 3 bytes past the passed buffer size"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-45hq-cxwh-f6vc"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow `BdfFontFile`: `Image.new()` called without `_decompression_bomb_check()` — bomb protection bypass via font loading"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-462x-pgg6-55fp"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow tiled-TIFF decoder reads past tile buffer in copy4 (Unpack.c:1290)"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-4rm8-3hmm-39fg"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Reachable undefined behavior in native integer operations, potentially leading to denial of service or logic integrity compromise"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-4rr5-89j8-mwwm"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Heap use-after-free when encoding TIFF to an in-memory buffer"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-4x4j-2g7c-83w6"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: WindowsViewer.get_command() OS command injection via unescaped shell path"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-58r4-6rv3-gfh8"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Out-of-bounds access in _imagingmorph on a zero-width image"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-5x8w-8jj5-q52h"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Heap buffer overflow in FlashPix (FPX) JPEG decoding leads to code execution"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-5x94-69rx-g8h2"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: `FontFile.compile()`: `Image.new()` called without `_decompression_bomb_check()`"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-5xm2-6676-qcp9"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: APNG background disposal allocates full canvas before decompression bomb check"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-5xmw-vc9v-4wf2"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow has a heap buffer overflow with nested list coordinates"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.2.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-62p4-gmf7-7g93"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Out-of-bounds read via attacker-controlled row stride on Pillow's mmap path (McIdas AREA files)"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-654x-cwwv-5j9c"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Arrow export leaks stale heap memory when PILLOW_ALIGNMENT > 1"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-65qm-jvmh-6pqg"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: GIF seek keeps rejected size after DecompressionBombError, allowing DoS"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-6r8x-57c9-28j4"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Heap out-of-bounds write `Image.paste()` / `Image.crop()` via signed coordinate overflow"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-74r2-7ff9-mjj2"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Quadratic GIF comment concatenation allows DoS in Image.open()"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-78g4-xqwv-q3g8"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Bundled libopenjp2 2.5.4 in all wheels since 11.1.0 carries OSV-2025-219 heap-buffer-overflow write reachable from Image.open().load()"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-7mwm-ghpf-9vrm"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Double free in ImagingScaleAffine on calloc failure via Image.transform"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-8g5g-8vmr-9782"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Heap buffer overflow in ImagingJpegDecode"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-8v84-f9pq-wr9x"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow `PcfFontFile._load_bitmaps()`: `Image.frombytes()` called without `_decompression_bomb_check()` — bomb protection bypass via PCF font loading"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-9hw9-ch79-4vh6"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Controlled heap out-of-bounds write in Pillow `ImageCmsTransform.apply()` via output mode mismatch"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-9v9v-9qvf-h2hj"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Heap over-read in WMF/EMF rendering via 16-bit dimension truncation (Windows builds)"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-c6hw-5grf-ff96"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: OOB read in TiffDecode.c tile and RGBA paths leaks heap memory into pixels"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-cfh3-3jmp-rvhc"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow affected by out-of-bounds write when loading PSD images"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.1.1."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-cp9v-662q-vvx9"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: NULL pointer dereference in Image.merge via an unvalidated band 0"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-f2g6-542v-9j58"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Infinite loop in PdfParser.rewrite_pages on page tree Parent cycle"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-fc9g-5qg7-mf45"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Quadratic GIF comment copying during save"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-fj7v-r99m-22gq"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow TGA RLE encoder can serialize up to ~57 KB of adjacent heap data into generated images"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-g4qv-2jxx-769h"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: PNG eXIf chunk makes EXIF parsing run in quadratic time"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-g7cr-3p24-7wf7"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Heap buffer overflow writing JPEG comment after ICC profile fills buffer"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-g842-9rc4-69pw"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Decompression bomb check bypass in SpiderImagePlugin.seek() leads to unbounded allocation DoS"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-gg2r-wvfm-q9rx"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: MSP RLE decoder expands a tiny file into unbounded memory"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-j4m9-6w36-pw47"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Invalid free in FreeType glyph rendering when a stroker is active"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-jg86-v3jv-hrpm"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Quadratic-time DoS in PDF save_all (PdfParser.next_object_id)"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-jjj6-mw9f-p565"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Decompression Bomb DoS via PdfParser.PdfStream.decode()"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-mrfp-p49p-3hf2"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow PDF append accepts malformed shared page-tree DAG causing resource exhaustion"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-p4wg-p73j-c528"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Unbounded recursion parsing a PDF page tree or trailer chain (incomplete fix for CVE-2026-42310)"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-p8hx-v2p6-rp84"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Decompression-bomb protection bypass via multi-frame seek() in MPO and DCX (MpoImageFile.seek / DcxImageFile.seek)"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-pchr-8j38-3x4p"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: TIFF encoder ColorMap plane-size mismatch causes a heap out-of-bounds read"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-pg7v-jwj7-p798"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow EpsImagePlugin negative %%BeginBinary byte count causes infinite loop denial of service"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-phj9-mv4w-65pm"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow `GdImageFile._open()`: image dimensions accepted without `_decompression_bomb_check()`"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-pwv6-vv43-88gr"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow has an OOB Write with Invalid PSD Tile Extents (Integer Overflow)"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.2.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-q45j-58j2-45rg"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: TiffDecode returns uninitialized memory as pixels for short JPEG strips"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-r73j-pqj5-w3x7"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow has a PDF Parsing Trailer Infinite Loop (DoS)"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.2.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-rfgq-q3w2-pmv2"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Image.quantize() with empty palette leaks uninitialized stack memory"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-v9pv-5gc8-w2m6"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow multi-frame loaders can reuse stale native image storage after mode transitions"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-vjc4-5qp5-m44j"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow JPEG2000 tiled decode retains a growing scratch buffer and can be used for denial of service"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-vx6w-vv9f-6gvg"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: EPS load(scale) lets Ghostscript render past the decompression bomb limit"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-w889-685w-c8fh"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Argument Injection in Ghostscript call, potentially leading into RCE"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-whj4-6x5x-4v2j"
+package = "pillow"
+version = "12.0.0"
+summary = "FITS GZIP decompression bomb in Pillow"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.2.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-wjx4-4jcj-g98j"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow has an integer overflow when processing fonts"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.2.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-wqgw-9xfh-qf2g"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Memory DoS in TIFF and EXIF IFD parsing via overlapping tag data"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-xcvg-w56q-r89m"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Heap buffer overflow saving TIFF with libtiff when tags override image size"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-xgh8-jp6q-p5x8"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: ReDoS in XbmImagePlugin: 512-byte file stalls Image.open() for minutes"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-xj96-63gp-2gmr"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Heap out-of-bounds write in `ImageFilter.RankFilter` via integer overflow in `ImagingExpand`"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-xvh5-g6gv-559v"
+package = "pillow"
+version = "12.0.0"
+summary = "Pillow: Memory disclosure and segfault in libtiff encoder via crafted TIFF tags"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-rgxp-2hwp-jwgg"
+package = "pyarrow"
+version = "21.0.0"
+summary = "Apache Arrow: Potential use-after-free when reading IPC file with pre-buffering"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 23.0.1."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-6w46-j5rx-g56g"
+package = "pytest"
+version = "8.4.2"
+summary = "pytest has vulnerable tmpdir handling"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 9.0.3."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-h35f-9h28-mq5c"
+package = "setuptools"
+version = "80.9.0"
+summary = "setuptools: MANIFEST.in exclusion bypass in sdist via Unicode normalization collision (NFC/NFD) on macOS APFS/HFS+"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 83.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-xmj3-9gf7-h52w"
+package = "setuptools"
+version = "80.9.0"
+summary = "setuptools: Windows path escape via namespace_packages.txt during legacy wheel installation  Description"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 84.1.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-6655-6qjp-jx7x"
+package = "soupsieve"
+version = "2.10"
+summary = "Soup Sieve: Exponential ReDoS in selector compilation via \\9-run in CSS_ESCAPES/IDENTIFIER"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.0.2."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-7g44-g9rc-x53w"
+package = "soupsieve"
+version = "2.10"
+summary = "Soup Sieve: Uncontrolled recursion in CSS parser lets nested pseudo-class selectors exhaust the Python call stack"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.0.2."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-mmhr-3c5m-f64f"
+package = "soupsieve"
+version = "2.10"
+summary = "Soup Sieve: Polynomial-time denial of service in the descendant combinator"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 4.0.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-394h-qwmc-48pf"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv: Xonsh activation literals depend on the script decoding codec"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-43mp-35q3-x3fq"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv: Deletion recovery can change a symlink target's mode"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-494p-63j8-28p3"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv: Downloaded wheel selection and caching precede verification"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-558c-9hv2-4prj"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv: Generated files can follow existing destination links"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-597g-3phw-6986"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv Has TOCTOU Vulnerabilities in Directory Creation"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 20.36.1."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-5vjq-rrrf-7h2q"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv activate runs commands from the environment name in zsh with PROMPT_SUBST"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.4."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-6w3r-xr62-4xcp"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv: Bash prompt values can change meaning under older compatibility modes"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-8rjx-v5ww-45pp"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv activation scripts run code from a path that contains a placeholder name"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.2."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-94p9-xgh2-xp45"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv: Downloaded seed wheels (pip/setuptools) are not integrity-checked before use"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.7.12."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-9h9j-4vrj-gf7g"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv writes prompt values into pyvenv.cfg without sanitizing line boundaries, allowing configuration injection"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.7.11."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-c947-3pg5-gm8q"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv activate.fish runs commands from a path or prompt with a backslash before a quote"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.2."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-c978-59m8-c77v"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv: Generated POSIX console launchers interpret destination paths as shell syntax"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-cw65-gx24-rc82"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv: Builtin creation follows linked environment directories"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-cx28-75q4-x26q"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv: Pip seeding with download omits wheel digest verification"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-fc2g-4w5p-6whm"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv: Seeded files retain permissions from an older cache"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-hhxq-47xx-j5xx"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv: Seed replacement does not contain metadata deletion paths"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-p58f-9548-mpm2"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv bash and fish activation scripts execute commands embedded in paths"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.7.13."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-qmx5-4p3x-wvqf"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv: Venv configuration readback can reinterpret path boundaries"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-vxj4-q4g9-crj7"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv bash activate runs commands from an environment name with a backslash before $"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.7."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-x78j-v8h9-3j2q"
+package = "virtualenv"
+version = "20.35.4"
+summary = "virtualenv: Command injection via --prompt in activate.bat (batch activator)"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.7.12."
+expires = 2027-01-31
+
+[[advisory]]
+id = "PYSEC-2026-4372"
+package = "virtualenv"
+version = "20.35.4"
+summary = ""
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.10."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-542m-9234-8gvf"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM: DoS via unbounded chat_template Jinja2 rendering exhausts the renderer thread pool"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-6757-hggm-hp2w"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM: Public multimodal SHM handle forgery reaches worker-side `pickle.loads()` with insecure serialization disabled"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-8397-8qf6-f2gm"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM: Phi-4 multimodal audio encoder materializes and retains full attention matrices: a single max-length audio OOM-crashes the vLLM engine"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-frvg-qw88-hww9"
+package = "vllm"
+version = "0.30.0"
+summary = "vllm p2p never connected zmq_exhaustion"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-gq5q-89c7-vhvx"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM DeepSeek-OCR image processing vulnerable to denial of service"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-gx7p-2j49-hfq4"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM : DoS via unvalidated mm_processor_kwargs in multimodal image processors (Isaac, InternVL, H2OVL, etc.)"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.31.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-h3rc-6mm3-gc2m"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM: Request-controlled mm_processor_kwargs.code_revision allows remote code execution"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.31.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-h3rc-j82p-2c3h"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM: Untrusted EPS inputs can trigger denial of service or Ghostscript RCE"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-p92p-rxj5-7p2x"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM: Forged multimodal UUID + P0/P1 processor-cache eviction drift: unauthenticated remote crash of the whole vLLM engine"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.31.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-q97c-p368-75c4"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM: Out-of-vocabulary prompt token id passes input validation and triggers a CUDA device-side assert (engine crash / DoS)"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-vvpg-rrww-wpmh"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM: Permissive default CORS origins allow cross-origin requests to the vLLM HTTP server"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-x567-49g5-p4cf"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM: Responses API bypasses trust_request_chat_template for chat_template_kwargs"
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "PYSEC-2026-4319"
+package = "vllm"
+version = "0.30.0"
+summary = ""
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "PYSEC-2026-4361"
+package = "vllm"
+version = "0.30.0"
+summary = ""
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.31.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "PYSEC-2026-4362"
+package = "vllm"
+version = "0.30.0"
+summary = ""
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.31.0."
+expires = 2027-01-31

@@ -29,7 +29,7 @@ def example_scorer() -> Scorer:
     """1 when the grader replies YES."""
 
     async def score(state: TaskState, target: Target) -> Score:
-        reply = await ask_grader(GRADER_PROMPT, state.output.completion)
+        reply = await ask_grader(system=GRADER_PROMPT, user=state.output.completion)
         return Score(value=int(reply.completion.strip().upper().startswith("YES")))
 
     return score

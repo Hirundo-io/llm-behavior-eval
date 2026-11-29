@@ -65,7 +65,7 @@ def test_group_directory_is_a_namespace_level() -> None:
     # Several distributions share llm_behavior_eval.security: none ships its
     # __init__.py, and the root's wheel ships nothing from the group.
     assert not (GROUP / "__init__.py").exists()
-    include = root().setuptools["packages"]["find"]["include"]
+    include = root().pyproject["tool"]["setuptools"]["packages"]["find"]["include"]
     assert not any(
         fnmatch.fnmatchcase(f"{NAMESPACE}.security{suffix}", pattern)
         for pattern in include
@@ -94,8 +94,9 @@ def test_group_distribution_builds(tmp_path: Path) -> None:
     )
     stage_example(repository, "security")
     out = tmp_path / "dist"
-    subprocess.run(
-        ["uv", "build", "--quiet", "--out-dir", str(out), str(group)],
+    # uv from PATH, building a copy of the group distribution.
+    subprocess.run(  # noqa: S603
+        ["uv", "build", "--quiet", "--out-dir", str(out), str(group)],  # noqa: S607
         check=True,
         cwd=tmp_path,
     )
@@ -142,7 +143,8 @@ print(json.dumps({
 }))
 """
     env = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
-    result = subprocess.run(
+    # The test's own interpreter running the code above.
+    result = subprocess.run(  # noqa: S603
         [sys.executable, "-c", code],
         capture_output=True,
         text=True,

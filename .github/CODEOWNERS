@@ -4,3 +4,6 @@
 .github/workflows/ @Hirundo-io/hirundo-admins @Hirundo-io/hirundo-devops
 uv.lock @Hirundo-io/hirundo-admins @Hirundo-io/hirundo-devops @Hirundo-io/hirundo-research
 #  ⬆️ Allow Admins and DevOps to approve PRs with changes just to GitHub Actions workflows; allow Researchers to approve uv.lock changes
+.github/audit-baseline.toml @Hirundo-io/hirundo-admins @Hirundo-io/hirundo-devops
+scripts/audit_dependencies.py @Hirundo-io/hirundo-admins @Hirundo-io/hirundo-devops
+#  ⬆️ The dependency audit's accepted advisories and its check: the workflows' owners, like the job that runs them

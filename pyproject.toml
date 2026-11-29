@@ -32,7 +32,7 @@ requires-python = ">=3.10.12,<3.14"
 # Upper bounds stop at the next release line that may break the APIs used here: the next
 # major version, or the next minor for a 0.x package. Lines with a narrower bound say why.
 dependencies = [
-  # Native Inspect benchmarks (Python 3.11+): the shared code, then one line per merged
+  # Inspect benchmarks (Python 3.11+): the shared package, then one line per merged
   # benchmark distribution (or group distribution), so installing llm-behavior-eval
   # installs every merged benchmark. Workspace distributions share one version; the
   # Inspect range lives in llm-behavior-eval-common.
@@ -82,12 +82,18 @@ dev = [
   "pyrefly>=0.63.1",
   "types-PyYAML",
   "types-tqdm",
+  # The scripts' command lines (also in ci, for the CI steps that run them).
+  "typer>=0.27.3,<0.28",
 ]
 # Tools CI runs without installing the project (`uv run --only-group ci ...`); a
 # default group, so the dev environment has them too.
 ci = [
   "twine>=6.1,<7",
   "zizmor>=1.16,<2",
+  # The scripts' imports: typer (command lines) and pydantic (workspace.py), so
+  # `uv run --only-group ci python scripts/...` runs them without the project.
+  "typer>=0.27.3,<0.28",
+  "pydantic>=2,<3",
 ]
 
 [tool.uv]
@@ -114,7 +120,7 @@ llm-behavior-eval-security = { workspace = true }
 llm-behavior-eval-bipia = { workspace = true }
 
 [tool.uv.config-settings-package]
-# Every native distribution's directory sits inside llm_behavior_eval/ (each maps its
+# Every benchmark distribution's (and the shared package's) directory sits inside llm_behavior_eval/ (each maps its
 # package to its own directory with package-dir), so the editable workspace needs one
 # sys.path entry: the repository root. setuptools' default editable mode would give this
 # flat layout an import hook that runs after the regular path search, while a member's
@@ -181,6 +187,7 @@ unfixable = ["F401"]
 # tests/inspect_helpers.py and the scripts/ modules, imported through pytest's pythonpath.
 known-local-folder = [
   "inspect_helpers",
+  "audit_dependencies",
   "check_artifact_licenses",
   "check_installs",
   "run_package_tests",
@@ -189,9 +196,9 @@ known-local-folder = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*.py" = ["S"]
-# Repository tools run fixed local commands (uv, inspect) with subprocess.
-"scripts/*.py" = ["S603", "S607"]
+# Asserts only: every other S finding in tests (and every subprocess call in scripts/)
+# carries an inline noqa where it is made, so a new one is visible in review.
+"tests/*.py" = ["S101"]
 "hirundo_notion_tools/test_*.py" = ["S"]
 
 [tool.pyrefly]

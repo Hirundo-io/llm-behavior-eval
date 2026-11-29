@@ -118,5 +118,5 @@ def test_renovate_runs_as_the_github_app() -> None:
         "workflows": "write",
     }
     renovate = steps["renovatebot/github-action"]
-    assert renovate["with"]["token"] == "${{ steps.app-token.outputs.token }}"
+    assert renovate["with"]["token"] == "${{ steps.app-token.outputs.token }}"  # noqa: S105
     assert "GITHUB_TOKEN" not in yaml.safe_dump(job)
