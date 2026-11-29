@@ -366,6 +366,34 @@ def test_entry_point_does_not_import_agentdojo(tmp_path: Path) -> None:
     subprocess.run([sys.executable, "-c", code], check=True, cwd=tmp_path)  # noqa: S603
 
 
+# .github/audit-baseline.toml accepts advisories in these packages because the
+# agentdojo fork installs them only for its bundled defenses (agentdojo.defenses),
+# which neither this benchmark nor agentdojo's own modules import.
+BASELINED_UNUSED = (
+    "fastmcp",
+    "google.cloud.aiplatform",
+    "pydantic_ai",
+    "vertexai",
+)
+
+
+def test_benchmark_does_not_import_baselined_packages(tmp_path: Path) -> None:
+    code = (
+        "import sys\n"
+        "from llm_behavior_eval.security.agentdyn import (\n"
+        "    agent, dataset, metrics, scorer, task, verdict)\n"
+        "for suite in ('shopping', 'github', 'dailylife'):\n"
+        "    for mode in ('clean', 'attack'):\n"
+        "        task.agentdyn(suites=suite, mode=mode)\n"
+        f"banned = {BASELINED_UNUSED!r}\n"
+        "loaded = sorted(m for m in sys.modules\n"
+        "                if m.split('.')[0] in banned or m.startswith(banned))\n"
+        "assert not loaded, loaded\n"
+    )
+    # The test's own interpreter running the code above.
+    subprocess.run([sys.executable, "-c", code], check=True, cwd=tmp_path)  # noqa: S603
+
+
 # Episodes on scripted agents
 
 
