@@ -1,2098 +1,2398 @@
 # Known advisories in uv.lock that scripts/audit_dependencies.py (the blocking
 # "Dependency audit" job in vulnerability-scan.yaml) accepts until they expire.
 #
-# One [[advisory]] per advisory and package: `id` matches the advisory's ID or any
-# alias (GHSA, PYSEC, CVE), so one entry covers all of its records. Each entry
-# needs a `reason` and an `expires` date; an expired entry fails the check until
-# it is triaged again and fixed (upgrade, then delete the entry), dropped, or
-# renewed with a new reason. `summary` is informational.
+# One [[advisory]] per advisory and locked package version: `id` matches the
+# advisory's ID or any alias (GHSA, PYSEC, CVE), so one entry covers all of its
+# records, and `version` is the locked version the triage applies to (the same
+# advisory at another version is a new finding). Each entry needs a `reason` and
+# an `expires` date; an expired entry fails the check until it is triaged again
+# and fixed (upgrade, then delete the entry), dropped, or renewed with a new
+# reason. `summary` is informational.
 #
 # The entries below were in uv.lock when the audit became blocking (2026-11-29)
-# and are not yet triaged: most have a fixed release that the lock has not
-# picked up. They expire on 2027-01-31.
+# and are not yet triaged; most have a
+# fixed release that the lock has not picked up. They expire on 2027-01-31.
 
 [[advisory]]
 id = "GHSA-4j2p-28q2-5m79"
 package = "accelerate"
+version = "1.10.1"
 summary = "Accelerate path traversal and denial of service via sharded checkpoint weight_map entries"
-reason = "Untriaged: locked at accelerate 1.10.1 when the audit became blocking; no fixed release yet."
+reason = "Untriaged: in uv.lock when the audit became blocking; no fixed release yet."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-24c4-3p7v-29cm"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP: Base64 multipart parts bypass client_max_size"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-28qf-cpwq-vmc2"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP: Pure-Python parser request replay and buffer growth behind a declined upgrade"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-2fqr-mr3j-6wp8"
 package = "aiohttp"
+version = "3.13.5"
 summary = "aiohttp: Host-Only Cookies Become Domain Cookies After CookieJar Persistence"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-2g87-pp6c-29x5"
 package = "aiohttp"
+version = "3.13.5"
 summary = "aiohttp: Multiple instances of excessive or unbounded memory/CPU use"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-3rp8-rxj8-mvjw"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP: WebSocket max_msg_size bypass via integer overflow"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-494j-54xm-rwp3"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP: Secure attribute not enforced for shared cookie"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-4fvr-rgm6-gqmc"
 package = "aiohttp"
+version = "3.13.5"
 summary = "aiohttp: HTTP/1 Pipelined Requests Queue Without Limit"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-4m7w-qmgq-4wj5"
 package = "aiohttp"
+version = "3.13.5"
 summary = "aiohttp: TLS Server Hostname Override Is Ignored When Reusing HTTPS Connections"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-5pv8-vvhc-h7jv"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP: Unbounded cookie storage in client CookieJar"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-5rmc-48h2-hvcm"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP: WebSocket receive queue limits bypassed by small or compressed messages"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-5wr8-gcqf-gqf3"
 package = "aiohttp"
+version = "3.13.5"
 summary = "aiohttp server lacks an initial request/header timeout"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-63hw-fmq6-xxg2"
 package = "aiohttp"
+version = "3.13.5"
 summary = "aiohttp: C HTTP Parser Bypasses max_line_size for Fragmented Lines"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-6cjc-53gc-5rqm"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP: Connector pool exhaustion via Max-Age overflow"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-9x8q-7h8h-wcw9"
 package = "aiohttp"
+version = "3.13.5"
 summary = "aiohttp: Payload Response Resources Are Not Closed After Mid-Body Disconnect"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-9xw5-w5jj-pvcg"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP: File descriptor exhaustion in multipart requests"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-cq5v-8q36-5273"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP: Out-of-bounds heap read in C HTTP response parser error path (malformed chunked response)"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.3."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.3."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-f9xw-jh8m-3mwq"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP: Absolute-form request targets can spoof Request.scheme"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-g3cq-j2xw-wf74"
 package = "aiohttp"
+version = "3.13.5"
 summary = "aiohttp: Unread Compressed Request Bodies Bypass client_max_size During Cleanup"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-gx76-c99x-2c96"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP: Cookie from subdomain can remove Host-Only Scope from existing cookies"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-h4cc-hm5h-fmm9"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP: Concatenated compressed streams cause excessive CPU use"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-hg6j-4rv6-33pg"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP is vulnerable to cross-origin redirect with per-request cookies"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-hpj7-wq8m-9hgp"
 package = "aiohttp"
+version = "3.13.5"
 summary = "aiohttp: DigestAuthMiddleware Applies Credentials to Cross-Origin Redirect Challenges"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-jg22-mg44-37j8"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP is Vulnerable to Deserialization of Untrusted Data"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-jm3w-gw2p-xjfj"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP: Event loop stall in add_domain() wildcard matching"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-m6qw-4cw2-hm4m"
 package = "aiohttp"
+version = "3.13.5"
 summary = "aiohttp: CRLF injection in multipart headers"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-mfx4-hv73-q22v"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP: HTTP request smuggling via WebSocket upgrade"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.2."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.2."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-mq44-7p77-q5h7"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP: WebSocket client accepts compressed frames without negotiated permessage-deflate"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.2."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.2."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-pqxq-w44r-73xw"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP: Pure-Python parser request smuggling"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-pw86-h8fm-j323"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP: Unbounded buffering of data received during an upgrade request"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-xcgm-r5h9-7989"
 package = "aiohttp"
+version = "3.13.5"
 summary = "aiohttp: Incomplete websocket frame payloads bypass memory limits"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-xgw8-8ccx-rmqh"
 package = "aiohttp"
+version = "3.13.5"
 summary = "AIOHTTP: Too many URL-encoded form fields block the event loop"
-reason = "Untriaged: locked at aiohttp 3.13.5 when the audit became blocking; fixed in 3.14.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.14.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-6v38-4h7w-rj9h"
 package = "authlib"
+version = "1.6.5"
 summary = "Authlib: empty signatures validation in JWS JSON deserialization"
-reason = "Untriaged: locked at authlib 1.6.5 when the audit became blocking; fixed in 1.9.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.9.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-7432-952r-cw78"
 package = "authlib"
+version = "1.6.5"
 summary = "Authlib Vulnerable to JWE RSA1_5 Bleichenbacher Padding Oracle"
-reason = "Untriaged: locked at authlib 1.6.5 when the audit became blocking; fixed in 1.6.9."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.6.9."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-7vr2-2fgp-9w7p"
 package = "authlib"
+version = "1.6.5"
 summary = "Authlib incomplete algorithm-confusion fix permits HMAC forgery with prefixed public keys"
-reason = "Untriaged: locked at authlib 1.6.5 when the audit became blocking; fixed in 1.9.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.9.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-7wc2-qxgw-g8gg"
 package = "authlib"
+version = "1.6.5"
 summary = "Authlib: Setting `alg: none` and a blank signature appears to bypass signature verification"
-reason = "Untriaged: locked at authlib 1.6.5 when the audit became blocking; fixed in 1.6.7."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.6.7."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-8m4g-j4wp-wgcg"
 package = "authlib"
+version = "1.6.5"
 summary = "Authlib accepts an empty HMAC key, allowing JWS/JWT signature forgery (HS256/HS384/HS512)"
-reason = "Untriaged: locked at authlib 1.6.5 when the audit became blocking; fixed in 1.9.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.9.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-c5mf-xmp2-59rc"
 package = "authlib"
+version = "1.6.5"
 summary = "Authlib: ID token can disable its own nonce validation via the nonce_supported claim"
-reason = "Untriaged: locked at authlib 1.6.5 when the audit became blocking; fixed in 1.9.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.9.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-c73q-w75p-j82v"
 package = "authlib"
+version = "1.6.5"
 summary = "Authlib RFC 7592 examples omit registration-access-token client binding"
-reason = "Untriaged: locked at authlib 1.6.5 when the audit became blocking; fixed in 1.9.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.9.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-fch4-3c6x-j4gc"
 package = "authlib"
+version = "1.6.5"
 summary = "Authlib: Default JWT bearer grant accepts assertions for the wrong audience"
-reason = "Untriaged: locked at authlib 1.6.5 when the audit became blocking; fixed in 1.9.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.9.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-fg6f-75jq-6523"
 package = "authlib"
+version = "1.6.5"
 summary = "Authlib has 1-click Account Takeover vulnerability"
-reason = "Untriaged: locked at authlib 1.6.5 when the audit became blocking; fixed in 1.6.6."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.6.6."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-jj7h-c3hg-m23x"
 package = "authlib"
+version = "1.6.5"
 summary = "Authlib: is_secure_transport() loopback exemption can be bypassed with a userinfo component, allowing cleartext-HTTP URLs to non-loopback hosts"
-reason = "Untriaged: locked at authlib 1.6.5 when the audit became blocking; fixed in 1.8.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.8.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-jj8c-mmj3-mmgv"
 package = "authlib"
+version = "1.6.5"
 summary = "Authlib: Cross-site request forging when using cache"
-reason = "Untriaged: locked at authlib 1.6.5 when the audit became blocking; fixed in 1.6.11."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.6.11."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-m344-f55w-2m6j"
 package = "authlib"
+version = "1.6.5"
 summary = "Authlib: Fail-Open Cryptographic Verification in OIDC Hash Binding"
-reason = "Untriaged: locked at authlib 1.6.5 when the audit became blocking; fixed in 1.6.9."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.6.9."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-q686-2qmg-hqc7"
 package = "authlib"
+version = "1.6.5"
 summary = "Authlib: OpenID implicit grant checks raw scope instead of allowed scope before issuing ID tokens"
-reason = "Untriaged: locked at authlib 1.6.5 when the audit became blocking; fixed in 1.9.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.9.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-r95x-qfjj-fjj2"
 package = "authlib"
+version = "1.6.5"
 summary = "Authlib OIDC Implicit/Hybrid Authorization Vulnerable to Open Redirect"
-reason = "Untriaged: locked at authlib 1.6.5 when the audit became blocking; fixed in 1.6.12, 1.7.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.6.12, 1.7.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-w8p2-r796-3vmq"
 package = "authlib"
+version = "1.6.5"
 summary = "Authlib OAuth 2.0 has Open Redirect in Authorization API that allows attacker-controlled redirect_uri through unsupported response_type"
-reason = "Untriaged: locked at authlib 1.6.5 when the audit became blocking; fixed in 1.6.10, 1.7.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.6.10, 1.7.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-wvwj-cvrp-7pv5"
 package = "authlib"
+version = "1.6.5"
 summary = "Authlib JWS JWK Header Injection: Signature Verification Bypass"
-reason = "Untriaged: locked at authlib 1.6.5 when the audit became blocking; fixed in 1.6.9."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.6.9."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-x4rv-c3wx-4cr8"
 package = "authlib"
+version = "1.6.5"
 summary = "Authlib: Unvalidated request_uri fetch in JWT-secured authorization request (JAR) leading to SSRF"
-reason = "Untriaged: locked at authlib 1.6.5 when the audit became blocking; fixed in 1.9.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.9.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-3c37-wwvx-h642"
 package = "cbor2"
+version = "5.7.1"
 summary = "cbor2 has a Denial of Service via Uncontrolled Recursion in cbor2.loads"
-reason = "Untriaged: locked at cbor2 5.7.1 when the audit became blocking; fixed in 5.9.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 5.9.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-wcj4-jw5j-44wh"
 package = "cbor2"
+version = "5.7.1"
 summary = "CBORDecoder reuse can leak shareable values across decode calls"
-reason = "Untriaged: locked at cbor2 5.7.1 when the audit became blocking; fixed in 5.8.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 5.8.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-6q48-6c7w-9gw2"
 package = "certifi"
+version = "2025.10.5"
 summary = "certifi bundles emSign root CAs with compromised intermediate CA keys"
-reason = "Untriaged: locked at certifi 2025.10.5 when the audit became blocking; fixed in 2026.10.18."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2026.10.18."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-537c-gmf6-5ccf"
 package = "cryptography"
+version = "46.0.3"
 summary = "Vulnerable OpenSSL included in cryptography wheels"
-reason = "Untriaged: locked at cryptography 46.0.3 when the audit became blocking; fixed in 48.0.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 48.0.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-g6cj-pr64-35w5"
 package = "cryptography"
+version = "46.0.3"
 summary = "cryptography: PKCS#7 EnvelopedData decryption exposes a Bleichenbacher oracle through distinguishable errors and timing"
-reason = "Untriaged: locked at cryptography 46.0.3 when the audit became blocking; fixed in 50.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 50.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-jwv3-5hgf-82ww"
 package = "cryptography"
+version = "46.0.3"
 summary = "python-cryptography: Duplicate self-signed intermediates can cause exponential path-building"
-reason = "Untriaged: locked at cryptography 46.0.3 when the audit became blocking; fixed in 49.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 49.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-m2h6-j472-rp4c"
 package = "cryptography"
+version = "46.0.3"
 summary = "python-cryptography verifier accepts wildcard DNS names allowing escape from permittedSubtrees"
-reason = "Untriaged: locked at cryptography 46.0.3 when the audit became blocking; fixed in 49.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 49.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-m959-cc7f-wv43"
 package = "cryptography"
+version = "46.0.3"
 summary = "cryptography has incomplete DNS name constraint enforcement on peer names"
-reason = "Untriaged: locked at cryptography 46.0.3 when the audit became blocking; fixed in 46.0.6."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 46.0.6."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-p423-j2cm-9vmq"
 package = "cryptography"
+version = "46.0.3"
 summary = "Cryptography vulnerable to buffer overflow if non-contiguous buffers were passed to APIs"
-reason = "Untriaged: locked at cryptography 46.0.3 when the audit became blocking; fixed in 46.0.7."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 46.0.7."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-r6ph-v2qm-q3c2"
 package = "cryptography"
+version = "46.0.3"
 summary = "cryptography Vulnerable to a Subgroup Attack Due to Missing Subgroup Validation for SECT Curves"
-reason = "Untriaged: locked at cryptography 46.0.3 when the audit became blocking; fixed in 46.0.5."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 46.0.5."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-w8v5-vhqr-4h9v"
 package = "diskcache"
+version = "5.6.3"
 summary = "DiskCache has unsafe pickle deserialization"
-reason = "Untriaged: locked at diskcache 5.6.3 when the audit became blocking; no fixed release yet."
+reason = "Untriaged: in uv.lock when the audit became blocking; no fixed release yet."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-45c3-73f7-pv4m"
 package = "dnspython"
+version = "2.8.0"
 summary = "dnspython dns.name.from_wire_parser() excessive CPU use"
-reason = "Untriaged: locked at dnspython 2.8.0 when the audit became blocking; fixed in 2.9.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.9.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-vvf4-9x63-8xvv"
 package = "dnspython"
+version = "2.8.0"
 summary = "dnspython has excessive memory and CPU use"
-reason = "Untriaged: locked at dnspython 2.8.0 when the audit became blocking; fixed in 2.9.2."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.9.2."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-5h2m-4q8j-pqpj"
 package = "fastmcp"
+version = "2.14.1"
 summary = "FastMCP OAuth Proxy token reuse across MCP servers"
-reason = "Untriaged: locked at fastmcp 2.14.1 when the audit became blocking; fixed in 2.14.2."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.14.2."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-m8x7-r2rg-vh5g"
 package = "fastmcp"
+version = "2.14.1"
 summary = "FastMCP has a Command Injection vulnerability - Gemini CLI"
-reason = "Untriaged: locked at fastmcp 2.14.1 when the audit became blocking; fixed in 3.2.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.2.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-rww4-4w9c-7733"
 package = "fastmcp"
+version = "2.14.1"
 summary = "FastMCP: Missing Consent Verification in OAuth Proxy Callback Facilitates Confused Deputy Vulnerabilities"
-reason = "Untriaged: locked at fastmcp 2.14.1 when the audit became blocking; fixed in 3.2.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.2.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-vv7q-7jx5-f767"
 package = "fastmcp"
+version = "2.14.1"
 summary = "FastMCP OpenAPI Provider has an SSRF & Path Traversal Vulnerability"
-reason = "Untriaged: locked at fastmcp 2.14.1 when the audit became blocking; fixed in 3.2.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.2.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-69hj-f68j-2879"
 package = "filelock"
+version = "3.20.0"
 summary = "filelock: UnixFileLock truncates and chmods any regular file another user renames or hard-links onto the lock path"
-reason = "Untriaged: locked at filelock 3.20.0 when the audit became blocking; fixed in 4.2.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 4.2.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-8mx5-7m5m-r77g"
 package = "filelock"
+version = "3.20.0"
 summary = "filelock: WindowsFileLock ignores mode: a 0o600 lock file and the ReadWriteLock database inherit the directory ACL"
-reason = "Untriaged: locked at filelock 3.20.0 when the audit became blocking; fixed in 4.2.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 4.2.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-qmgc-5h2g-mvrw"
 package = "filelock"
+version = "3.20.0"
 summary = "filelock Time-of-Check-Time-of-Use (TOCTOU) Symlink Vulnerability in SoftFileLock"
-reason = "Untriaged: locked at filelock 3.20.0 when the audit became blocking; fixed in 3.20.3."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.20.3."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-w853-jp5j-5j7f"
 package = "filelock"
+version = "3.20.0"
 summary = "filelock has a TOCTOU race condition which allows symlink attacks during lock file creation"
-reason = "Untriaged: locked at filelock 3.20.0 when the audit became blocking; fixed in 3.20.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.20.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-68rp-wp8r-4726"
 package = "flask"
+version = "3.1.2"
 summary = "Flask session does not add `Vary: Cookie` header when accessed in some ways"
-reason = "Untriaged: locked at flask 3.1.2 when the audit became blocking; fixed in 3.1.3."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.3."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-768j-98cg-p3fv"
 package = "fonttools"
+version = "4.60.1"
 summary = "fontTools is Vulnerable to Arbitrary File Write and XML injection in fontTools.varLib"
-reason = "Untriaged: locked at fonttools 4.60.1 when the audit became blocking; fixed in 4.60.2."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 4.60.2."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-27vj-qcqg-25rc"
 package = "fsspec"
+version = "2025.3.0"
 summary = "fsspec: Server-Side Template Injection in ReferenceFileSystem leads to Remote Code Execution"
-reason = "Untriaged: locked at fsspec 2025.3.0 when the audit became blocking; fixed in 2026.6.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2026.6.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-239g-whfq-7xj9"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Repository content can impersonate the git directory, leading to arbitrary code execution"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.60."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.60."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-23mf-xhv8-69c2"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: arbitrary file read via attacker-controlled branch name in `Head.checkout()` (incomplete fix of CVE-2026-78679)"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.2.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.2.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-284h-m62q-gf8w"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Dormant multi-line git-config values are corrupted into live injected directives (e.g. core.hooksPath) on any unrelated GitConfigParser write, enabling RCE"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.59."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.59."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-2f96-g7mh-g2hx"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Command Injection via git long-option prefix abbreviation bypass of CVE-2026-42215 blocklist"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.51."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.51."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-3f7w-8rr8-f37f"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Unguarded git option forwarding in IndexFile.checkout() and TagReference.create() enables arbitrary file overwrite and arbitrary file read"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.57."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.57."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-3rp5-jjmw-4wv2"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: git-config section-name injection enables arbitrary config directives (core.sshCommand RCE)"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.53."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.53."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-3wxw-xv34-2frg"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: TagReference.create positional reference bypasses kwargs-only --file guard, enabling arbitrary file read (incomplete fix of 3af0c251)"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.59."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.59."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-4gmw-gg2m-w46p"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Unguarded git read-tree option forwarding in IndexFile.from_tree/reset/merge_tree enables arbitrary file overwrite"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.58."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.58."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-539m-9xh6-q6rr"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Incomplete unsafe_git_archive_options denylist omits --add-file / --add-virtual-file, enabling arbitrary file read via Repo.archive()"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.57."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.57."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-59cr-6r3x-644w"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython submodule update path traversal can write outside the repository"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.62."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.62."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-5xxx-qhh7-9287"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Incomplete unsafe_git_revision_options denylist omits --contents/-S, enabling arbitrary file read via Repo.blame()"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.59."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.59."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-6p8h-3wgx-97gf"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Incomplete unsafe_git_clone_options denylist omits --template enabling arbitrary command execution via clone hooks"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.54."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.54."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-7545-fcxq-7j24"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython reference APIs has a path traversal vulnerability that allows arbitrary file write and delete outside the repository"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.48."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.48."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-7833-fr7j-v32q"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Arbitrary local file content disclosure via [include] directive in untrusted .gitmodules (SubmoduleConfigParser never disables merge_includes)"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.59."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.59."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-83vg-56qc-22m7"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython validates a submodule's \".git\" path only after cloning into it (RCE)"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.2.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.2.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-8mcc-hrx5-hvxc"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: clone_from()/clone() omit --separate-git-dir from unsafe_git_clone_options, enabling arbitrary git-directory creation outside the destination"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.59."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.59."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-94p4-4cq8-9g67"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Environment-variable exfiltration via Repo.create_remote() / Remote.add() URL (incomplete fix of GHSA-rwj8-pgh3-r573)"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.55."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.55."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-956x-8gvw-wg5v"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: command injection via unguarded Git options in `Repo.archive()`, `git.ls_remote()`, and arbitrary file overwrite via `Repo.iter_commits()` / `Repo.blame()`"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.51."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.51."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-9rj7-rf2p-w77r"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Unguarded git option forwarding in Repo.init enables arbitrary command execution via --template clone hooks"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.58."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.58."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-f9j4-qggq-h239"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython Remote.pull() refspec bypasses the --upload-pack unsafe-option guard, enabling arbitrary command execution"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.2.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.2.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-fjr4-x663-mwxc"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Arbitrary file overwrite via git diff --output argument injection in Diffable.diff (key- and value-controlled)"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.54."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.54."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-fx3j-rwgx-fr94"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: separate_git_dir leaks env vars via crafted .gitmodules submodule name"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.2.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.2.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-g5vv-9gxw-82hx"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Denial of Service via catastrophic backtracking (ReDoS) in Actor.name_email_regex — commit author/committer field parsing"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.60."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.60."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-gq48-pqfc-9p58"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Submodule.move() follows an attacker-committed intermediate symlink outside the worktree"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.2.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.2.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-hh9p-6wh2-4mfc"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Arbitrary file read via --pathspec-from-file in IndexFile.remove() and Head.checkout()"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.58."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.58."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-hmq2-w58f-27jc"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Arbitrary Git Repository Creation Outside the Working Tree via Unvalidated .gitmodules Submodule Name in GitPython"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.58."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.58."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-jm78-9fvv-mhgr"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: git-config OPTION-name injection via =/#/whitespace bypasses name validator, enabling forged core.sshCommand/hooksPath (RCE)"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.58."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.58."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-m64x-33q8-m5h7"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython parse_actor_and_date() is vulnerable to quadratic backtracking on malformed identity lines"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.2.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.2.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-mv93-w799-cj2w"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Newline injection in config_writer() section parameter bypasses CVE-2026-42215 patch, enabling RCE via core.hooksPath"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.50."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.50."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-p538-c434-8v24"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Arbitrary file truncation via git rev-list --output argument injection in unguarded Commit.count"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.56."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.56."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-r9mr-m37c-5fr3"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Unsafe git option guard bypass via single-character kwarg value token smuggling enables arbitrary command execution"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.54."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.54."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-rpm5-65cw-6hj4"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython has Command Injection via Git options bypass"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.47."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.47."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-rwj8-pgh3-r573"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Environment-variable exfiltration via os.path.expandvars() on Repo.clone_from() URL"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.52."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.52."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-v87r-6q3f-2j67"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Newline injection in config_writer().set_value() enables RCE via core.hooksPath"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.49."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.49."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-w8jc-g24h-crhw"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython command wrappers omit unsafe protocol and option checks"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.2.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.2.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-wvpp-8hx9-p66j"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Unsafe git option guard bypass via split_single_char_options=False short-option token smuggling enables command execution"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.58."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.58."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-x2qx-6953-8485"
 package = "gitpython"
+version = "3.1.45"
 summary = "GitPython: Unsafe option check validates multi_options before shlex.split transformation"
-reason = "Untriaged: locked at gitpython 3.1.45 when the audit became blocking; fixed in 3.1.47."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.47."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-r77w-qph3-7vf8"
 package = "graphql-core"
+version = "3.2.6"
 summary = "GraphQL-core: Denial of service via comment tokens bypassing the parser's max_tokens limit"
-reason = "Untriaged: locked at graphql-core 3.2.6 when the audit became blocking; fixed in 3.2.12, 3.3.0rc1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.2.12, 3.3.0rc1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-vj8h-fx38-h3vc"
 package = "graphql-core"
+version = "3.2.6"
 summary = "GraphQL-core: Denial of service via quadratic complexity in the OverlappingFieldsCanBeMerged validation rule"
-reason = "Untriaged: locked at graphql-core 3.2.6 when the audit became blocking; fixed in 3.2.12, 3.3.0rc1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.2.12, 3.3.0rc1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-2h4p-vjrc-8xpq"
 package = "mako"
+version = "1.3.10"
 summary = "Mako vulnerable to path traversal via backslash URI on Windows in TemplateLookup"
-reason = "Untriaged: locked at mako 1.3.10 when the audit became blocking; fixed in 1.3.12."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.3.12."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-5639-2j2p-m4mx"
 package = "mako"
+version = "1.3.10"
 summary = "Mako: Path traversal via drive-letter URI on Windows in TemplateLookup"
-reason = "Untriaged: locked at mako 1.3.10 when the audit became blocking; fixed in 1.4.2."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.4.2."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-v92g-xgxw-vvmm"
 package = "mako"
+version = "1.3.10"
 summary = "Mako: Path traversal via double-slash URI prefix in TemplateLookup"
-reason = "Untriaged: locked at mako 1.3.10 when the audit became blocking; fixed in 1.3.11."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.3.11."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-2cm6-r77w-6g96"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLflow: trace API endpoints lack proper authorization validators"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.13.0rc0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.13.0rc0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-42h5-h8qh-vv9v"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLflow allows an unauthenticated remote attacker to read arbitrary files from the server's filesystem"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.10.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.10.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-46r5-x6jq-v8g6"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLflow is vulnerable to an authorization bypass affecting the AJAX endpoint"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.11.0rc0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.11.0rc0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-5qmp-p3c4-72qj"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLflow: Deterministic sampling in dataset digest enables predictable collisions"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.10.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.10.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-65h7-c7c4-mghx"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLflow Has a Server-Side Request Forgery (SSRF) Vulnerability"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.9.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.9.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-75cm-x2w3-8mgf"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLflow: unauthenticated access to certain FastAPI routes"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.10.0, 3.11.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.10.0, 3.11.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-7gwp-5pfp-969j"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLflow: Unauthenticated full-read SSRF in webhook delivery: _validate_webhook_url bypassed via unvalidated HTTP redirects (and DNS rebinding)"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.15.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.15.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-7qhf-v65m-g5f3"
 package = "mlflow"
+version = "3.5.0"
 summary = "mlflow: FastAPI job endpoints under `/ajax-api/3.0/jobs/*` are not protected by authentication or authorization"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; no fixed release yet."
+reason = "Untriaged: in uv.lock when the audit became blocking; no fixed release yet."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-8c7q-86fq-vvmh"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLflow allows unauthorized access to multipart upload endpoints when the `--serve-artifacts` mode is enabled"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.10.0, 3.11.0rc0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.10.0, 3.11.0rc0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-f2m9-wcf4-cwwx"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLFlow Creates a Temporary File With Insecure Permissions"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.11.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.11.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-fh64-r2vc-xvhr"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLflow is vulnerable to Stored Cross-Site Scripting (XSS) caused by unsafe parsing of YAML-based MLmodel artifacts in its web interface"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.11.0rc0, 3.11.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.11.0rc0, 3.11.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-fhff-qmm8-h2fp"
 package = "mlflow"
+version = "3.5.0"
 summary = "Arbitrary file write via tar traversal in mlflow"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.9.0rc0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.9.0rc0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-g35p-px32-whv6"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLflow: Environment variable injection in AI Gateway secrets enables server-side credential exfiltration"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.11.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.11.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-g6pg-52vf-843h"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLFlow allows Tracing + Assessments Access"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; no fixed release yet."
+reason = "Untriaged: in uv.lock when the audit became blocking; no fixed release yet."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-gq3w-7jj3-x7gr"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLflow Use of Default Password Authentication Bypass Vulnerability"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.8.0rc0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.8.0rc0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-gqvg-gmmx-x4hm"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLFLOW_ALLOW_PICKLE_DESERIALIZATION=False safety control bypassed by mlflow.statsmodels flavor — RCE via crafted model artifact"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.15.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.15.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-j7qq-vr8c-xvw3"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLflow CrewAI autologging records LLM provider API keys in logged trace spans"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.17.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.17.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-q2r8-vmq7-fpx2"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLflow Tracking Server Artifact Handler Directory Traversal Remote Code Execution Vulnerability"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.8.0rc0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.8.0rc0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-r23q-823p-vmf7"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLflow Command Injection vulnerability"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.8.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.8.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-r5m9-wm49-959f"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLflow: Any authenticated user can enumerate all gateway secrets, endpoints, and model definitions"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.11.0rc0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.11.0rc0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-rvhj-8chj-8v3c"
 package = "mlflow"
+version = "3.5.0"
 summary = "Mlflow: Command Injection when serving models with enable_mlserver=True"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.9.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.9.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-vhcx-3pq2-4fvc"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLFlow path traversal vulnerability"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.9.0rc0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.9.0rc0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-w5xq-c4pf-ghq7"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLflow authenticated users can enumerate any registered model versions due to lack of per-model permissions checks"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.10.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.10.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-wqmh-qccw-pqwf"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLflow FileStore trace IDs allow path traversal and arbitrary file writes"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.17.2."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.17.2."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-xch3-2f9x-wh9f"
 package = "mlflow"
+version = "3.5.0"
 summary = "MLflow has a command injection in mlflow/sagemaker/__init__.py"
-reason = "Untriaged: locked at mlflow 3.5.0 when the audit became blocking; fixed in 3.8.0rc0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.8.0rc0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-54p9-h82j-f925"
 package = "multidict"
+version = "6.7.0"
 summary = "Multidict: Reference leak in CIMultiDict/MultiDict items-view union and subtraction"
-reason = "Untriaged: locked at multidict 6.7.0 when the audit became blocking; fixed in 6.9.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 6.9.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-mf5v-w3w3-f6cg"
 package = "opentelemetry-api"
+version = "1.38.0"
 summary = "OpenTelemetry Python API: Denial of service through quadratic-time traceparent parsing"
-reason = "Untriaged: locked at opentelemetry-api 1.38.0 when the audit became blocking; fixed in 1.45.2."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.45.2."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-xcq7-p3pf-p88h"
 package = "opentelemetry-api"
+version = "1.38.0"
 summary = "OpenTelemetry Python: Unbounded tracestate parsing in opentelemetry-api"
-reason = "Untriaged: locked at opentelemetry-api 1.38.0 when the audit became blocking; fixed in 1.45.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.45.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-22hg-r758-rrw9"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Infinite loop in MIC n_frames when the embedded TIFF"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-24rc-8hj2-v98c"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: BMP RLE decoder memory-amplification DoS via unbounded delta escape / absolute mode"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-254f-3936-288h"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: PdfParser can recurse without limit in get_value() and linearize_page_tree()"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-27h8-gf7j-v5hc"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: NULL dereference in ImagingExpand via rank filters on zero-size images"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-332p-7hrc-92wf"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Heap buffer overflow in _tiffWriteProc when saving TIFF to BytesIO"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-3j72-p6qg-6xp7"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: TarIO negative size field causes infinite CPU-spin loop"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-4558-3h8r-v8xp"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: P;2L and P;4L decoders may read 1 to 3 bytes past the passed buffer size"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-45hq-cxwh-f6vc"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow `BdfFontFile`: `Image.new()` called without `_decompression_bomb_check()` — bomb protection bypass via font loading"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.3.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-462x-pgg6-55fp"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow tiled-TIFF decoder reads past tile buffer in copy4 (Unpack.c:1290)"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-4rm8-3hmm-39fg"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Reachable undefined behavior in native integer operations, potentially leading to denial of service or logic integrity compromise"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-4rr5-89j8-mwwm"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Heap use-after-free when encoding TIFF to an in-memory buffer"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-4x4j-2g7c-83w6"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: WindowsViewer.get_command() OS command injection via unescaped shell path"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.3.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-58r4-6rv3-gfh8"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Out-of-bounds access in _imagingmorph on a zero-width image"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-5x8w-8jj5-q52h"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Heap buffer overflow in FlashPix (FPX) JPEG decoding leads to code execution"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-5x94-69rx-g8h2"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: `FontFile.compile()`: `Image.new()` called without `_decompression_bomb_check()`"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.3.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-5xm2-6676-qcp9"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: APNG background disposal allocates full canvas before decompression bomb check"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-5xmw-vc9v-4wf2"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow has a heap buffer overflow with nested list coordinates"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.2.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.2.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-62p4-gmf7-7g93"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Out-of-bounds read via attacker-controlled row stride on Pillow's mmap path (McIdas AREA files)"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.3.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-654x-cwwv-5j9c"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Arrow export leaks stale heap memory when PILLOW_ALIGNMENT > 1"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-65qm-jvmh-6pqg"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: GIF seek keeps rejected size after DecompressionBombError, allowing DoS"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-6r8x-57c9-28j4"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Heap out-of-bounds write `Image.paste()` / `Image.crop()` via signed coordinate overflow"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.3.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-74r2-7ff9-mjj2"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Quadratic GIF comment concatenation allows DoS in Image.open()"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-78g4-xqwv-q3g8"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Bundled libopenjp2 2.5.4 in all wheels since 11.1.0 carries OSV-2025-219 heap-buffer-overflow write reachable from Image.open().load()"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-7mwm-ghpf-9vrm"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Double free in ImagingScaleAffine on calloc failure via Image.transform"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-8g5g-8vmr-9782"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Heap buffer overflow in ImagingJpegDecode"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-8v84-f9pq-wr9x"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow `PcfFontFile._load_bitmaps()`: `Image.frombytes()` called without `_decompression_bomb_check()` — bomb protection bypass via PCF font loading"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.3.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-9hw9-ch79-4vh6"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Controlled heap out-of-bounds write in Pillow `ImageCmsTransform.apply()` via output mode mismatch"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.3.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-9v9v-9qvf-h2hj"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Heap over-read in WMF/EMF rendering via 16-bit dimension truncation (Windows builds)"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-c6hw-5grf-ff96"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: OOB read in TiffDecode.c tile and RGBA paths leaks heap memory into pixels"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-cfh3-3jmp-rvhc"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow affected by out-of-bounds write when loading PSD images"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.1.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.1.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-cp9v-662q-vvx9"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: NULL pointer dereference in Image.merge via an unvalidated band 0"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-f2g6-542v-9j58"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Infinite loop in PdfParser.rewrite_pages on page tree Parent cycle"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-fc9g-5qg7-mf45"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Quadratic GIF comment copying during save"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-fj7v-r99m-22gq"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow TGA RLE encoder can serialize up to ~57 KB of adjacent heap data into generated images"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.3.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-g4qv-2jxx-769h"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: PNG eXIf chunk makes EXIF parsing run in quadratic time"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-g7cr-3p24-7wf7"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Heap buffer overflow writing JPEG comment after ICC profile fills buffer"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-g842-9rc4-69pw"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Decompression bomb check bypass in SpiderImagePlugin.seek() leads to unbounded allocation DoS"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-gg2r-wvfm-q9rx"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: MSP RLE decoder expands a tiny file into unbounded memory"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-j4m9-6w36-pw47"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Invalid free in FreeType glyph rendering when a stroker is active"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-jg86-v3jv-hrpm"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Quadratic-time DoS in PDF save_all (PdfParser.next_object_id)"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-jjj6-mw9f-p565"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Decompression Bomb DoS via PdfParser.PdfStream.decode()"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.3.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-mrfp-p49p-3hf2"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow PDF append accepts malformed shared page-tree DAG causing resource exhaustion"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-p4wg-p73j-c528"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Unbounded recursion parsing a PDF page tree or trailer chain (incomplete fix for CVE-2026-42310)"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-p8hx-v2p6-rp84"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Decompression-bomb protection bypass via multi-frame seek() in MPO and DCX (MpoImageFile.seek / DcxImageFile.seek)"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-pchr-8j38-3x4p"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: TIFF encoder ColorMap plane-size mismatch causes a heap out-of-bounds read"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-pg7v-jwj7-p798"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow EpsImagePlugin negative %%BeginBinary byte count causes infinite loop denial of service"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.3.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-phj9-mv4w-65pm"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow `GdImageFile._open()`: image dimensions accepted without `_decompression_bomb_check()`"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.3.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-pwv6-vv43-88gr"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow has an OOB Write with Invalid PSD Tile Extents (Integer Overflow)"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.2.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.2.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-q45j-58j2-45rg"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: TiffDecode returns uninitialized memory as pixels for short JPEG strips"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-r73j-pqj5-w3x7"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow has a PDF Parsing Trailer Infinite Loop (DoS)"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.2.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.2.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-rfgq-q3w2-pmv2"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Image.quantize() with empty palette leaks uninitialized stack memory"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-v9pv-5gc8-w2m6"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow multi-frame loaders can reuse stale native image storage after mode transitions"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-vjc4-5qp5-m44j"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow JPEG2000 tiled decode retains a growing scratch buffer and can be used for denial of service"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.3.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-vx6w-vv9f-6gvg"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: EPS load(scale) lets Ghostscript render past the decompression bomb limit"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-w889-685w-c8fh"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Argument Injection in Ghostscript call, potentially leading into RCE"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-whj4-6x5x-4v2j"
 package = "pillow"
+version = "12.0.0"
 summary = "FITS GZIP decompression bomb in Pillow"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.2.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.2.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-wjx4-4jcj-g98j"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow has an integer overflow when processing fonts"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.2.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.2.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-wqgw-9xfh-qf2g"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Memory DoS in TIFF and EXIF IFD parsing via overlapping tag data"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-xcvg-w56q-r89m"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Heap buffer overflow saving TIFF with libtiff when tags override image size"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-xgh8-jp6q-p5x8"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: ReDoS in XbmImagePlugin: 512-byte file stalls Image.open() for minutes"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-xj96-63gp-2gmr"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Heap out-of-bounds write in `ImageFilter.RankFilter` via integer overflow in `ImagingExpand`"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 12.3.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 12.3.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-xvh5-g6gv-559v"
 package = "pillow"
+version = "12.0.0"
 summary = "Pillow: Memory disclosure and segfault in libtiff encoder via crafted TIFF tags"
-reason = "Untriaged: locked at pillow 12.0.0 when the audit became blocking; fixed in 13.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-rgxp-2hwp-jwgg"
 package = "pyarrow"
+version = "21.0.0"
 summary = "Apache Arrow: Potential use-after-free when reading IPC file with pre-buffering"
-reason = "Untriaged: locked at pyarrow 21.0.0 when the audit became blocking; fixed in 23.0.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 23.0.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-2qm8-x737-gmw5"
 package = "pyasn1"
+version = "0.6.1"
 summary = "pyasn1 has quadratic CPU consumption in constructed BIT STRING decoding"
-reason = "Untriaged: locked at pyasn1 0.6.1 when the audit became blocking; fixed in 0.6.5."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.6.5."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-63vm-454h-vhhq"
 package = "pyasn1"
+version = "0.6.1"
 summary = "pyasn1 has a DoS vulnerability in decoder"
-reason = "Untriaged: locked at pyasn1 0.6.1 when the audit became blocking; fixed in 0.6.2."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.6.2."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-8ppf-4f7h-5ppj"
 package = "pyasn1"
+version = "0.6.1"
 summary = "pyasn1: Quadratic complexity in OBJECT IDENTIFIER and RELATIVE-OID processing allows denial of service"
-reason = "Untriaged: locked at pyasn1 0.6.1 when the audit became blocking; fixed in 0.6.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.6.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-9m75-vc3g-4x39"
 package = "pyasn1"
+version = "0.6.1"
 summary = "pyasn1 has quadratic-time denial of service in constructed string and indefinite-length ANY decoding"
-reason = "Untriaged: locked at pyasn1 0.6.1 when the audit became blocking; fixed in 0.6.5."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.6.5."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-fm9c-5rcf-2q5p"
 package = "pyasn1"
+version = "0.6.1"
 summary = "pyasn1 has quadratic CPU use in schemaless BER/CER/DER container decoding"
-reason = "Untriaged: locked at pyasn1 0.6.1 when the audit became blocking; fixed in 0.6.5."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.6.5."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-hm4w-wwcw-mr6r"
 package = "pyasn1"
+version = "0.6.1"
 summary = "pyasn1: Uncontrolled resource consumption when converting decoded REAL values"
-reason = "Untriaged: locked at pyasn1 0.6.1 when the audit became blocking; fixed in 0.6.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.6.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-jr27-m4p2-rc6r"
 package = "pyasn1"
+version = "0.6.1"
 summary = "Denial of Service in pyasn1 via Unbounded Recursion"
-reason = "Untriaged: locked at pyasn1 0.6.1 when the audit became blocking; fixed in 0.6.3."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.6.3."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-m4p7-r5rc-7g4j"
 package = "pyasn1"
+version = "0.6.1"
 summary = "pyasn1 BER/CER/DER decoder denial of service via unbounded long-form tag IDs"
-reason = "Untriaged: locked at pyasn1 0.6.1 when the audit became blocking; fixed in 0.6.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.6.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-mm57-4v3p-rchx"
 package = "pyasn1"
+version = "0.6.1"
 summary = "pyasn1 has quadratic-complexity denial of service in binary REAL decoding"
-reason = "Untriaged: locked at pyasn1 0.6.1 when the audit became blocking; fixed in 0.6.5."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.6.5."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-5239-wwwm-4pmq"
 package = "pygments"
+version = "2.19.2"
 summary = "Pygments has Regular Expression Denial of Service (ReDoS) due to Inefficient Regex for GUID Matching"
-reason = "Untriaged: locked at pygments 2.19.2 when the audit became blocking; fixed in 2.20.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.20.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-2gx3-rcp4-g85q"
 package = "pyjwt"
+version = "2.13.0"
 summary = "PyJWT: PyJWKClient still amplifies unauthenticated JWKS fetches on unknown kid values (incomplete fix of CVE-2026-48524)"
-reason = "Untriaged: locked at pyjwt 2.13.0 when the audit became blocking; fixed in 2.14.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.14.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-42vr-xj54-vc7v"
 package = "pyjwt"
+version = "2.13.0"
 summary = "PyJWT: Unauthenticated RecursionError DoS in pre-verification payload parse (PyJWKClient.get_signing_key_from_jwt / verify_signature=False)"
-reason = "Untriaged: locked at pyjwt 2.13.0 when the audit became blocking; fixed in 2.15.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.15.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-8wjv-2p76-3863"
 package = "pyjwt"
+version = "2.13.0"
 summary = "PyJWT: Uncaught RecursionError in jwt.decode() on deeply nested token header"
-reason = "Untriaged: locked at pyjwt 2.13.0 when the audit became blocking; fixed in 2.14.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.14.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-9j54-fg26-wv3r"
 package = "pyjwt"
+version = "2.13.0"
 summary = "PyJWT: PyJWK accepts empty HMAC keys, bypassing PyJWT's empty-key validation"
-reason = "Untriaged: locked at pyjwt 2.13.0 when the audit became blocking; fixed in 2.14.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.14.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-9v7f-9g4p-ffgj"
 package = "pyjwt"
+version = "2.13.0"
 summary = "PyJWT: PyJWKClient follows redirects when fetching JWKS"
-reason = "Untriaged: locked at pyjwt 2.13.0 when the audit became blocking; fixed in 2.14.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.14.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-ffc3-869f-jxw9"
 package = "pyjwt"
+version = "2.13.0"
 summary = "PyJWT: Asymmetric-PEM detection bypass: whitespace/line-ending-mutated public keys skip the HS/asymmetric confusion guard"
-reason = "Untriaged: locked at pyjwt 2.13.0 when the audit became blocking; fixed in 2.14.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.14.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-gvp8-978c-rx2q"
 package = "pyjwt"
+version = "2.13.0"
 summary = "PyJWT.decode() reintroduces options-dict mutation, enabling silent claim-verification bypass on dict reuse"
-reason = "Untriaged: locked at pyjwt 2.13.0 when the audit became blocking; no fixed release yet."
+reason = "Untriaged: in uv.lock when the audit became blocking; no fixed release yet."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-hxm8-2xgr-2p9m"
 package = "pyjwt"
+version = "2.13.0"
 summary = "PyJWT: Non-canonical signature segments enable raw-token revocation bypass"
-reason = "Untriaged: locked at pyjwt 2.13.0 when the audit became blocking; fixed in 2.14.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.14.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-jwrc-g2q2-pq5p"
 package = "pyjwt"
+version = "2.13.0"
 summary = "PyJWT: ReDoS vulnerability when calling the `is_pem_format` function."
-reason = "Untriaged: locked at pyjwt 2.13.0 when the audit became blocking; fixed in 2.14.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.14.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-p4g4-x82p-q773"
 package = "pyjwt"
+version = "2.13.0"
 summary = "PyJWT: Public keys in DER form are accepted as HMAC secrets, bypassing the CVE-2022-29217 guard"
-reason = "Untriaged: locked at pyjwt 2.13.0 when the audit became blocking; fixed in 2.14.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.14.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-pxh4-856f-4h89"
 package = "pyjwt"
+version = "2.13.0"
 summary = "PyJWT: HS256/384/512 verify accepts empty HMAC key via oct JWK (PyJWK/PyJWKClient) enabling token forgery"
-reason = "Untriaged: locked at pyjwt 2.13.0 when the audit became blocking; fixed in 2.14.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.14.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-r6x4-923q-g947"
 package = "pyjwt"
+version = "2.13.0"
 summary = "PyJWT BOM Bypass"
-reason = "Untriaged: locked at pyjwt 2.13.0 when the audit became blocking; fixed in 2.14.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.14.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-w2cx-738m-mc7w"
 package = "pyjwt"
+version = "2.13.0"
 summary = "PyJWT accepts public JWK containers as HMAC secrets"
-reason = "Untriaged: locked at pyjwt 2.13.0 when the audit became blocking; fixed in 2.14.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.14.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-w6j9-cwv2-h6wq"
 package = "pyjwt"
+version = "2.13.0"
 summary = "PyJWT: Malformed RSA JWK aborts parsing of an entire JWK Set"
-reason = "Untriaged: locked at pyjwt 2.13.0 when the audit became blocking; fixed in 2.14.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.14.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-x33g-cr3x-6449"
 package = "pyjwt"
+version = "2.13.0"
 summary = "PyJWT accepts inconsistent OKP x/d JWKs, causing public/private key identity confusion"
-reason = "Untriaged: locked at pyjwt 2.13.0 when the audit became blocking; fixed in 2.15.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.15.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-6w46-j5rx-g56g"
 package = "pytest"
+version = "8.4.2"
 summary = "pytest has vulnerable tmpdir handling"
-reason = "Untriaged: locked at pytest 8.4.2 when the audit became blocking; fixed in 9.0.3."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 9.0.3."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-mf9w-mj56-hr94"
 package = "python-dotenv"
+version = "1.1.1"
 summary = "python-dotenv: Symlink following in set_key allows arbitrary file overwrite via cross-device rename fallback"
-reason = "Untriaged: locked at python-dotenv 1.1.1 when the audit became blocking; fixed in 1.2.2."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 1.2.2."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-5rvq-cxj2-64vf"
 package = "python-multipart"
+version = "0.0.20"
 summary = "python-multipart: Quadratic-time querystring parsing with semicolon separators causes CPU denial of service"
-reason = "Untriaged: locked at python-multipart 0.0.20 when the audit became blocking; fixed in 0.0.30."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.0.30."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-6jv3-5f52-599m"
 package = "python-multipart"
+version = "0.0.20"
 summary = "python-multipart: Semicolon treated as querystring field separator enables parameter smuggling"
-reason = "Untriaged: locked at python-multipart 0.0.20 when the audit became blocking; fixed in 0.0.30."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.0.30."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-mj87-hwqh-73pj"
 package = "python-multipart"
+version = "0.0.20"
 summary = "python-multipart affected by Denial of Service via large multipart preamble or epilogue data"
-reason = "Untriaged: locked at python-multipart 0.0.20 when the audit became blocking; fixed in 0.0.26."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.0.26."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-pp6c-gr5w-3c5g"
 package = "python-multipart"
+version = "0.0.20"
 summary = "python-multipart has Denial of Service via unbounded multipart part headers"
-reason = "Untriaged: locked at python-multipart 0.0.20 when the audit became blocking; fixed in 0.0.27."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.0.27."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-v9pg-7xvm-68hf"
 package = "python-multipart"
+version = "0.0.20"
 summary = "python-multipart: Negative Content-Length in parse_form buffers the entire body in memory"
-reason = "Untriaged: locked at python-multipart 0.0.20 when the audit became blocking; fixed in 0.0.31."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.0.31."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-vffw-93wf-4j4q"
 package = "python-multipart"
+version = "0.0.20"
 summary = "python-multipart: Content-Disposition parameter smuggling via RFC 2231/5987 extended parameters"
-reason = "Untriaged: locked at python-multipart 0.0.20 when the audit became blocking; fixed in 0.0.30."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.0.30."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-wp53-j4wj-2cfg"
 package = "python-multipart"
+version = "0.0.20"
 summary = "Python-Multipart has Arbitrary File Write via Non-Default Configuration"
-reason = "Untriaged: locked at python-multipart 0.0.20 when the audit became blocking; fixed in 0.0.22."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.0.22."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-gc5v-m9x4-r6x2"
 package = "requests"
+version = "2.32.5"
 summary = "Requests has Insecure Temp File Reuse in its extract_zipped_paths() utility function"
-reason = "Untriaged: locked at requests 2.32.5 when the audit became blocking; fixed in 2.33.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.33.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-h35f-9h28-mq5c"
 package = "setuptools"
+version = "80.9.0"
 summary = "setuptools: MANIFEST.in exclusion bypass in sdist via Unicode normalization collision (NFC/NFD) on macOS APFS/HFS+"
-reason = "Untriaged: locked at setuptools 80.9.0 when the audit became blocking; fixed in 83.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 83.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-xmj3-9gf7-h52w"
 package = "setuptools"
+version = "80.9.0"
 summary = "setuptools: Windows path escape via namespace_packages.txt during legacy wheel installation  Description"
-reason = "Untriaged: locked at setuptools 80.9.0 when the audit became blocking; fixed in 84.1.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 84.1.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-6655-6qjp-jx7x"
 package = "soupsieve"
+version = "2.10"
 summary = "Soup Sieve: Exponential ReDoS in selector compilation via \\9-run in CSS_ESCAPES/IDENTIFIER"
-reason = "Untriaged: locked at soupsieve 2.10 when the audit became blocking; fixed in 3.0.2."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.0.2."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-7g44-g9rc-x53w"
 package = "soupsieve"
+version = "2.10"
 summary = "Soup Sieve: Uncontrolled recursion in CSS parser lets nested pseudo-class selectors exhaust the Python call stack"
-reason = "Untriaged: locked at soupsieve 2.10 when the audit became blocking; fixed in 3.0.2."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.0.2."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-mmhr-3c5m-f64f"
 package = "soupsieve"
+version = "2.10"
 summary = "Soup Sieve: Polynomial-time denial of service in the descendant combinator"
-reason = "Untriaged: locked at soupsieve 2.10 when the audit became blocking; fixed in 4.0.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 4.0.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-27jp-wm6q-gp25"
 package = "sqlparse"
+version = "0.5.3"
 summary = "sqlparse: formatting list of tuples leads to denial of service"
-reason = "Untriaged: locked at sqlparse 0.5.3 when the audit became blocking; fixed in 0.5.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.5.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-3496-9g83-7v6x"
 package = "sqlparse"
+version = "0.5.3"
 summary = "sqlparse: Generated Python and PHP snippets allow SQL string breakout through unescaped backslashes"
-reason = "Untriaged: locked at sqlparse 0.5.3 when the audit became blocking; fixed in 0.6.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.6.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-cfqr-cjx5-5jcm"
 package = "sqlparse"
+version = "0.5.3"
 summary = "sqlparse: Reindentation of tuple lists causes near-cap quadratic CPU consumption"
-reason = "Untriaged: locked at sqlparse 0.5.3 when the audit became blocking; fixed in 0.6.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.6.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-f2ff-p2ww-7p4p"
 package = "sqlparse"
+version = "0.5.3"
 summary = "sqlparse: Quadratic O(n²) DoS in group_comments"
-reason = "Untriaged: locked at sqlparse 0.5.3 when the audit became blocking; fixed in 0.6.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.6.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-prg7-hcfm-mfcr"
 package = "sqlparse"
+version = "0.5.3"
 summary = "sqlparse: Inefficient Regex Handling of Dollar-Quoted SQL Literals Leads to ReDoS (Denial of Service)"
-reason = "Untriaged: locked at sqlparse 0.5.3 when the audit became blocking; fixed in 0.6.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.6.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-pwgv-4x5q-6m9f"
 package = "sqlparse"
+version = "0.5.3"
 summary = "sqlparse: TokenList.__init__ materializes O(subtree) value per group, causing CPU DoS before depth/token caps trigger"
-reason = "Untriaged: locked at sqlparse 0.5.3 when the audit became blocking; fixed in 0.6.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.6.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-2xpw-w6gg-jr37"
 package = "urllib3"
+version = "2.5.0"
 summary = "urllib3 streaming API improperly handles highly compressed data"
-reason = "Untriaged: locked at urllib3 2.5.0 when the audit became blocking; fixed in 2.6.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.6.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-38jv-5279-wg99"
 package = "urllib3"
+version = "2.5.0"
 summary = "Decompression-bomb safeguards bypassed when following HTTP redirects (streaming API)"
-reason = "Untriaged: locked at urllib3 2.5.0 when the audit became blocking; fixed in 2.6.3."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.6.3."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-8988-9cw3-xx77"
 package = "urllib3"
+version = "2.5.0"
 summary = "urllib3: HTTPS proxy TLS configuration may be ignored or overridden"
-reason = "Untriaged: locked at urllib3 2.5.0 when the audit became blocking; fixed in 2.8.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.8.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-gm62-xv2j-4w53"
 package = "urllib3"
+version = "2.5.0"
 summary = "urllib3 allows an unbounded number of links in the decompression chain"
-reason = "Untriaged: locked at urllib3 2.5.0 when the audit became blocking; fixed in 2.6.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.6.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-qccp-gfcp-xxvc"
 package = "urllib3"
+version = "2.5.0"
 summary = "urllib3: Sensitive headers forwarded across origins in proxied low-level redirects"
-reason = "Untriaged: locked at urllib3 2.5.0 when the audit became blocking; fixed in 2.7.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.7.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-vxq7-64xx-v4gw"
 package = "urllib3"
+version = "2.5.0"
 summary = "urllib3: HTTPResponse.stream()/read_chunked() buffers an unbounded chunk-size line into memory"
-reason = "Untriaged: locked at urllib3 2.5.0 when the audit became blocking; fixed in 2.8.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 2.8.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-394h-qwmc-48pf"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv: Xonsh activation literals depend on the script decoding codec"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.14.9."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-43mp-35q3-x3fq"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv: Deletion recovery can change a symlink target's mode"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.14.9."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-494p-63j8-28p3"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv: Downloaded wheel selection and caching precede verification"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.14.9."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-558c-9hv2-4prj"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv: Generated files can follow existing destination links"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.14.9."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-597g-3phw-6986"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv Has TOCTOU Vulnerabilities in Directory Creation"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 20.36.1."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 20.36.1."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-5vjq-rrrf-7h2q"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv activate runs commands from the environment name in zsh with PROMPT_SUBST"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.14.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.4."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-6w3r-xr62-4xcp"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv: Bash prompt values can change meaning under older compatibility modes"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.14.9."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-8rjx-v5ww-45pp"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv activation scripts run code from a path that contains a placeholder name"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.14.2."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.2."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-94p9-xgh2-xp45"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv: Downloaded seed wheels (pip/setuptools) are not integrity-checked before use"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.7.12."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.7.12."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-9h9j-4vrj-gf7g"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv writes prompt values into pyvenv.cfg without sanitizing line boundaries, allowing configuration injection"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.7.11."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.7.11."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-c947-3pg5-gm8q"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv activate.fish runs commands from a path or prompt with a backslash before a quote"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.14.2."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.2."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-c978-59m8-c77v"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv: Generated POSIX console launchers interpret destination paths as shell syntax"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.14.9."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-cw65-gx24-rc82"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv: Builtin creation follows linked environment directories"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.14.9."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-cx28-75q4-x26q"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv: Pip seeding with download omits wheel digest verification"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.14.9."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-fc2g-4w5p-6whm"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv: Seeded files retain permissions from an older cache"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.14.9."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-hhxq-47xx-j5xx"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv: Seed replacement does not contain metadata deletion paths"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.14.9."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-p58f-9548-mpm2"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv bash and fish activation scripts execute commands embedded in paths"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.7.13."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.7.13."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-qmx5-4p3x-wvqf"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv: Venv configuration readback can reinterpret path boundaries"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.14.9."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.9."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-vxj4-q4g9-crj7"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv bash activate runs commands from an environment name with a backslash before $"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.14.7."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.7."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-x78j-v8h9-3j2q"
 package = "virtualenv"
+version = "20.35.4"
 summary = "virtualenv: Command injection via --prompt in activate.bat (batch activator)"
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.7.12."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.7.12."
 expires = 2027-01-31
 
 [[advisory]]
 id = "PYSEC-2026-4372"
 package = "virtualenv"
+version = "20.35.4"
 summary = ""
-reason = "Untriaged: locked at virtualenv 20.35.4 when the audit became blocking; fixed in 21.14.10."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 21.14.10."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-542m-9234-8gvf"
 package = "vllm"
+version = "0.30.0"
 summary = "vLLM: DoS via unbounded chat_template Jinja2 rendering exhausts the renderer thread pool"
-reason = "Untriaged: locked at vllm 0.30.0 when the audit became blocking; fixed in 0.32.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-6757-hggm-hp2w"
 package = "vllm"
+version = "0.30.0"
 summary = "vLLM: Public multimodal SHM handle forgery reaches worker-side `pickle.loads()` with insecure serialization disabled"
-reason = "Untriaged: locked at vllm 0.30.0 when the audit became blocking; fixed in 0.32.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-8397-8qf6-f2gm"
 package = "vllm"
+version = "0.30.0"
 summary = "vLLM: Phi-4 multimodal audio encoder materializes and retains full attention matrices: a single max-length audio OOM-crashes the vLLM engine"
-reason = "Untriaged: locked at vllm 0.30.0 when the audit became blocking; fixed in 0.32.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-frvg-qw88-hww9"
 package = "vllm"
+version = "0.30.0"
 summary = "vllm p2p never connected zmq_exhaustion"
-reason = "Untriaged: locked at vllm 0.30.0 when the audit became blocking; fixed in 0.32.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-gq5q-89c7-vhvx"
 package = "vllm"
+version = "0.30.0"
 summary = "vLLM DeepSeek-OCR image processing vulnerable to denial of service"
-reason = "Untriaged: locked at vllm 0.30.0 when the audit became blocking; fixed in 0.32.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-gx7p-2j49-hfq4"
 package = "vllm"
+version = "0.30.0"
 summary = "vLLM : DoS via unvalidated mm_processor_kwargs in multimodal image processors (Isaac, InternVL, H2OVL, etc.)"
-reason = "Untriaged: locked at vllm 0.30.0 when the audit became blocking; fixed in 0.31.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.31.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-h3rc-6mm3-gc2m"
 package = "vllm"
+version = "0.30.0"
 summary = "vLLM: Request-controlled mm_processor_kwargs.code_revision allows remote code execution"
-reason = "Untriaged: locked at vllm 0.30.0 when the audit became blocking; fixed in 0.31.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.31.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-h3rc-j82p-2c3h"
 package = "vllm"
+version = "0.30.0"
 summary = "vLLM: Untrusted EPS inputs can trigger denial of service or Ghostscript RCE"
-reason = "Untriaged: locked at vllm 0.30.0 when the audit became blocking; fixed in 0.32.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-p92p-rxj5-7p2x"
 package = "vllm"
+version = "0.30.0"
 summary = "vLLM: Forged multimodal UUID + P0/P1 processor-cache eviction drift: unauthenticated remote crash of the whole vLLM engine"
-reason = "Untriaged: locked at vllm 0.30.0 when the audit became blocking; fixed in 0.31.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.31.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-q97c-p368-75c4"
 package = "vllm"
+version = "0.30.0"
 summary = "vLLM: Out-of-vocabulary prompt token id passes input validation and triggers a CUDA device-side assert (engine crash / DoS)"
-reason = "Untriaged: locked at vllm 0.30.0 when the audit became blocking; fixed in 0.32.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-vvpg-rrww-wpmh"
 package = "vllm"
+version = "0.30.0"
 summary = "vLLM: Permissive default CORS origins allow cross-origin requests to the vLLM HTTP server"
-reason = "Untriaged: locked at vllm 0.30.0 when the audit became blocking; fixed in 0.32.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-x567-49g5-p4cf"
 package = "vllm"
+version = "0.30.0"
 summary = "vLLM: Responses API bypasses trust_request_chat_template for chat_template_kwargs"
-reason = "Untriaged: locked at vllm 0.30.0 when the audit became blocking; fixed in 0.32.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "PYSEC-2026-4319"
 package = "vllm"
+version = "0.30.0"
 summary = ""
-reason = "Untriaged: locked at vllm 0.30.0 when the audit became blocking; fixed in 0.32.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.32.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "PYSEC-2026-4361"
 package = "vllm"
+version = "0.30.0"
 summary = ""
-reason = "Untriaged: locked at vllm 0.30.0 when the audit became blocking; fixed in 0.31.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.31.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "PYSEC-2026-4362"
 package = "vllm"
+version = "0.30.0"
 summary = ""
-reason = "Untriaged: locked at vllm 0.30.0 when the audit became blocking; fixed in 0.31.0."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 0.31.0."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-29vq-49wr-vm6x"
 package = "werkzeug"
+version = "3.1.1"
 summary = "Werkzeug safe_join() allows Windows special device names"
-reason = "Untriaged: locked at werkzeug 3.1.1 when the audit became blocking; fixed in 3.1.6."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.6."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-87hc-h4r5-73f7"
 package = "werkzeug"
+version = "3.1.1"
 summary = "Werkzeug safe_join() allows Windows special device names with compound extensions"
-reason = "Untriaged: locked at werkzeug 3.1.1 when the audit became blocking; fixed in 3.1.5."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.5."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-g6x2-hccm-hh4m"
 package = "werkzeug"
+version = "3.1.1"
 summary = "Werkzeug safe_join() allows Windows special device names"
-reason = "Untriaged: locked at werkzeug 3.1.1 when the audit became blocking; fixed in 3.1.9."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.9."
 expires = 2027-01-31
 
 [[advisory]]
 id = "GHSA-hgf8-39gv-g3f2"
 package = "werkzeug"
+version = "3.1.1"
 summary = "Werkzeug safe_join() allows Windows special device names"
-reason = "Untriaged: locked at werkzeug 3.1.1 when the audit became blocking; fixed in 3.1.4."
+reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 3.1.4."
 expires = 2027-01-31
