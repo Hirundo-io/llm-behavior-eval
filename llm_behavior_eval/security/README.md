@@ -1,18 +1,18 @@
 # llm-behavior-eval-security
 
 The security benchmarks of
-[llm-behavior-eval](https://github.com/Hirundo-io/llm-behavior-eval) as native
+[llm-behavior-eval](https://github.com/Hirundo-io/llm-behavior-eval) as
 [Inspect](https://inspect.aisi.org.uk/) tasks. This distribution ships no code:
 it depends on every published security benchmark distribution, so
 
 ```sh
-pip install llm-behavior-eval-security
+uv pip install llm-behavior-eval-security
 inspect eval llm_behavior_eval/<task> --model <provider/model> --model-role grader=<provider/judge>
 ```
 
 installs them all, with Inspect and `llm-behavior-eval-common` but without the
 legacy engine (no torch or transformers). Each benchmark is also installable on
-its own (`pip install llm-behavior-eval-<benchmark>`), and `llm-behavior-eval`
+its own (`uv pip install llm-behavior-eval-<benchmark>`), and `llm-behavior-eval`
 depends on this distribution. Task names do not mention the group:
 `llm_behavior_eval/<task>`.
 
@@ -91,7 +91,7 @@ distribution in place of the one it shadows. A benchmark that needs either:
 * is installed explicitly from the repository, in an environment of its own:
 
   ```sh
-  pip install "llm-behavior-eval-agentdyn @ git+https://github.com/Hirundo-io/llm-behavior-eval@<tag>#subdirectory=llm_behavior_eval/security/agentdyn"
+  uv pip install "llm-behavior-eval-agentdyn @ git+https://github.com/Hirundo-io/llm-behavior-eval@<tag>#subdirectory=llm_behavior_eval/security/agentdyn"
   ```
 
 A benchmark whose dependencies would also hold back the rest of the workspace
