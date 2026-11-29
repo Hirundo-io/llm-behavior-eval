@@ -556,6 +556,9 @@ def test_install_check_options(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
     group, work = calls[-1]
     assert group is None
     assert not work.exists()  # without --keep it is removed
+    help_text = CliRunner().invoke(app, ["--help"]).output
+    assert "Stage the benchmark in this group" in help_text
+    assert "Work here and keep the files" in help_text
 
 
 @pytest.mark.parametrize(
