@@ -70,7 +70,7 @@ def is_build_output(path: Path) -> bool:
 
 @pytest.mark.parametrize("distribution", NATIVE, ids=ids)
 def test_native_distribution_metadata(distribution: Distribution) -> None:
-    project = distribution.project
+    project = distribution.pyproject["project"]
     assert distribution.name.startswith("llm-behavior-eval-")
     # Each workspace member's directory is inside the legacy package.
     assert distribution.path == EXAMPLE or (
@@ -92,7 +92,7 @@ def test_native_distribution_metadata(distribution: Distribution) -> None:
 
 @pytest.mark.parametrize("distribution", NATIVE, ids=ids)
 def test_native_distribution_licenses(distribution: Distribution) -> None:
-    project = distribution.project
+    project = distribution.pyproject["project"]
     assert isinstance(project["license"], str)
     assert "LICENSE" in project["license-files"]
     for name in project["license-files"]:
@@ -161,7 +161,7 @@ def test_benchmark_distribution(distribution: Distribution) -> None:
     # Inspect loads only entry points named after a task's package prefix.
     assert distribution.entry_points == {NAMESPACE: f"{package}.task"}
     assert (directory / "task.py").is_file()
-    assert (distribution.path / distribution.project["readme"]) == (
+    assert (distribution.path / distribution.pyproject["project"]["readme"]) == (
         directory / "README.md"
     )
     targets = json.loads((directory / "target_metrics.json").read_text())
@@ -231,7 +231,7 @@ def test_root_distribution_is_the_legacy_engine() -> None:
     distribution = root()
     assert distribution.is_root
     assert not distribution.entry_points
-    assert distribution.project["license"] == {"file": "LICENSE"}
+    assert distribution.pyproject["project"]["license"] == {"file": "LICENSE"}
     # The flat layout, shipping only the legacy packages: the Inspect
     # distributions' directories under llm_behavior_eval/ are excluded.
     assert distribution.pyproject["tool"]["setuptools"]["packages"]["find"] == {
@@ -556,3 +556,24 @@ def test_install_check_options(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
     group, work = calls[-1]
     assert group is None
     assert not work.exists()  # without --keep it is removed
+
+
+@pytest.mark.parametrize(
+    ("project", "message"),
+    [
+        ('name = "x"', r"project\.version\n  Field required"),
+        (
+            'name = "x"\nversion = 1',
+            r"project\.version\n  Input should be a valid string",
+        ),
+        ('name = "x"\nversion = "1"\ndependencies = "y"', r"project\.dependencies"),
+    ],
+)
+def test_pyproject_is_validated_once_with_its_path(
+    tmp_path: Path, project: str, message: str
+) -> None:
+    (tmp_path / "pyproject.toml").write_text(f"[project]\n{project}\n")
+    distribution = Distribution(tmp_path)
+    with pytest.raises(ValueError, match=message) as error:
+        distribution.config  # noqa: B018 (validation runs on first access)
+    assert str(tmp_path / "pyproject.toml") in str(error.value)

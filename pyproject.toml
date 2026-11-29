@@ -86,8 +86,10 @@ dev = [
 ci = [
   "twine>=6.1,<7",
   "zizmor>=1.16,<2",
-  # The command line of scripts/check_installs.py and sync_upstream_revisions.py.
+  # The scripts' imports: typer (command lines) and pydantic (workspace.py), so
+  # `uv run --only-group ci python scripts/...` runs them without the project.
   "typer>=0.27.3,<0.28",
+  "pydantic>=2,<3",
 ]
 
 [tool.uv]

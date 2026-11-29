@@ -53,7 +53,7 @@ jobs:
       - name: Check distribution metadata and license files
         run: |
           uv run --locked --only-group ci twine check --strict dist/*
-          python scripts/check_artifact_licenses.py dist
+          uv run --locked --only-group ci python scripts/check_artifact_licenses.py dist
 
       - name: Tag the release
         # Pull-request fields (title, body) are attacker-editable: they reach the script

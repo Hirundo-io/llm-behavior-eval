@@ -303,12 +303,12 @@ the distribution's.
    `missing_target_metrics(log.location) == []` and
    `reduced_metrics(task) == []` (see [Tests](#tests)). It must pass in the
    benchmark's light environment:
-   `python scripts/run_package_tests.py <dist>`.
+   `uv run python scripts/run_package_tests.py <dist>`.
 7. **Check** before committing: `uv sync`, `uv run pytest`,
    `uv run ruff format --check . && uv run ruff check .`,
-   `uv run pyrefly check`, `python scripts/run_package_tests.py <dist>`, and,
+   `uv run pyrefly check`, `uv run python scripts/run_package_tests.py <dist>`, and,
    when packaging changed, `uv build --all-packages --out-dir dist &&
-   python scripts/check_artifact_licenses.py dist`. `*.json` is git-ignored
+   uv run python scripts/check_artifact_licenses.py dist`. `*.json` is git-ignored
    except `target_metrics.json` under `llm_behavior_eval/`: add a `.gitignore`
    exception for any other JSON file the benchmark ships.
 
@@ -346,7 +346,7 @@ shared code and their own benchmark, so each one also runs in its
 distribution's **light environment** (no legacy engine, no other benchmark):
 
 ```sh
-python scripts/run_package_tests.py <dist>    # every workspace member without arguments
+uv run python scripts/run_package_tests.py <dist>    # every workspace member without arguments
 # which runs, for each distribution with tests/test_inspect_<leaf>.py files:
 uv run --isolated --no-editable --locked --package <dist> --with pytest \
   pytest tests/test_inspect_<benchmark>.py

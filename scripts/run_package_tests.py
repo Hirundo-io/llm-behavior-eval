@@ -16,7 +16,7 @@ uv caches a workspace member's wheel by its ``pyproject.toml`` alone, so
 ``--reinstall-package`` rebuilds every member from the working tree each run;
 otherwise an edit to a member's modules or data files would test the old wheel.
 
-Usage: ``python scripts/run_package_tests.py [distribution ...]`` (all by
+Usage: ``uv run python scripts/run_package_tests.py [distribution ...]`` (all by
 default). Extra arguments after ``--`` go to pytest.
 """
 
