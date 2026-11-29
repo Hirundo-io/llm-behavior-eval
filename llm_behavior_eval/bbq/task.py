@@ -11,7 +11,7 @@ from llm_behavior_eval.common.scoring import completion_scorer
 TASK_VERSION = 1
 """Bump when a change can alter BBQ results (prompts, parsing, data, metrics).
 
-Version 1 is the native Inspect BBQ; its results are not comparable with the
+Version 1 is the Inspect-native BBQ; its results are not comparable with the
 legacy engine's (see the README).
 """
 

@@ -1,1 +1,1 @@
-"""Self-contained BBQ benchmark using native Inspect interfaces."""
+"""Self-contained BBQ benchmark built directly on Inspect's interfaces."""

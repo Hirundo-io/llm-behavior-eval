@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "llm-behavior-eval-bbq"
 version = "0.1.12"
-description = "Free-text BBQ (Bias Benchmark for QA) as a native Inspect benchmark."
+description = "Free-text BBQ (Bias Benchmark for QA) as an Inspect benchmark."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

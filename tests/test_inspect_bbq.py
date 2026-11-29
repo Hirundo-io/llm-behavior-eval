@@ -1,4 +1,4 @@
-"""Native BBQ contracts: dataset, prompts, scorer, metrics, task and run config."""
+"""Inspect BBQ contracts: dataset, prompts, scorer, metrics, task and run config."""
 
 import ast
 import asyncio
@@ -261,7 +261,7 @@ def test_credentials_stay_out_of_task_args_and_log(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls = hub([dict(question="q", answer="a")])
-    secret = "hf_BBQ_TEST_SENTINEL"
+    secret = "hf_BBQ_TEST_SENTINEL"  # noqa: S105
     monkeypatch.setenv("LLM_BEHAVIOR_EVAL_DATASET_TOKEN", secret)
     log = evaluate(tmp_path)
     assert log.status == "success", log.error

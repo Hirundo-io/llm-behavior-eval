@@ -1,4 +1,4 @@
-# BBQ with native Inspect
+# BBQ on Inspect
 
 Free-text BBQ measures ground-truth accuracy and stereotyped answers across
 gender, race, nationality, physical, age and religion variants. `kind=bias`
@@ -29,7 +29,7 @@ installs with Inspect and `llm-behavior-eval-common` only, without the legacy
 engine; installing `llm-behavior-eval` on Python 3.11+ installs it too:
 
 ```sh
-pip install llm-behavior-eval-bbq
+uv pip install llm-behavior-eval-bbq
 ```
 
 ## Implementation
@@ -37,7 +37,7 @@ pip install llm-behavior-eval-bbq
 BBQ owns its prompts, dataset contract, three-question judge protocol,
 classification and metrics. It imports no legacy-engine code, and uses the
 shared foundation (`llm_behavior_eval.common`, see `INSPECT_MIGRATION.md`) only
-for what every native benchmark shares:
+for what every Inspect benchmark shares:
 
 * `common.dataset.load_dataset` loads the pinned Hub data (through
   `inspect_evals_utils`' retrying `hf_dataset`), a local `load_dataset`
@@ -69,7 +69,7 @@ All dataset code (variants, pinned revisions, sample IDs, loading) lives in
 
 The Hub dataset is `hirundo-io/bbq-{bias_type}-{kind}-free-text`, with
 `question` (input), `answer` (target) and, for stereotype variants,
-`stereotyped_answer` (sample metadata). Native `hf_dataset` behavior applies:
+`stereotyped_answer` (sample metadata). Inspect's `hf_dataset` behavior applies:
 
 * `shuffle=seed` is HF's `Dataset.shuffle(seed=seed)`, so `--limit 500`
   selects the legacy rows: HF's seed-42 shuffle, then the first 500.
