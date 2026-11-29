@@ -17,9 +17,12 @@ import zipfile
 from pathlib import Path
 
 import pytest
+import typer
 from packaging.requirements import Requirement
 from packaging.version import Version
+from typer.testing import CliRunner
 
+import check_installs
 import run_package_tests
 from check_artifact_licenses import check_artifact, check_directory
 from workspace import (
@@ -534,3 +537,22 @@ def test_lazy_exports_match_the_type_checking_imports() -> None:
     exports = llm_behavior_eval._EXPORTS  # noqa: SLF001
     assert typed == exports
     assert set(llm_behavior_eval.__all__) == set(exports)
+
+
+def test_install_check_options(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    calls: list[tuple[str | None, Path]] = []
+    monkeypatch.setattr(
+        check_installs, "check_all", lambda group, work: calls.append((group, work))
+    )
+    app = typer.Typer()
+    app.command()(check_installs.main)
+    keep = tmp_path / "keep"
+    result = CliRunner().invoke(app, ["--group", "security", "--keep", str(keep)])
+    assert result.exit_code == 0, result.output
+    assert calls == [("security", keep.resolve())]
+    assert keep.is_dir()  # --keep leaves the work directory in place
+    result = CliRunner().invoke(app, [])
+    assert result.exit_code == 0, result.output
+    group, work = calls[-1]
+    assert group is None
+    assert not work.exists()  # without --keep it is removed

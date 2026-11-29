@@ -59,7 +59,7 @@
         "upstream-revision"
       ],
       "prBodyNotes": [
-        "An upstream benchmark source moved. `tests/test_upstream_revisions.py` fails until the code agrees: run `python scripts/sync_upstream_revisions.py`, review the upstream changes, and update checksums and anything else derived from the data in this pull request."
+        "An upstream benchmark source moved. `tests/test_upstream_revisions.py` fails until the code agrees: run `uv run python scripts/sync_upstream_revisions.py`, review the upstream changes, and update checksums and anything else derived from the data in this pull request."
       ]
     }
   ]

@@ -382,7 +382,7 @@ Keep entries sorted by key, separated by a blank line.
 * Renovate (`.github/renovate.json`, run weekly by
   `.github/workflows/renovate.yaml` as the Renovate GitHub App) opens a pull request labelled
   `upstream-revision` that moves only the manifest when the tracked branch
-  moves. In that pull request, run `python scripts/sync_upstream_revisions.py`
+  moves. In that pull request, run `uv run python scripts/sync_upstream_revisions.py`
   (it replaces the old commit in every text file of the owning distribution),
   review the upstream changes, and update checksums, row counts and anything
   else derived from the data. `--check` lists mismatches without changing

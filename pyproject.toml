@@ -78,12 +78,16 @@ dev = [
   "pyrefly>=0.63.1",
   "types-PyYAML",
   "types-tqdm",
+  # The scripts' command lines (also in ci, for the CI steps that run them).
+  "typer>=0.27.3,<0.28",
 ]
 # Tools CI runs without installing the project (`uv run --only-group ci ...`); a
 # default group, so the dev environment has them too.
 ci = [
   "twine>=6.1,<7",
   "zizmor>=1.16,<2",
+  # The command line of scripts/check_installs.py and sync_upstream_revisions.py.
+  "typer>=0.27.3,<0.28",
 ]
 
 [tool.uv]

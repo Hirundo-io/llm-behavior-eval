@@ -80,4 +80,5 @@ jobs:
       - name: Check license metadata and files
         run: python scripts/check_artifact_licenses.py dist
       - name: Check installs and Inspect task names
-        run: python scripts/check_installs.py
+        # typer comes from the ci group; the project itself is not installed.
+        run: uv run --locked --only-group ci python scripts/check_installs.py
