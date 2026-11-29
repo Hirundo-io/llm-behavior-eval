@@ -288,15 +288,29 @@ def check_all(group: str | None, work: Path) -> None:
         print(f"{scenario}: {results[scenario]['task']}", flush=True)
 
 
+# The \f in the docstring ends --help's text, so Args stays out of it.
 def main(
     group: Annotated[
-        str | None, typer.Option(help="Stage the benchmark in this group.")
+        str | None,
+        typer.Option(help="Stage the benchmark in this group and install the group."),
     ] = None,
     keep: Annotated[
         Path | None, typer.Option(help="Work here and keep the files.")
     ] = None,
 ) -> None:
-    """Install the distributions three ways and check Inspect's task names."""
+    """Install the distributions three ways and check Inspect's task names.
+
+    \f
+    Args:
+        group: Stage the synthetic benchmark in this group and install the
+            group's distribution with it (``--group``); ungrouped by default.
+        keep: Work in this directory and keep its copies, wheels and
+            environments (``--keep``); a temporary directory, removed
+            afterwards, by default.
+
+    Raises:
+        SystemExit: A build, install or check failed.
+    """
     # Absolute, because the builds run with the repository copy as their working
     # directory; a relative --keep would send their output elsewhere.
     work = (keep or Path(tempfile.mkdtemp(prefix="check-installs-"))).resolve()

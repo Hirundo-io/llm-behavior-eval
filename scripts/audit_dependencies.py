@@ -4,7 +4,9 @@ Runs ``uv audit --frozen`` over ``uv.lock`` (every workspace distribution,
 extra and group) against OSV and compares its findings with
 ``.github/audit-baseline.toml``. Fails when:
 
-* a finding is not in the baseline (a new advisory, or a new package version);
+* a finding is not in the baseline: a new advisory, or a baselined advisory
+  at another locked version than the one its entry was triaged for (an entry
+  names the package and its exact locked version);
 * a baseline entry has expired: triage it again, then fix, drop or renew it;
 * ``uv audit`` could not audit (a network or service error).
 
@@ -43,10 +45,12 @@ class Finding:
 
 @dataclass(frozen=True)
 class Accepted:
-    """One baseline entry: an advisory accepted for a package until it expires."""
+    """One baseline entry: an advisory accepted for one locked package version."""
 
     id: str
     package: str
+    version: str
+    """The locked version the triage applies to; another version is new."""
     reason: str
     expires: datetime.date
 
@@ -84,7 +88,8 @@ def parse_baseline(text: str) -> list[Accepted]:
 
     Args:
         text: The baseline TOML: ``[[advisory]]`` tables with ``id``,
-            ``package``, ``reason`` and ``expires`` (a date).
+            ``package``, ``version``, ``reason`` and ``expires`` (a date), and
+            an optional ``summary``.
 
     Returns:
         The entries, in file order.
@@ -96,27 +101,40 @@ def parse_baseline(text: str) -> list[Accepted]:
     seen = set()
     for index, table in enumerate(tomllib.loads(text).get("advisory", [])):
         where = f"advisory[{index}]"
-        if set(table) - {"summary"} != {"id", "package", "reason", "expires"}:
-            raise ValueError(f"{where} needs id, package, reason and expires")
+        if set(table) - {"summary"} != {
+            "id",
+            "package",
+            "version",
+            "reason",
+            "expires",
+        }:
+            raise ValueError(f"{where} needs id, package, version, reason and expires")
         if not isinstance(table["expires"], datetime.date) or isinstance(
             table["expires"], datetime.datetime
         ):
             raise ValueError(f"{where}.expires must be a date (YYYY-MM-DD)")
         if not all(
             isinstance(table[key], str) and table[key]
-            for key in ("id", "package", "reason")
+            for key in ("id", "package", "version", "reason")
         ):
             raise ValueError(
-                f"{where}: id, package and reason must be non-empty strings"
+                f"{where}: id, package, version and reason must be non-empty strings"
             )
-        key = (table["package"], table["id"])
+        key = (table["package"], table["version"], table["id"])
         if key in seen:
             raise ValueError(
-                f"{where}: {table['id']} for {table['package']} is repeated"
+                f"{where}: {table['id']} for {table['package']} "
+                f"{table['version']} is repeated"
             )
         seen.add(key)
         entries.append(
-            Accepted(table["id"], table["package"], table["reason"], table["expires"])
+            Accepted(
+                id=table["id"],
+                package=table["package"],
+                version=table["version"],
+                reason=table["reason"],
+                expires=table["expires"],
+            )
         )
     return entries
 
@@ -126,9 +144,10 @@ def compare(
 ) -> tuple[list[Finding], list[Accepted], list[Accepted]]:
     """Match findings with baseline entries.
 
-    An entry covers a finding for its package whose ID or any alias is the
-    entry's ``id``, so one entry covers an advisory's GHSA, PYSEC and CVE
-    records.
+    An entry covers a finding for its package at its exact version whose ID
+    or any alias is the entry's ``id``, so one entry covers an advisory's
+    GHSA, PYSEC and CVE records, and an upgrade or downgrade that still has
+    the advisory is a new finding to triage.
 
     Args:
         findings: What ``uv audit`` reported.
@@ -146,7 +165,9 @@ def compare(
         covering = [
             entry
             for entry in baseline
-            if entry.package == finding.package and entry.id in names
+            if entry.package == finding.package
+            and entry.version == finding.version
+            and entry.id in names
         ]
         used.update(covering)
         if not covering:
@@ -177,7 +198,7 @@ def main() -> None:
     new, expired, unused = compare(findings, baseline, datetime.date.today())
     for entry in unused:
         print(
-            f"::warning title=audit baseline::{entry.id} ({entry.package}) "
+            f"::warning title=audit baseline::{entry.id} ({entry.package} {entry.version}) "
             "is no longer reported; remove it from the baseline"
         )
     for finding in new:
@@ -187,7 +208,7 @@ def main() -> None:
         )
     for entry in expired:
         print(
-            f"::error title=audit baseline::{entry.id} ({entry.package}) expired "
+            f"::error title=audit baseline::{entry.id} ({entry.package} {entry.version}) expired "
             f"on {entry.expires}: {entry.reason}"
         )
     print(
