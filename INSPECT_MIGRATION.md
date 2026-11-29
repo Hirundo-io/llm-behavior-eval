@@ -1,20 +1,20 @@
-# Native Inspect benchmarks
+# Inspect benchmarks
 
-Native benchmarks run on [Inspect AI](https://inspect.aisi.org.uk/) alongside
+Inspect benchmarks run on [Inspect AI](https://inspect.aisi.org.uk/) alongside
 the legacy engine, which stays unchanged. Inspect is required at
 `>=0.3.289,<0.4` (0.3.289 is the version hirundo-core pins; `<0.4` because a
 0.x minor release may change its APIs); it needs Python 3.11+, so its
 dependencies carry a Python-version marker and the Inspect tests are not
 collected on Python 3.10.
 
-Each native benchmark is its own distribution (see [Packaging](#packaging)).
+Each Inspect benchmark is its own distribution (see [Packaging](#packaging)).
 In a checkout, `uv sync` installs the whole workspace editable; a user installs
 `llm-behavior-eval` (every merged benchmark, with the legacy engine) or just
 `llm-behavior-eval-<benchmark>` (that benchmark, Inspect and
 `llm-behavior-eval-common`; no torch or transformers):
 
 ```sh
-uv sync   # or: pip install llm-behavior-eval-<benchmark>
+uv sync   # or: uv pip install llm-behavior-eval-<benchmark>
 uv run inspect eval llm_behavior_eval/<benchmark> \
   --model <provider/model> --model-role grader=<provider/judge>
 ```
@@ -74,7 +74,7 @@ of several distributions that share one import package, `llm_behavior_eval`:
 | `llm-behavior-eval-<benchmark>` | `llm_behavior_eval/[<group>/]<benchmark>/` | `llm_behavior_eval.[<group>.]<benchmark>` | `llm-behavior-eval-common` and the benchmark's own libraries |
 | `llm-behavior-eval-<group>` | `llm_behavior_eval/<group>/` | nothing (a metapackage) | `llm-behavior-eval-common` and every published benchmark of the group |
 
-Each native distribution's `pyproject.toml` lives inside its own package
+Each benchmark distribution's (and the shared package's) `pyproject.toml` lives inside its own package
 directory, in place under the legacy package, so the import paths and task
 names are what they would be in one package:
 
@@ -95,7 +95,7 @@ tests/                               every test module, the shared helpers, and
 scripts/                             workspace tools (workspace.py reads the layout from pyproject.toml)
 ```
 
-A native distribution maps its package to its own directory, and ships only
+A benchmark distribution (or the shared package) maps its package to its own directory, and ships only
 its modules and listed data files:
 
 ```toml
@@ -182,8 +182,8 @@ for benchmarks any more).
   bound when a benchmark needs something new in `common`.
 * Benchmark and common distributions never depend on `llm-behavior-eval`,
   torch, transformers, vllm or accelerate (`tests/test_packaging.py` checks).
-* `requires-python = ">=3.11,<3.14"` for every native distribution (Inspect
-  needs 3.11). uv locks the workspace for the intersection of its members, so
+* `requires-python = ">=3.11,<3.14"` for every benchmark distribution and
+  the shared package (Inspect needs 3.11). uv locks the workspace for the intersection of its members, so
   `uv.lock` covers Python 3.11–3.13 only, although `llm-behavior-eval` itself
   still declares 3.10.12.
 * `llm-behavior-eval` lists `llm-behavior-eval-common`, every merged ungrouped
@@ -224,7 +224,7 @@ discovery of the benchmark directories below it), `LICENSE` and the group
 `README.md` as its description. Each benchmark's directory is a workspace
 member nested in the group's; the group's wheel and sdist hold none of their
 files. It depends on `llm-behavior-eval-common` and on every published
-benchmark of the group, so `pip install llm-behavior-eval-<group>` installs the
+benchmark of the group, so `uv pip install llm-behavior-eval-<group>` installs the
 group; `llm-behavior-eval` depends on the group distribution rather than on its
 benchmarks. The `security` group has one, `llm-behavior-eval-security`; its
 README, `llm_behavior_eval/security/README.md`, has the steps to **add a
@@ -237,7 +237,7 @@ a distribution of the same name, such as AgentDyn's `agentdojo` fork) sets
 `[tool.llm-behavior-eval] unpublished = "<reason>"` in its `pyproject.toml`.
 It stays a workspace member with its own tests, but no distribution depends on
 it (not the root, not a group, not through an extra), and the release workflow
-leaves it out (`python scripts/workspace.py --unpublished`).
+leaves it out (`uv run python scripts/workspace.py --unpublished`).
 
 ## Add or migrate a benchmark
 
@@ -329,12 +329,12 @@ the distribution's.
    `missing_target_metrics(log.location) == []` and
    `reduced_metrics(task) == []` (see [Tests](#tests)). It must pass in the
    benchmark's light environment:
-   `python scripts/run_package_tests.py <dist>`.
+   `uv run python scripts/run_package_tests.py <dist>`.
 7. **Check** before committing: `uv sync`, `uv run pytest`,
    `uv run ruff format --check . && uv run ruff check .`,
-   `uv run pyrefly check`, `python scripts/run_package_tests.py <dist>`, and,
+   `uv run pyrefly check`, `uv run python scripts/run_package_tests.py <dist>`, and,
    when packaging changed, `uv build --all-packages --out-dir dist &&
-   python scripts/check_artifact_licenses.py dist`. `*.json` is git-ignored
+   uv run python scripts/check_artifact_licenses.py dist`. `*.json` is git-ignored
    except `target_metrics.json` under `llm_behavior_eval/`: add a `.gitignore`
    exception for any other JSON file the benchmark ships.
 
@@ -346,8 +346,8 @@ the distribution's.
 | Module | API |
 | --- | --- |
 | `dataset` | `dataset_token()`; `load_dataset(path, *, split, sample_fields, revision=None, name=None, seed=None)`: a pinned Hub load through `inspect_evals_utils`' retrying `hf_dataset`, a local source through Inspect's `hf_dataset` with its split cache off (a file replaced at the same path is read again; a folder with a stray `state.json` is rejected with an explanation), a `save_to_disk` folder through `load_from_disk` (read-only). With `seed`, HF's `Dataset.shuffle(seed=seed)` runs before conversion on every path; without it, rows keep their published order. |
-| `scoring` | `stop_reason(state)`; `judged_answer(state, include_reasoning=...)`; `grader()` and `ask_grader(system, user)` on the required role with no settings; `completion_scorer()` and its unreduced `incomplete_response_rate` metric (1 for `max_tokens`/`model_length`, 0 for another known stop reason, unscored when the provider reports none). |
-| `target_metrics` | `load_target_metrics()` validates (a JSON object of non-empty metric lists, string names, boolean flags) and merges every `target_metrics.json` in a package at any depth below `llm_behavior_eval`, in every directory it spans (`package_directories()`; below a benchmark package only its subpackages, so an in-place `build/` copy is skipped); `missing_target_metrics(log)` lists target names a log lacks, as inspect-brief looks them up. |
+| `scoring` | `stop_reason(state)`; `judged_answer(state, include_reasoning=...)`; `grader()` and `ask_grader(system=..., user=...)` (keyword-only) on the required role with no settings; `completion_scorer()` and its unreduced `incomplete_response_rate` metric (1 for `max_tokens`/`model_length`, 0 for another known stop reason, unscored when the provider reports none). |
+| `target_metrics` | `load_target_metrics()` validates each file with Pydantic (a JSON object of non-empty lists of `TargetMetric`: a non-empty `name` and three strict boolean flags, no other keys) and merges every `target_metrics.json` in a package at any depth below `llm_behavior_eval`, in every directory it spans (`package_directories()`; below a benchmark package only its subpackages, so an in-place `build/` copy is skipped); `missing_target_metrics(log)` lists target names a log lacks, as inspect-brief looks them up. |
 
 `inspect-evals-utils` (inspect_evals' utilities, without its benchmarks) is a
 dependency: benchmarks may use it directly, for example `create_stable_id` and
@@ -372,7 +372,7 @@ shared code and their own benchmark, so each one also runs in its
 distribution's **light environment** (no legacy engine, no other benchmark):
 
 ```sh
-python scripts/run_package_tests.py <dist>    # every native distribution without arguments
+uv run python scripts/run_package_tests.py <dist>    # every workspace member without arguments
 # which runs, for each distribution with tests/test_inspect_<leaf>.py files:
 uv run --isolated --no-editable --locked --package <dist> --with pytest \
   pytest tests/test_inspect_<benchmark>.py
@@ -387,7 +387,7 @@ workspace member and for the synthetic benchmark.
 
 ## Upstream revisions
 
-`.github/upstream-revisions.env` lists every upstream commit a native benchmark
+`.github/upstream-revisions.env` lists every upstream commit an Inspect benchmark
 pins, three lines per entry:
 
 ```sh
@@ -408,7 +408,7 @@ Keep entries sorted by key, separated by a blank line.
 * Renovate (`.github/renovate.json`, run weekly by
   `.github/workflows/renovate.yaml` as the Renovate GitHub App) opens a pull request labelled
   `upstream-revision` that moves only the manifest when the tracked branch
-  moves. In that pull request, run `python scripts/sync_upstream_revisions.py`
+  moves. In that pull request, run `uv run python scripts/sync_upstream_revisions.py`
   (it replaces the old commit in every text file of the owning distribution),
   review the upstream changes, and update checksums, row counts and anything
   else derived from the data. `--check` lists mismatches without changing
@@ -421,7 +421,9 @@ Every distribution carries its own `LICENSE` (an exact copy of the root MIT
 an SPDX `license` and `license-files`. A distribution whose code derives from
 copyleft upstream code (for example Raccoon, GPL-3.0-only) keeps that license
 and a `NOTICE` recording what derives from which upstream revision; it stays
-a separate distribution so the others remain MIT. These licenses cover code,
+a separate distribution. That layout documents the licensing boundary; it
+doesn't by itself settle the licensing of something that later combines or
+redistributes several distributions. These licenses cover code,
 not benchmark datasets: each benchmark README states its data's terms.
 `scripts/check_artifact_licenses.py dist` (CI, after `uv build --all-packages
 --out-dir dist`) checks that every wheel and sdist has exactly the declared
@@ -431,16 +433,19 @@ sources and builds two distributions to check them too.
 ## CI
 
 * `tests.yaml`: the full suite in the workspace (`uv sync --locked`); each
-  native distribution's tests in its light environment
+  benchmark distribution's (and the shared package's) tests in its light environment
   (`scripts/run_package_tests.py`); `uv build --all-packages`, `twine check
   --strict`, the license check, and the install matrix
   (`scripts/check_installs.py`, ungrouped and with `--group security`, which
   nests the synthetic benchmark in `llm_behavior_eval/security/` and also
   installs `llm-behavior-eval-security`).
 * `pyrefly.yaml` runs the locked pyrefly; `ruff.yaml` is unchanged.
-* `vulnerability-scan.yaml`: pip-audit of the installed workspace, `uv audit`
-  of `uv.lock` (reporting only, until the lock's known advisories are
-  triaged), and zizmor on the workflows (`.github/zizmor.yml`). Every action
+* `vulnerability-scan.yaml`: a blocking audit of every package in `uv.lock`
+  against OSV (`scripts/audit_dependencies.py`, running `uv audit`), which
+  fails on any advisory `.github/audit-baseline.toml` doesn't accept and on an
+  expired baseline entry (each has an ID, package, locked version, reason and
+  expiry date), and
+  zizmor on the workflows, with no ignores. Every action
   is pinned to a commit with its version in a comment, which Renovate keeps
   current.
 * `renovate.yaml` runs Renovate weekly from the default branch with a
@@ -453,6 +458,16 @@ sources and builds two distributions to check them too.
 * `deploy_to_pypi.yaml` builds and publishes every distribution except the
   unpublished ones; each needs its own PyPI project with this workflow as a
   trusted publisher before its first release.
+* The release workflows (`create-release.yaml`, `deploy_to_pypi.yaml`) run on
+  Python 3.11, the lowest version the whole workspace supports. Their checkouts
+  don't persist the job token: only the git commands that reach the remote
+  (the release-branch push; the tag lookup and tag push) pass it, for that
+  command only, so build and publish steps never see a write credential.
+* `deploy_to_pypi.yaml` checks out the pull request's merge commit, builds
+  every distribution, leaves out the unpublished ones, and runs `twine check`
+  and the license check on what remains; only then does it tag that commit
+  and publish. A rerun finding the tag already pushed continues only when the
+  tag names the same commit.
 
 ## Caveats
 
@@ -462,7 +477,7 @@ sources and builds two distributions to check them too.
   `hf/` applies a `revision` model arg to the weights only, not the tokenizer.
 * Inspect namespaces registry names from install metadata (see
   [Packaging](#packaging)). setuptools leaves `*.egg-info` folders in each
-  project directory (the repository root, and each native package's own
+  project directory (the repository root, and each workspace member's own
   directory); they must not come before `site-packages` on `sys.path`, which
   is why pytest uses `--import-mode=importlib`.
 * In the editable workspace Inspect records `llm-behavior-eval` rather than the

@@ -1,7 +1,7 @@
 """Check the license metadata and files in every built wheel and sdist.
 
 Usage: ``uv build --all-packages --out-dir dist`` then
-``python scripts/check_artifact_licenses.py dist``.
+``uv run python scripts/check_artifact_licenses.py dist``.
 
 Expectations come from each distribution's ``pyproject.toml``, so a new
 benchmark needs no edit here: the ``License-Expression`` metadata equals
@@ -20,7 +20,7 @@ import zipfile
 from email.parser import BytesParser
 from pathlib import Path
 
-from workspace import ROOT, Distribution, members, normalize, root
+from workspace import ROOT, Distribution, LicenseFile, members, normalize, root
 
 
 def artifact_files(path: Path) -> dict[str, bytes]:
@@ -81,13 +81,13 @@ def check_artifact(path: Path, distribution: Distribution) -> list[str]:
     """
     contents = artifact_files(path)
     problems = []
-    license_field = distribution.project.get("license")
-    if isinstance(license_field, dict) and "file" in license_field:
+    license_field = distribution.project.license
+    if isinstance(license_field, LicenseFile):
         expression = None
-        license_files = [license_field["file"]]
+        license_files = [license_field.file]
     elif isinstance(license_field, str):
         expression = license_field
-        license_files = distribution.project.get("license-files", [])
+        license_files = list(distribution.project.license_files)
         if not license_files:
             # Without license-files, setuptools ships whatever matches its
             # default globs, so the license text is not checked here.
@@ -145,7 +145,8 @@ def check_directory(
 
     Returns:
         One message per problem: a distribution without exactly one wheel and
-        one sdist, an artifact of no expected distribution, and every
+        one sdist (an unpublished one may have neither), an artifact of no
+        expected distribution, and every
         ``check_artifact`` problem. Empty when all are correct.
     """
     if distributions is None:
@@ -161,6 +162,10 @@ def check_directory(
             for path in artifacts
             if artifact_name(path) == name
         )
+        # The release workflow removes unpublished distributions before this
+        # check: they may be absent, but when built they are checked too.
+        if kinds == [] and by_name[name].unpublished:
+            continue
         if kinds != ["sdist", "wheel"]:
             problems.append(f"{name}: expected one wheel and one sdist, found {kinds}")
     for path in artifacts:
