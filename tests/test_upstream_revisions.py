@@ -243,3 +243,6 @@ def test_check_passes_without_mismatches(monkeypatch: pytest.MonkeyPatch) -> Non
     assert CliRunner().invoke(app, ["--check"]).exit_code == 0
     # --check is a plain flag, as it was with argparse.
     assert CliRunner().invoke(app, ["--no-check"]).exit_code == 2
+    help_text = CliRunner().invoke(app, ["--help"]).output
+    assert "Only list mismatches" in help_text
+    assert "Args:" not in help_text

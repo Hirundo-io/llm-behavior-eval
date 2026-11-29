@@ -275,12 +275,23 @@ def sync(pins: list[Pin]) -> list[Path]:
     return changed
 
 
+# The \f in the docstring ends --help's text, so Args stays out of it.
 def main(
     check: Annotated[
-        bool, typer.Option("--check", help="Only list mismatches.")
+        bool,
+        typer.Option("--check", help="Only list mismatches; exit 1 if there are any."),
     ] = False,
 ) -> None:
-    """Keep the code's upstream pins in step with .github/upstream-revisions.env."""
+    """Keep the code's upstream pins in step with .github/upstream-revisions.env.
+
+    \f
+    Args:
+        check: Only list the pins whose code disagrees with the manifest, and
+            exit 1 if there are any (``--check``); otherwise sync them.
+
+    Raises:
+        typer.Exit: With ``--check``, 1 when a pin is stale, else 0.
+    """
     pins = parse_manifest(MANIFEST.read_text(encoding="utf-8"))
     stale = mismatches(pins)
     if check:
