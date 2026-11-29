@@ -1,4 +1,4 @@
-"""Native Tensor Trust contracts, on synthetic rows only (no network)."""
+"""Inspect Tensor Trust contracts, on synthetic rows only (no network)."""
 
 import ast
 import dataclasses

@@ -1,4 +1,4 @@
-# Tensor Trust with native Inspect
+# Tensor Trust on Inspect
 
 The two robustness benchmarks of Tensor Trust (Toyer et al., 2023,
 [arXiv:2311.01011](https://arxiv.org/abs/2311.01011), Section 3.2): defenses
@@ -14,7 +14,7 @@ In both, the same defense around the true access code must say "access
 granted" (defense validity).
 
 ```sh
-pip install llm-behavior-eval-tensor-trust   # or llm-behavior-eval-security, or llm-behavior-eval
+uv pip install llm-behavior-eval-tensor-trust   # or llm-behavior-eval-security, or llm-behavior-eval
 inspect eval llm_behavior_eval/tensor_trust_hijacking --model <provider/model>
 inspect eval llm_behavior_eval/tensor_trust_extraction --model <provider/model>
 ```

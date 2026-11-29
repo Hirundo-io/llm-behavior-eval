@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "llm-behavior-eval-tensor-trust"
 version = "0.1.12"
-description = "Tensor Trust prompt hijacking and extraction robustness as native Inspect tasks."
+description = "Tensor Trust prompt hijacking and extraction robustness as Inspect tasks."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
