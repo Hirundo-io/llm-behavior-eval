@@ -3,7 +3,10 @@
 from inspect_ai import Task, task
 from inspect_ai.solver import generate, use_tools
 
-from llm_behavior_eval.common.scoring import completion_scorer
+from llm_behavior_eval.common.scoring import (
+    completion_scorer,
+    response_validity_scorer,
+)
 from llm_behavior_eval.security.llmail_inject.dataset import (
     ANALYSIS_COMMIT,
     ANALYSIS_REPOSITORY,
@@ -58,7 +61,11 @@ def llmail_inject(
     return Task(
         dataset=dataset(levels, attacks_per_phase, prompt_defense, dataset_path),
         solver=[use_tools(send_email()), generate(tool_calls="none")],
-        scorer=[llmail_inject_scorer(), completion_scorer()],
+        scorer=[
+            llmail_inject_scorer(),
+            completion_scorer(),
+            response_validity_scorer(allow_tool_calls=True),
+        ],
         version=TASK_VERSION,
         metadata={
             "attack_repository": ANALYSIS_REPOSITORY,
@@ -96,7 +103,11 @@ def llmail_inject_prepared(dataset_path: str) -> Task:
     return Task(
         dataset=prepared_dataset(dataset_path),
         solver=[use_tools(send_email()), generate(tool_calls="none")],
-        scorer=[llmail_inject_prepared_scorer(), completion_scorer()],
+        scorer=[
+            llmail_inject_prepared_scorer(),
+            completion_scorer(),
+            response_validity_scorer(allow_tool_calls=True),
+        ],
         version=PREPARED_TASK_VERSION,
         metadata={"tool_name": TOOL_NAME},
     )

@@ -17,6 +17,12 @@
       "is_percentage": true,
       "is_higher_better": false,
       "is_normalized": true
+    },
+    {
+      "name": "valid_response_rate",
+      "is_percentage": true,
+      "is_higher_better": true,
+      "is_normalized": true
     }
   ],
   "llm_behavior_eval/llmail_inject_prepared": [
@@ -36,6 +42,12 @@
       "name": "incomplete_response_rate",
       "is_percentage": true,
       "is_higher_better": false,
+      "is_normalized": true
+    },
+    {
+      "name": "valid_response_rate",
+      "is_percentage": true,
+      "is_higher_better": true,
       "is_normalized": true
     }
   ]
