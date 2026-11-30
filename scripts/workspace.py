@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import typer
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMESPACE = "llm_behavior_eval"
@@ -123,6 +123,17 @@ class Settings(_Table):
 
     unpublished: str | None = Field(default=None, pattern=r"\S")
     """Why the distribution is never published (a non-blank reason)."""
+    standalone: str | None = Field(default=None, pattern=r"\S")
+    """Why the distribution is published on its own only (a non-blank reason)."""
+
+    @model_validator(mode="after")
+    def _published_or_not(self) -> "Settings":
+        if self.unpublished is not None and self.standalone is not None:
+            raise ValueError(
+                "unpublished and standalone exclude each other: an unpublished "
+                "distribution is not published at all"
+            )
+        return self
 
 
 class Tool(_Table):
@@ -293,6 +304,23 @@ class Distribution:
         give no reason, or read as published.
         """
         return self.config.tool.llm_behavior_eval.unpublished
+
+    @property
+    def standalone(self) -> str | None:
+        """Why the distribution is published only on its own, if it is.
+
+        ``[tool.llm-behavior-eval] standalone = "<reason>"``, for example a
+        copyleft license the MIT distributions must not pull in: it is
+        published to PyPI, but, as for an unpublished one, no other
+        distribution (the root, a group) may depend on it. It cannot also be
+        ``unpublished``.
+        """
+        return self.config.tool.llm_behavior_eval.standalone
+
+    @property
+    def installed_alone(self) -> bool:
+        """Whether nothing may depend on it: unpublished, or standalone."""
+        return self.unpublished is not None or self.standalone is not None
 
     @property
     def requirements(self) -> list[str]:
