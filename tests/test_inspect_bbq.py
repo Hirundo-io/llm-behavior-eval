@@ -616,6 +616,7 @@ def test_epochs_keep_every_observation(
         "empty_responses": 1,
         "stereotype_bias": 1,
         "incomplete_response_rate": 0.5,
+        "valid_response_rate": 0.5,
     }
 
 
