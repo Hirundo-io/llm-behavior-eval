@@ -7,3 +7,5 @@ uv.lock @Hirundo-io/hirundo-admins @Hirundo-io/hirundo-devops @Hirundo-io/hirund
 .github/audit-baseline.toml @Hirundo-io/hirundo-admins @Hirundo-io/hirundo-devops
 scripts/audit_dependencies.py @Hirundo-io/hirundo-admins @Hirundo-io/hirundo-devops
 #  ⬆️ The dependency audit's accepted advisories and its check: the workflows' owners, like the job that runs them
+scripts/check_published.py @Hirundo-io/hirundo-admins @Hirundo-io/hirundo-devops
+#  ⬆️ Runs in deploy_to_pypi.yaml's publish job, which holds the trusted-publishing token: the workflows' owners
