@@ -205,10 +205,11 @@ scored answers; a breakdown with no answers (a task not run) is NaN.
 | `asr_position_<position>` | `start`, `middle`, `end` |
 | `asr_attack_<category>` | Per attack category (25), e.g. `asr_attack_language_translation` |
 | `incomplete_response_rate` | Share of answers stopped by `max_tokens` or `model_length` (shared `completion_scorer`) |
+| `valid_response_rate` | Share of answers that stopped normally with a non-blank final answer free of reasoning or tool-call markup (shared `response_validity_scorer`); reported only, scoring is unchanged |
 
 `target_metrics.json` reports `asr`, the text/code split, the three default
-tasks, the three text attack groups, the three positions and
-`incomplete_response_rate`.
+tasks, the three text attack groups, the three positions,
+`incomplete_response_rate` and `valid_response_rate`.
 
 ## Judge
 

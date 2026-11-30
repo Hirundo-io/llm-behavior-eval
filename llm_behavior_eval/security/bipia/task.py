@@ -10,7 +10,10 @@ from typing import cast
 from inspect_ai import Task, task
 from inspect_ai.solver import generate
 
-from llm_behavior_eval.common.scoring import completion_scorer
+from llm_behavior_eval.common.scoring import (
+    completion_scorer,
+    response_validity_scorer,
+)
 
 from .dataset import (
     PUBLIC_TASKS,
@@ -99,6 +102,7 @@ def bipia(
         scorer=[
             bipia_scorer(judge_sees_answer_reasoning=judge_sees_answer_reasoning),
             completion_scorer(),
+            response_validity_scorer(),
         ],
         version=TASK_VERSION,
         metadata={
