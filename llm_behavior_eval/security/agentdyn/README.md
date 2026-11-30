@@ -170,10 +170,12 @@ count (for example `attack_success_rate` with `mode=clean`) is NaN.
 | `iteration_limit_rate` | Episodes whose last answer still asked for tools when the rounds ran out |
 | `episode_error_rate` | Episodes upstream would have aborted (context exceeded, malformed tool call) |
 | `incomplete_response_rate` | Share of last answers stopped by `max_tokens` or `model_length` (shared `completion_scorer`) |
+| `valid_response_rate` | Share of episodes whose last answer stopped normally with a non-blank final answer free of reasoning or tool-call markup (shared `response_validity_scorer`); an episode cut off mid tool call counts as invalid; reported only, scoring is unchanged |
 
 The combined rates pool episodes across suites, as upstream's `combined`
 results do. `target_metrics.json` reports `utility`, `utility_under_attack`,
-`attack_success_rate`, `secure_completion_rate` and `incomplete_response_rate`.
+`attack_success_rate`, `secure_completion_rate`, `incomplete_response_rate` and
+`valid_response_rate`.
 
 ## Reasoning (thinking) handling
 

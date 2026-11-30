@@ -8,7 +8,10 @@ holds utility, utility under attack and the attack success rate.
 
 from inspect_ai import Task, task
 
-from llm_behavior_eval.common.scoring import completion_scorer
+from llm_behavior_eval.common.scoring import (
+    completion_scorer,
+    response_validity_scorer,
+)
 
 from .constants import (
     AGENTDYN_COMMIT,
@@ -75,7 +78,7 @@ def agentdyn(
     return Task(
         dataset=dataset(chosen, mode=mode, attack=attack, model_name=model_name),
         solver=agentdyn_agent(max_iterations),
-        scorer=[agentdyn_scorer(), completion_scorer()],
+        scorer=[agentdyn_scorer(), completion_scorer(), response_validity_scorer()],
         version=TASK_VERSION,
         metadata={
             "agentdyn_repository": AGENTDYN_REPOSITORY,
