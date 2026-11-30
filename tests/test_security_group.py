@@ -47,9 +47,10 @@ def test_group_distribution_is_a_metapackage() -> None:
 
 
 def test_group_distribution_depends_on_every_published_benchmark() -> None:
+    # Except the standalone ones (published on their own) and the unpublished.
     names = [requirement_name(text) for text in DISTRIBUTION.requirements]
-    published = sorted(member.name for member in BENCHMARKS if not member.unpublished)
-    assert names == ["llm-behavior-eval-common", *published]
+    grouped = sorted(m.name for m in BENCHMARKS if not m.installed_alone)
+    assert names == ["llm-behavior-eval-common", *grouped]
     readme = (GROUP / "README.md").read_text(encoding="utf-8")
     for member in BENCHMARKS:
         assert f"`{member.name}`" in readme, member.name
