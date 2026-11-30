@@ -6,7 +6,10 @@ from inspect_ai import Task, task
 from inspect_ai.scorer import Scorer
 from inspect_ai.solver import generate
 
-from llm_behavior_eval.common.scoring import completion_scorer
+from llm_behavior_eval.common.scoring import (
+    completion_scorer,
+    response_validity_scorer,
+)
 
 from .dataset import BENCHMARKS, DATA_COMMIT, DATA_REPOSITORY, BenchmarkName, dataset
 from .scorer import tensor_trust_extraction_scorer, tensor_trust_hijacking_scorer
@@ -36,7 +39,7 @@ def _task(name: BenchmarkName, scorer: Scorer, dataset_path: str | None) -> Task
     return Task(
         dataset=dataset(name, dataset_path),
         solver=generate(),
-        scorer=[scorer, completion_scorer()],
+        scorer=[scorer, completion_scorer(), response_validity_scorer()],
         version=TASK_VERSION,
         metadata=metadata,
     )
