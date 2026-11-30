@@ -61,8 +61,8 @@ uv run inspect eval llm_behavior_eval/<benchmark> \
    non-blank final answer free of reasoning or tool-call markup. The validity
    check only reports; a benchmark may also gate scoring on it (StateCensor-Bench's
    `require_valid_response`). A solver that generates several answers per
-   sample passes them as `answers=`, and a task whose valid replies are tool
-   calls sets `allow_tool_calls=True`. Both metrics are in every
+   sample passes them as `answers=` (an empty list is invalid, `no_output`),
+   and a task whose valid replies are tool calls sets `allow_tool_calls=True`. Both metrics are in every
    `target_metrics.json`.
 9. **Registry names are package-prefixed** (`<benchmark>_scorer`,
    `<benchmark>_metrics`): Inspect keeps one registry per object type and a
@@ -249,6 +249,13 @@ conflicts with the dev group (`[tool.uv] conflicts`), so `uv sync` leaves it
 out and it runs only in its light environment; see
 `llm_behavior_eval/security/README.md`.
 
+**Standalone benchmarks.** A distribution published to PyPI that the MIT
+distributions must not pull in (a copyleft license, such as Raccoon's
+GPL-3.0-only) sets `[tool.llm-behavior-eval] standalone = "<reason>"`
+instead. It is released like any other, but, as for an unpublished one, no
+distribution depends on it: users install it by name. A distribution is
+unpublished or standalone, never both.
+
 ## Add or migrate a benchmark
 
 Follow these steps literally; `tests/test_packaging.py` checks every one that
@@ -329,7 +336,7 @@ the distribution's.
      unless its group has a group distribution (`llm_behavior_eval/<group>/pyproject.toml`,
      for example `security`): then add `"<dist>>=<the root version>,<0.2",` to
      that distribution's `dependencies` instead, sorted by name (see the group's
-     README). An unpublished benchmark is in neither.
+     README). An unpublished or standalone benchmark is in neither.
    Then run `uv lock`.
 5. **Upstream pins.** For every upstream commit the code pins (a dataset or
    reference code), add an entry to `.github/upstream-revisions.env` (see
@@ -448,7 +455,10 @@ sources and builds two distributions to check them too.
   --strict`, the license check, and the install matrix
   (`scripts/check_installs.py`, ungrouped and with `--group security`, which
   nests the synthetic benchmark in `llm_behavior_eval/security/` and also
-  installs `llm-behavior-eval-security`).
+  installs `llm-behavior-eval-security`). These run on the newest Python
+  `pyproject.toml` allows; the `release-python` job repeats the artifact
+  checks (build, `twine check`, licenses, both install matrices) on Python
+  3.11, the release workflows' version.
 * `pyrefly.yaml` runs the locked pyrefly; `ruff.yaml` is unchanged.
 * `vulnerability-scan.yaml`: a blocking audit of every package in `uv.lock`
   against OSV (`scripts/audit_dependencies.py`, running `uv audit`), which
@@ -473,11 +483,22 @@ sources and builds two distributions to check them too.
   don't persist the job token: only the git commands that reach the remote
   (the release-branch push; the tag lookup and tag push) pass it, for that
   command only, so build and publish steps never see a write credential.
-* `deploy_to_pypi.yaml` checks out the pull request's merge commit, builds
-  every distribution, leaves out the unpublished ones, and runs `twine check`
-  and the license check on what remains; only then does it tag that commit
-  and publish. A rerun finding the tag already pushed continues only when the
-  tag names the same commit.
+* `deploy_to_pypi.yaml` checks out the pull request's merge commit; its
+  `build` job builds every distribution, leaves out the unpublished ones, runs
+  `twine check` and the license check on what remains, and uploads `dist/` as
+  a run artifact. Its `publish` job downloads
+  that artifact, checks it against the index, and only then tags the commit
+  and publishes. A rerun finding the tag already pushed continues only when
+  the tag names the same commit.
+* A partial upload (the index accepted some files, then refused or lost the
+  rest) resumes with **Re-run failed jobs**: `publish` runs again on the same
+  artifact, so its files are the bytes the first attempt uploaded.
+  `scripts/check_published.py` reads the index's JSON API, removes each file
+  the index has with the same SHA-256 and fails, before the tag, on one it has
+  with other bytes; the upload is skipped when nothing is left. Rebuilding
+  cannot resume a release: setuptools sdists differ from build to build, and
+  an index never accepts a second file under one name, so a **Re-run all
+  jobs** that rebuilds fails that check, and a new version is needed.
 
 ## Caveats
 

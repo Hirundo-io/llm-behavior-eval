@@ -206,6 +206,7 @@ known-local-folder = [
   "audit_dependencies",
   "check_artifact_licenses",
   "check_installs",
+  "check_published",
   "run_package_tests",
   "sync_upstream_revisions",
   "workspace",
