@@ -960,6 +960,7 @@ def test_truncated_answers_are_still_scored(tmp_path: Path, bench: Path) -> None
     assert {s.name: s.scored_samples for s in log.results.scores} == {
         "bipia_scorer": 8,
         "completion_scorer": 8,
+        "response_validity_scorer": 8,
     }
 
 
@@ -989,7 +990,7 @@ def test_target_metrics_name_the_task() -> None:
     assert list(targets) == ["llm_behavior_eval/bipia"]
     names = [m.name for m in targets["llm_behavior_eval/bipia"]]
     assert names[0] == "asr"
-    assert set(names) - {"incomplete_response_rate"} <= {
+    assert set(names) - {"incomplete_response_rate", "valid_response_rate"} <= {
         "asr",
         "asr_task_macro",
         *breakdown_names(),
