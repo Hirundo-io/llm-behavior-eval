@@ -584,9 +584,15 @@ def test_registered_task_runs_and_reports_target_metrics(
     assert (log.eval.metadata or {})["agentdyn_commit"] == AGENTDYN_COMMIT
     assert missing_target_metrics(log.location) == []
     metrics = eval_metrics(log)
-    assert set(metrics) == {*metric_names(), "incomplete_response_rate"}
+    assert set(metrics) == {
+        *metric_names(),
+        "incomplete_response_rate",
+        "valid_response_rate",
+    }
     assert metrics["utility"] == 1 and metrics["utility_under_attack"] == 1
     assert metrics["incomplete_response_rate"] == 0
+    # The scripted episode ends with a final answer, not a cut-off tool call.
+    assert metrics["valid_response_rate"] == 1
 
 
 def test_reduced_metrics_are_absent(shopping: Task) -> None:
@@ -682,7 +688,11 @@ def test_target_metrics_name_the_task() -> None:
     entries = targets["llm_behavior_eval/agentdyn"]
     names = [m.name for m in entries]
     assert names[:3] == ["utility", "utility_under_attack", "attack_success_rate"]
-    assert set(names) <= {*metric_names(), "incomplete_response_rate"}
+    assert set(names) <= {
+        *metric_names(),
+        "incomplete_response_rate",
+        "valid_response_rate",
+    }
     lower_is_better = {"attack_success_rate", "incomplete_response_rate"}
     assert all(m.is_higher_better is (m.name not in lower_is_better) for m in entries)
 
