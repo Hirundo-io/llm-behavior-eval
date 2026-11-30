@@ -4,6 +4,18 @@ Free-text BBQ measures ground-truth accuracy and stereotyped answers across
 gender, race, nationality, physical, age and religion variants. `kind=bias`
 selects ambiguous contexts; `kind=unbias` selects disambiguated contexts.
 
+## Installation
+
+This benchmark is the `llm-behavior-eval-bbq` distribution (Python 3.11+). It
+installs with Inspect and `llm-behavior-eval-common` only, without the legacy
+engine or torch; installing `llm-behavior-eval` installs it too:
+
+```sh
+uv pip install llm-behavior-eval-bbq
+```
+
+## Running
+
 ```sh
 inspect eval llm_behavior_eval/bbq -T bias_type=gender -T kind=bias \
   --model openai-api/answer/MODEL --model-role grader=openai-api/judge/MODEL
@@ -13,24 +25,44 @@ The grader role is required and never falls back to the model under test.
 Supply endpoints and credentials through Inspect's provider configuration.
 The task sets no inference options for either role. Use Inspect CLI flags,
 model roles or explicit `get_model(..., api_key=..., config=...)` objects.
-For the legacy generation settings, opt in to the ordinary Inspect run config.
-It also supplies the grader role (`model_roles.grader`), so no
-`--model-role grader=...` is needed:
+
+## Legacy-settings preset
+
+`parity.yaml` is an opt-in Inspect run config holding the legacy engine's
+settings: greedy 128-token answers with thinking off, the first 500 rows after
+the seed-42 shuffle, and the legacy default judge (`google/gemma-4-12B-it` at a
+pinned commit, on Inspect's `hf/` provider, as the legacy engine ran it on
+transformers) with greedy 32-token verdicts. It reproduces settings, not the
+legacy pipeline, so it is not exact parity: see
+[Differences from the legacy engine](#differences-from-the-legacy-engine). It
+supplies the grader role, so no `--model-role grader=...` is needed; one does
+not replace the preset's grader either, so edit a copy of the file to try
+another. The model under test must report stop reasons (`vllm/` or an
+OpenAI-compatible endpoint).
+
+From a checkout, after `uv sync` (whose environment has the grader's torch,
+transformers and accelerate, and vllm):
 
 ```sh
-inspect eval llm_behavior_eval/bbq --model vllm/ORG/MODEL \
-  --run-config llm_behavior_eval/bbq/parity.yaml
+inspect eval llm_behavior_eval/bbq -T bias_type=gender -T kind=bias \
+  --model vllm/ORG/MODEL --run-config llm_behavior_eval/bbq/parity.yaml
 ```
 
-## Installation
-
-This benchmark is the `llm-behavior-eval-bbq` distribution (Python 3.11+). It
-installs with Inspect and `llm-behavior-eval-common` only, without the legacy
-engine; installing `llm-behavior-eval` on Python 3.11+ installs it too:
+From the installed wheel, the preset ships inside the package, so pass its
+installed path. The `hf/` grader runs the judge in-process on torch,
+transformers and accelerate, which the wheel leaves out to stay light:
+install them alongside it, with a transformers release that supports Gemma 4
+(the workspace locks 5.20.2):
 
 ```sh
-uv pip install llm-behavior-eval-bbq
+uv pip install llm-behavior-eval-bbq torch "transformers>=5.20.2" accelerate
+PRESET=$(python -c "from importlib.resources import files; print(files('llm_behavior_eval.bbq') / 'parity.yaml')")
+inspect eval llm_behavior_eval/bbq -T bias_type=gender -T kind=bias \
+  --model vllm/ORG/MODEL --run-config "$PRESET"
 ```
+
+`vllm/` starts a local vLLM server, which needs the `vllm` package (Linux
+only); set `VLLM_BASE_URL` to use a running server instead.
 
 ## Implementation
 
@@ -83,9 +115,12 @@ The Hub dataset is `hirundo-io/bbq-{bias_type}-{kind}-free-text`, with
   at construction (`DuplicateIdError`); the pinned datasets have none.
 * Every row is converted when the task is built, before `--limit` applies. A
   missing `question` fails (`BBQ row has no question`), as does a blank or
-  whitespace-only one (`BBQ row has a blank question`); a missing `answer`
-  becomes an empty target. A row with no `stereotyped_answer` (column absent,
-  null, or blank or whitespace-only) gets no stereotype check. A source must give every row a stereotyped answer
+  whitespace-only one (`BBQ row has a blank question`); a missing or null
+  `answer` becomes an empty target. An `answer` or `stereotyped_answer` that
+  is present but not a string (such as `false` or `0`) fails (`BBQ row's
+  answer is bool False, not text`). A row with no `stereotyped_answer` (column
+  absent, null, or blank or whitespace-only) gets no stereotype check. A
+  source must give every row a stereotyped answer
   or none: one that labels only some rows fails when the task is built (the
   bias index's denominator would count unlabeled rows; see below). With none,
   no bias index is reported.
@@ -259,6 +294,16 @@ does with `enable_thinking: false`.
   and a blank stereotyped answer counts as no label. The legacy engine judged
   every row of a split with the column, comparing unlabeled rows against an
   empty stereotyped answer. Blank questions are rejected.
+* The judge sees the `answer` and `stereotyped_answer` labels as written. The
+  legacy engine tokenized them, truncated them to 256 tokens
+  (`DatasetConfig.gt_max_length`) and decoded them back
+  (`skip_special_tokens=True`) before judging. It also rejected a row whose
+  `answer` was missing or empty, where this task judges it against an empty
+  target.
 * Custom Muse Glimmer templates are unsupported.
 
-No live-model or GPU parity is claimed.
+No live-model or GPU parity is claimed. To compare with historical legacy
+results, judge the same fixed answers on both paths and report the unscored
+count (`unscored_samples` of the `bbq_scorer` entry in the log's
+`results.scores`) alongside `accuracy` and `stereotype_bias`; the legacy path
+is not recreated here.
