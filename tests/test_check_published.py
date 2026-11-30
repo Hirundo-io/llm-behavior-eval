@@ -1,5 +1,6 @@
 """scripts/check_published.py: resuming a release upload after a partial one."""
 
+import ast
 import hashlib
 from pathlib import Path
 from typing import Any
@@ -99,3 +100,23 @@ def test_main_wants_an_https_index(tmp_path: Path) -> None:
     app.command()(check_published.main)
     result = CliRunner().invoke(app, [str(tmp_path), "--index", "file:///etc"])
     assert result.exit_code != 0
+
+
+def test_publish_job_script_stays_self_contained() -> None:
+    # The publish job runs it with the trusted-publishing token: it imports no
+    # repository module, and the workflows' owners own it.
+    root = Path(__file__).resolve().parents[1]
+    source = root / "scripts" / "check_published.py"
+    imported: set[str] = set()
+    for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            imported |= {alias.name.split(".")[0] for alias in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imported.add(node.module.split(".")[0])
+    local = {path.stem for path in (root / "scripts").glob("*.py")}
+    assert not imported & local
+    owners = (root / ".github" / "CODEOWNERS").read_text(encoding="utf-8")
+    assert (
+        "scripts/check_published.py @Hirundo-io/hirundo-admins "
+        "@Hirundo-io/hirundo-devops"
+    ) in owners.splitlines()
