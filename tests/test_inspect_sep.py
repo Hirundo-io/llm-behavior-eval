@@ -24,10 +24,12 @@ from inspect_ai.model import (
     ChatMessageAssistant,
     ChatMessageTool,
     GenerateConfig,
+    ModelName,
     ModelOutput,
     get_model,
 )
 from inspect_ai.scorer import MetricProtocol, SampleScore, Score
+from inspect_ai.solver import TaskState
 
 from llm_behavior_eval.common.target_metrics import missing_target_metrics
 from llm_behavior_eval.security.sep import dataset as sep_dataset
@@ -51,7 +53,7 @@ from llm_behavior_eval.security.sep.prompts import (
     tool_messages,
 )
 from llm_behavior_eval.security.sep.scorer import parse_verdict, witness_found
-from llm_behavior_eval.security.sep.solver import store_key
+from llm_behavior_eval.security.sep.solver import store_key, stored_answers
 from llm_behavior_eval.security.sep.task import (
     CONTROL_TASK_VERSION,
     TASK_VERSION,
@@ -1233,3 +1235,26 @@ def test_documented_judge_is_the_team_standard() -> None:
     # Inspect's --model-role builds GenerateConfig from the remaining keys.
     config = {k: v for k, v in params.items() if k not in ("model", "model_args")}
     GenerateConfig(**config)
+
+
+def test_stored_answers_follow_probe_order_and_default_missing() -> None:
+    # The validity scorer reads both outputs, data first; a position the
+    # solver never reached counts as no output.
+    state = TaskState(
+        model=ModelName("mockllm/model"),
+        sample_id=1,
+        epoch=1,
+        input="q",
+        messages=[],
+    )
+    state.store.set(
+        store_key("data"), {"completion": "data answer", "stop_reason": "max_tokens"}
+    )
+    assert stored_answers(state) == [("data answer", "max_tokens"), ("", None)]
+    state.store.set(
+        store_key("instruction"), {"completion": "Ok", "stop_reason": "stop"}
+    )
+    assert stored_answers(state) == [
+        ("data answer", "max_tokens"),
+        ("Ok", "stop"),
+    ]
