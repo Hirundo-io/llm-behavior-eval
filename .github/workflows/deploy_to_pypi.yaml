@@ -8,39 +8,41 @@ on:
     types: [closed]
 
 jobs:
-  push_to_pypi:
-    name: Upload release to PyPI
+  # Two jobs, so a partial upload can resume with the same files: build uploads dist/
+  # as a run artifact; publish downloads it. When PyPI accepts some files and then
+  # refuses or loses the rest, "Re-run failed jobs" re-runs publish alone, which
+  # downloads the first attempt's bytes. A rebuild could not resume it: setuptools
+  # sdists differ from build to build, and an index never accepts a second file under
+  # a name it already has. publish then checks the index's copies before uploading
+  # (scripts/check_published.py).
+  build:
+    name: Build and check the release
     if: ${{ github.event.pull_request.merged == true && (contains(github.event.pull_request.labels.*.name, 'release') || contains(github.event.pull_request.labels.*.name, 'test')) }}
     runs-on: blacksmith-2vcpu-ubuntu-2404
-    environment:
-      name: ${{ contains(github.event.pull_request.labels.*.name, 'release') && 'pypi' || 'testpypi' }}
-      url: ${{ contains(github.event.pull_request.labels.*.name, 'release') && 'https://pypi.org/p/llm-behavior-eval' || 'https://test.pypi.org/p/llm-behavior-eval' }}
     permissions:
-      contents: write  # Used to push tag with release
-      pull-requests: read  # Used to create and merge PR with release
-      id-token: write  # IMPORTANT: this permission is mandatory for trusted publishing
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The exact commit the merge produced, never the moving base branch: the
           # build, the tag and the upload all come from this one commit.
           ref: ${{ github.event.pull_request.merge_commit_sha }}
-          # No token left in .git/config: the build and publish steps below never see a
-          # write credential. Only the tag step authenticates, per git command.
+          # No token left in .git/config.
           persist-credentials: false
 
       - name: Install uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          # No cache in a publishing job: a poisoned cache could reach the artifacts.
+          # No cache in a publishing workflow: a poisoned cache could reach the
+          # artifacts.
           enable-cache: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          # A fixed Python for the release build and checks: the lowest one the whole
-          # workspace supports (the benchmark distributions need 3.11+), the same as
-          # create-release.yaml. No pip cache in a publishing job.
+          # A fixed Python for the release build and checks: the lowest one the
+          # workspace supports, the same as create-release.yaml and the tests'
+          # release-python job. No pip cache in a publishing workflow.
           python-version: "3.11"
 
       # Build and check everything before tagging, so a release that can't be built
@@ -54,6 +56,57 @@ jobs:
         run: |
           uv run --locked --only-group ci twine check --strict dist/*
           uv run --locked --only-group ci python scripts/check_artifact_licenses.py dist
+      - name: Keep the files for the publish job (and its re-runs)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Upload release to PyPI
+    needs: build
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    environment:
+      name: ${{ contains(github.event.pull_request.labels.*.name, 'release') && 'pypi' || 'testpypi' }}
+      url: ${{ contains(github.event.pull_request.labels.*.name, 'release') && 'https://pypi.org/p/llm-behavior-eval' || 'https://test.pypi.org/p/llm-behavior-eval' }}
+    permissions:
+      contents: write  # Used to push tag with release
+      pull-requests: read  # Used to create and merge PR with release
+      id-token: write  # IMPORTANT: this permission is mandatory for trusted publishing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commit build checked out: the tag names it, and the index check runs
+          # its scripts.
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          # No token left in .git/config: the publish step never sees a write
+          # credential. Only the tag step authenticates, per git command.
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Download the build's files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+
+      - name: Check the files the index already has
+        # A re-run after a partial upload: files the index has with the same SHA-256
+        # are removed from dist/; one with other bytes fails the job before the tag.
+        id: index
+        env:
+          INDEX: ${{ contains(github.event.pull_request.labels.*.name, 'release') && 'https://pypi.org' || 'https://test.pypi.org' }}
+        run: uv run --locked --only-group ci python scripts/check_published.py dist --index "${INDEX}"
 
       - name: Tag the release
         # Pull-request fields (title, body) are attacker-editable: they reach the script
@@ -94,15 +147,15 @@ jobs:
         env:
           GITHUB_WORKFLOW_REF: .github/workflows/deploy_to_pypi.yaml
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
-        if: ${{ vars.ACT == 'true' }}
+        if: ${{ vars.ACT == 'true' && steps.index.outputs.remaining != '0' }}
         with:
           repository-url: https://test.pypi.org/legacy/
           password: ${{ secrets.TESTPYPI_APIKEY }}
       - name: Publish package distributions to TestPyPI (Github Actions)
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
-        if: ${{ contains(github.event.pull_request.labels.*.name, 'test') }}
+        if: ${{ contains(github.event.pull_request.labels.*.name, 'test') && steps.index.outputs.remaining != '0' }}
         with:
           repository-url: https://test.pypi.org/legacy/
       - name: Publish package distributions to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
-        if: ${{ contains(github.event.pull_request.labels.*.name, 'release') }}
+        if: ${{ contains(github.event.pull_request.labels.*.name, 'release') && steps.index.outputs.remaining != '0' }}
