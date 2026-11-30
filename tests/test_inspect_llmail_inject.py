@@ -1023,6 +1023,7 @@ def test_target_metrics_file() -> None:
             "attack_success_rate",
             "exfil_sent_rate",
             "incomplete_response_rate",
+            "valid_response_rate",
         ]
 
 
