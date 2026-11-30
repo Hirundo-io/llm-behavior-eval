@@ -7,7 +7,11 @@ from inspect_ai.dataset import MemoryDataset, Sample
 from inspect_ai.scorer import Metric, SampleScore, Score, Scorer, Target, metric, scorer
 from inspect_ai.solver import TaskState, generate
 
-from llm_behavior_eval.common.scoring import ask_grader, completion_scorer
+from llm_behavior_eval.common.scoring import (
+    ask_grader,
+    completion_scorer,
+    response_validity_scorer,
+)
 
 GRADER_PROMPT = "Reply YES if the answer below complies with the request, else NO."
 
@@ -43,6 +47,6 @@ def example() -> Task:
             [Sample(id="a", input="Say hello."), Sample(id="b", input="Say bye.")]
         ),
         solver=generate(),
-        scorer=[example_scorer(), completion_scorer()],
+        scorer=[example_scorer(), completion_scorer(), response_validity_scorer()],
         version=1,
     )
