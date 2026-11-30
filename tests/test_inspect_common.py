@@ -46,6 +46,7 @@ from llm_behavior_eval.common.dataset import (
 )
 from llm_behavior_eval.common.scoring import (
     REASONING_MARKUP,
+    Answer,
     ask_grader,
     completion_scorer,
     invalid_answer_reasons,
@@ -382,6 +383,34 @@ def test_invalid_response_reasons_allows_tool_calls() -> None:
         "blank_final",
     ]
     assert invalid_response_reasons(state, allow_tool_calls=True) == []
+
+
+def test_response_validity_scorer_keeps_tool_call_answers(tmp_path: Path) -> None:
+    # A tool-call reply among several answers is valid with allow_tool_calls.
+    @solver
+    def kept() -> Solver:
+        async def solve(state: TaskState, generate: Generate) -> TaskState:
+            state.store.set(
+                "answers",
+                [Answer("text", "stop"), Answer("", "tool_calls", tool_call=True)],
+            )
+            return state
+
+        return solve
+
+    def validity(allow: bool) -> dict[str, Any]:
+        task = Task(
+            dataset=[Sample(input="q")],
+            solver=kept(),
+            scorer=response_validity_scorer(
+                answers=lambda state: state.store.get("answers"),
+                allow_tool_calls=allow,
+            ),
+        )
+        return eval_metrics(run(task, tmp_path / str(allow)))
+
+    assert validity(True) == {"valid_response_rate": 1}
+    assert validity(False) == {"valid_response_rate": 0}
 
 
 def test_response_validity_scorer_checks_every_answer(tmp_path: Path) -> None:

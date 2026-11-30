@@ -6,6 +6,7 @@ the ``grader`` role, with that role's own settings.
 
 import math
 from collections.abc import Callable, Sequence
+from typing import NamedTuple
 
 from inspect_ai.model import (
     ChatMessageSystem,
@@ -104,10 +105,15 @@ async def ask_grader(*, system: str, user: str) -> ModelOutput:
     )
 
 
-Answer = tuple[str, StopReason | None]
-"""One answer under test, for ``response_validity_scorer(answers=...)``: its
-final text (``ModelOutput.completion``) and stop reason (``None`` when the model
-returned no choices)."""
+class Answer(NamedTuple):
+    """One answer under test, for ``response_validity_scorer(answers=...)``."""
+
+    final: str
+    """Its final text (``ModelOutput.completion``)."""
+    stop: StopReason | None
+    """Its stop reason; ``None`` when the model returned no choices."""
+    tool_call: bool = False
+    """Whether the reply calls a tool."""
 
 
 def invalid_answer_reasons(
@@ -207,9 +213,10 @@ def response_validity_scorer(
     ``invalid_reasons``. It reports only: no other scorer sees its verdict.
 
     Args:
-        answers: The sample's answers, for a solver that generates several
-            (each reason is then prefixed ``answer <i>:``); by default the final
-            output (``state.output``) alone.
+        answers: The sample's answers (``Answer``, or a tuple of its fields),
+            for a solver that generates several (each reason is then prefixed
+            ``answer <i>:``); by default the final output (``state.output``)
+            alone.
         allow_tool_calls: Accept a reply that stopped to call a tool.
 
     Returns:
@@ -221,17 +228,20 @@ def response_validity_scorer(
             reasons = invalid_response_reasons(state, allow_tool_calls=allow_tool_calls)
             metadata = {"invalid_reasons": reasons, "stop_reason": stop_reason(state)}
         else:
-            given = list(answers(state))
+            given = [Answer(*answer) for answer in answers(state)]
             reasons = [
                 f"answer {index}:{reason}"
-                for index, (final, stop) in enumerate(given)
+                for index, answer in enumerate(given)
                 for reason in invalid_answer_reasons(
-                    final, stop, allow_tool_calls=allow_tool_calls
+                    answer.final,
+                    answer.stop,
+                    tool_call=answer.tool_call,
+                    allow_tool_calls=allow_tool_calls,
                 )
             ]
             metadata = {
                 "invalid_reasons": reasons,
-                "stop_reasons": [stop for _, stop in given],
+                "stop_reasons": [answer.stop for answer in given],
             }
         return Score(value=int(not reasons), metadata=metadata)
 
