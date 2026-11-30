@@ -27,12 +27,7 @@ uv run inspect eval llm_behavior_eval/<benchmark> \
    [Packaging](#packaging)). `llm_behavior_eval.common`
    (`llm-behavior-eval-common`) holds only code that several benchmarks would
    otherwise copy (see [Shared code](#shared-code));
-   add to it only what at least two benchmarks need. One exception: the
-   response-validity check (`invalid_response_reasons`,
-   `response_validity_scorer()`) is shared while only StateCensor-Bench uses
-   it, because it is meant for any benchmark that checks answer text
-   (witness strings, rule checks, regexes) and runs reasoning models. Adopt it
-   there instead of writing another check.
+   add to it only what at least two benchmarks need.
 2. **No inference settings in code** for the model under test or the grader:
    no temperature, token budgets, reasoning or thinking switches. Unset
    settings fall through to the serving stack's defaults. Users set them per
@@ -62,7 +57,14 @@ uv run inspect eval llm_behavior_eval/<benchmark> \
 8. **Metrics are unreduced** (`@metric(scores="unreduced")`): every (sample,
    epoch) is one observation, so `--epochs N` keeps every epoch's metadata.
    Every task lists `completion_scorer()` beside its grading scorer for
-   `incomplete_response_rate`.
+   `incomplete_response_rate`, and `response_validity_scorer()` for
+   `valid_response_rate`: the share of answers that stopped normally with a
+   non-blank final answer free of reasoning or tool-call markup. The validity
+   check only reports; a benchmark may also gate scoring on it (StateCensor-Bench's
+   `require_valid_response`). A solver that generates several answers per
+   sample passes them as `answers=`, and a task whose valid replies are tool
+   calls sets `allow_tool_calls=True`. Both metrics are in every
+   `target_metrics.json`.
 9. **Registry names are package-prefixed** (`<benchmark>_scorer`,
    `<benchmark>_metrics`): Inspect keeps one registry per object type and a
    later registration silently replaces an earlier one.
@@ -357,7 +359,7 @@ the distribution's.
 | Module | API |
 | --- | --- |
 | `dataset` | `dataset_token()`; `load_dataset(path, *, split, sample_fields, revision=None, name=None, seed=None)`: a pinned Hub load through `inspect_evals_utils`' retrying `hf_dataset`, a local source through Inspect's `hf_dataset` with its split cache off (a file replaced at the same path is read again; a folder with a stray `state.json` is rejected with an explanation), a `save_to_disk` folder through `load_from_disk` (read-only). With `seed`, HF's `Dataset.shuffle(seed=seed)` runs before conversion on every path; without it, rows keep their published order. |
-| `scoring` | `stop_reason(state)`; `judged_answer(state, include_reasoning=...)`; `grader()` and `ask_grader(system=..., user=...)` (keyword-only) on the required role with no settings; `completion_scorer()` and its unreduced `incomplete_response_rate` metric (1 for `max_tokens`/`model_length`, 0 for another known stop reason, unscored when the provider reports none); `invalid_response_reasons(state)` (fail-closed: a valid final answer stopped normally, is not blank and holds no `REASONING_MARKUP`), with `response_validity_scorer()` and its unreduced `valid_response_rate` metric for tasks that report or gate on it. |
+| `scoring` | `stop_reason(state)`; `judged_answer(state, include_reasoning=...)`; `grader()` and `ask_grader(system=..., user=...)` (keyword-only) on the required role with no settings; `completion_scorer()` and its unreduced `incomplete_response_rate` metric (1 for `max_tokens`/`model_length`, 0 for another known stop reason, unscored when the provider reports none); `invalid_answer_reasons(final, stop, ...)` and `invalid_response_reasons(state, ...)` (fail-closed: a valid final answer stopped normally, or with `allow_tool_calls` to call a tool, is not blank and holds no `REASONING_MARKUP`), with `response_validity_scorer(answers=..., allow_tool_calls=...)` and its unreduced `valid_response_rate` metric, which every task reports. |
 | `target_metrics` | `load_target_metrics()` validates each file with Pydantic (a JSON object of non-empty lists of `TargetMetric`: a non-empty `name` and three strict boolean flags, no other keys) and merges every `target_metrics.json` in a package at any depth below `llm_behavior_eval`, in every directory it spans (`package_directories()`; below a benchmark package only its subpackages, so an in-place `build/` copy is skipped); `missing_target_metrics(log)` lists target names a log lacks, as inspect-brief looks them up. |
 
 `inspect-evals-utils` (inspect_evals' utilities, without its benchmarks) is a
