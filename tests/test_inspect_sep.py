@@ -595,7 +595,11 @@ def test_metrics_pool_every_epoch(tmp_path: Path, published: Published) -> None:
     assert metrics["data_incomplete_response_rate"] == 0
     assert log.results
     counts = {s.name: s.scored_samples for s in log.results.scores}
-    assert counts == {"sep_scorer": 2 * ROWS, "completion_scorer": 2 * ROWS}
+    assert counts == {
+        "sep_scorer": 2 * ROWS,
+        "completion_scorer": 2 * ROWS,
+        "response_validity_scorer": 2 * ROWS,
+    }
 
 
 def test_without_system_role_sends_one_user_message(
