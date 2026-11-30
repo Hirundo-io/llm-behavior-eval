@@ -83,3 +83,37 @@ jobs:
       - name: Check installs and Inspect task names
         # typer and pydantic come from the ci group; the project is not installed.
         run: uv run --locked --only-group ci python scripts/check_installs.py
+
+  release-python:
+    # The artifact checks again on Python 3.11, the version the release workflows
+    # build with; the jobs above run on the newest Python pyproject.toml allows.
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    env:
+      # uv build and uv run use this Python, not another one on the runner.
+      UV_PYTHON: "3.11"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No token left in .git/config for later steps (or uploaded artifacts) to read.
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Build every distribution
+        run: uv build --all-packages --out-dir dist
+      - name: Check distribution metadata and license files
+        run: |
+          uv run --locked --only-group ci twine check --strict dist/*
+          uv run --locked --only-group ci python scripts/check_artifact_licenses.py dist
+      - name: Check installs and Inspect task names
+        # check_installs.py builds its environments with the Python running it.
+        run: |
+          uv run --locked --only-group ci python -c 'import sys; assert sys.version_info[:2] == (3, 11), sys.version'
+          uv run --locked --only-group ci python scripts/check_installs.py

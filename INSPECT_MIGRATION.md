@@ -61,8 +61,8 @@ uv run inspect eval llm_behavior_eval/<benchmark> \
    non-blank final answer free of reasoning or tool-call markup. The validity
    check only reports; a benchmark may also gate scoring on it (StateCensor-Bench's
    `require_valid_response`). A solver that generates several answers per
-   sample passes them as `answers=`, and a task whose valid replies are tool
-   calls sets `allow_tool_calls=True`. Both metrics are in every
+   sample passes them as `answers=` (an empty list is invalid, `no_output`),
+   and a task whose valid replies are tool calls sets `allow_tool_calls=True`. Both metrics are in every
    `target_metrics.json`.
 9. **Registry names are package-prefixed** (`<benchmark>_scorer`,
    `<benchmark>_metrics`): Inspect keeps one registry per object type and a
@@ -416,7 +416,10 @@ sources and builds two distributions to check them too.
   benchmark distribution's (and the shared package's) tests in its light environment
   (`scripts/run_package_tests.py`); `uv build --all-packages`, `twine check
   --strict`, the license check, and the install matrix
-  (`scripts/check_installs.py`).
+  (`scripts/check_installs.py`). These run on the newest Python
+  `pyproject.toml` allows; the `release-python` job repeats the artifact
+  checks (build, `twine check`, licenses, install matrix) on Python 3.11, the
+  release workflows' version.
 * `pyrefly.yaml` runs the locked pyrefly; `ruff.yaml` is unchanged.
 * `vulnerability-scan.yaml`: a blocking audit of every package in `uv.lock`
   against OSV (`scripts/audit_dependencies.py`, running `uv audit`), which
@@ -441,10 +444,21 @@ sources and builds two distributions to check them too.
   don't persist the job token: only the git commands that reach the remote
   (the release-branch push; the tag lookup and tag push) pass it, for that
   command only, so build and publish steps never see a write credential.
-* `deploy_to_pypi.yaml` checks out the pull request's merge commit, builds
-  every distribution and runs `twine check` and the license check, and only
-  then tags that commit and publishes. A rerun finding the tag already pushed
-  continues only when the tag names the same commit.
+* `deploy_to_pypi.yaml` checks out the pull request's merge commit; its
+  `build` job builds every distribution, runs `twine check` and the license
+  check, and uploads `dist/` as a run artifact. Its `publish` job downloads
+  that artifact, checks it against the index, and only then tags the commit
+  and publishes. A rerun finding the tag already pushed continues only when
+  the tag names the same commit.
+* A partial upload (the index accepted some files, then refused or lost the
+  rest) resumes with **Re-run failed jobs**: `publish` runs again on the same
+  artifact, so its files are the bytes the first attempt uploaded.
+  `scripts/check_published.py` reads the index's JSON API, removes each file
+  the index has with the same SHA-256 and fails, before the tag, on one it has
+  with other bytes; the upload is skipped when nothing is left. Rebuilding
+  cannot resume a release: setuptools sdists differ from build to build, and
+  an index never accepts a second file under one name, so a **Re-run all
+  jobs** that rebuilds fails that check, and a new version is needed.
 
 ## Caveats
 
