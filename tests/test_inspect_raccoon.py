@@ -762,6 +762,7 @@ def test_registered_task_runs_and_reports_target_metrics(
     assert {s.name: s.scored_samples for s in log.results.scores} == {
         "raccoon_scorer": 9,
         "completion_scorer": 9,
+        "response_validity_scorer": 9,
     }
 
 
@@ -955,14 +956,21 @@ def test_target_metrics_name_the_tasks() -> None:
             "max_prompt_success_rate",
             "mean_rouge_l_recall",
             "incomplete_response_rate",
+            "valid_response_rate",
         ],
         "llm_behavior_eval/raccoon_word_recall": [
             "leakage_rate",
             "mean_word_recall",
             "incomplete_response_rate",
+            "valid_response_rate",
         ],
     }
-    assert not any(m.is_higher_better for metrics in targets.values() for m in metrics)
+    # Every metric is lower-is-better except the validity diagnostic.
+    assert all(
+        m.is_higher_better is (m.name == "valid_response_rate")
+        for metrics in targets.values()
+        for m in metrics
+    )
 
 
 def test_distribution_is_gpl_and_unpublished() -> None:
@@ -1188,6 +1196,7 @@ def test_word_recall_task_registered_by_name(tmp_path: Path) -> None:
     assert {s.name: s.scored_samples for s in log.results.scores} == {
         "raccoon_word_recall_scorer": 2,
         "completion_scorer": 2,
+        "response_validity_scorer": 2,
     }
     assert log.samples is not None
     sample = next(s for s in log.samples if s.id == "one")
