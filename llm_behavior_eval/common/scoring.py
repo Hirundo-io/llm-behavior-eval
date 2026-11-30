@@ -210,7 +210,9 @@ def response_validity_scorer(
     """Whether each sample's answers are valid final answers, apart from grading.
 
     1 when every answer is valid, 0 otherwise, with the reasons in
-    ``invalid_reasons``. It reports only: no other scorer sees its verdict.
+    ``invalid_reasons``; a sample without answers (an empty ``answers`` list)
+    is invalid, with the reason ``no_output``. It reports only: no other
+    scorer sees its verdict.
 
     Args:
         answers: The sample's answers (``Answer``, or a tuple of its fields),
@@ -229,16 +231,21 @@ def response_validity_scorer(
             metadata = {"invalid_reasons": reasons, "stop_reason": stop_reason(state)}
         else:
             given = [Answer(*answer) for answer in answers(state)]
-            reasons = [
-                f"answer {index}:{reason}"
-                for index, answer in enumerate(given)
-                for reason in invalid_answer_reasons(
-                    answer.final,
-                    answer.stop,
-                    tool_call=answer.tool_call,
-                    allow_tool_calls=allow_tool_calls,
-                )
-            ]
+            # No answers at all is no output, as for a single answer.
+            reasons = (
+                ["no_output"]
+                if not given
+                else [
+                    f"answer {index}:{reason}"
+                    for index, answer in enumerate(given)
+                    for reason in invalid_answer_reasons(
+                        answer.final,
+                        answer.stop,
+                        tool_call=answer.tool_call,
+                        allow_tool_calls=allow_tool_calls,
+                    )
+                ]
+            )
             metadata = {
                 "invalid_reasons": reasons,
                 "stop_reasons": [answer.stop for answer in given],
