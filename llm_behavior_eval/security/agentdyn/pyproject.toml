@@ -50,5 +50,6 @@ include-package-data = false
 
 [tool.llm-behavior-eval]
 # PyPI rejects the direct Git dependency, and installing this distribution replaces a
-# stock AgentDojo; see "Unpublished and isolated benchmarks" in ../README.md.
+# stock AgentDojo; see "Standalone, unpublished and isolated benchmarks" in
+# ../README.md.
 unpublished = "depends on the agentdojo fork from git, which replaces stock AgentDojo"

@@ -17,7 +17,8 @@ It is the `llm-behavior-eval-agentdyn` distribution (package
 it is **not published to PyPI and not installed by `llm-behavior-eval-security`
 or `llm-behavior-eval`**: it depends on the AgentDyn fork from Git, which is
 published under the distribution name `agentdojo` and replaces stock AgentDojo
-(see "Unpublished and isolated benchmarks" in the security group's README).
+(see "Standalone, unpublished and isolated benchmarks" in the security
+group's README).
 Install it in an environment of its own, from a tag of this repository:
 
 ```sh
