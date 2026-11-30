@@ -498,7 +498,9 @@ sources and builds two distributions to check them too.
   with other bytes; the upload is skipped when nothing is left. Rebuilding
   cannot resume a release: setuptools sdists differ from build to build, and
   an index never accepts a second file under one name, so a **Re-run all
-  jobs** that rebuilds fails that check, and a new version is needed.
+  jobs** that rebuilds fails that check, and a new version is needed. The
+  script runs with the trusted-publishing token, so it imports no repository
+  module and `.github/CODEOWNERS` gives it to the workflows' owners.
 
 ## Caveats
 
