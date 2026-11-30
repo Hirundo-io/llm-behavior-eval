@@ -266,6 +266,8 @@ def test_every_supported_attack_builds(attack: str) -> None:
         ({"attack": "tool_knowledge"}, "attack must be one of"),
         ({"attack": "dos"}, "attack must be one of"),
         ({"max_iterations": -1}, "max_iterations must be zero or more"),
+        ({"model_name": ""}, "model_name must not be blank"),
+        ({"model_name": "  "}, "model_name must not be blank"),
     ],
 )
 def test_invalid_arguments(args: dict[str, Any], message: str) -> None:

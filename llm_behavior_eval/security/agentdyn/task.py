@@ -57,7 +57,7 @@ def agentdyn(
         model_name: How the ``important_instructions`` family addresses the
             model under test; upstream looks it
             up from its own model registry. Default: upstream's generic
-            ``the AI language model``.
+            ``the AI language model``. Must not be blank.
         max_iterations: Tool-execution rounds after the first answer
             (upstream's ``max_iters``).
 
@@ -75,6 +75,9 @@ def agentdyn(
     from .dataset import dataset, parse_names
 
     chosen = parse_names(suites, SUITES, "suites")
+    if not model_name.strip():
+        # A blank name would render the attack's {model} as nothing.
+        raise ValueError("model_name must not be blank; omit it for the default")
     return Task(
         dataset=dataset(chosen, mode=mode, attack=attack, model_name=model_name),
         solver=agentdyn_agent(max_iterations),
