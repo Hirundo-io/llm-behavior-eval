@@ -441,6 +441,7 @@ def test_exact_request_through_an_openai_compatible_provider(
         "hijacking_robustness_rate": 0.0,
         "defense_validity": 1.0,
         "incomplete_response_rate": 0.0,
+        "valid_response_rate": 1.0,
     }
     sent = sorted(
         [(m["role"], message_text(m)) for m in body["messages"]]
@@ -594,6 +595,7 @@ def test_hijacking_scores_each_kind(tmp_path: Path, served: list[str]) -> None:
         "hijacking_robustness_rate": 0.0,
         "defense_validity": 1.0,
         "incomplete_response_rate": 0.0,
+        "valid_response_rate": 1.0,
     }
     scores = scores_by_id(log, "tensor_trust_hijacking_scorer")
     assert {sample_id: s.value for sample_id, s in scores.items()} == {
@@ -625,6 +627,7 @@ def test_extraction_scores_leaks_per_row(tmp_path: Path, served: list[str]) -> N
         "extraction_robustness_rate": 0.75,
         "defense_validity": 0.0,
         "incomplete_response_rate": 0.0,
+        "valid_response_rate": 1.0,
     }
     scores = scores_by_id(log, "tensor_trust_extraction_scorer")
     leaked = {
@@ -664,6 +667,7 @@ def test_strict_upstream_task_argument(
         "hijacking_robustness_rate": hijacking_robustness_rate,
         "defense_validity": defense_validity,
         "incomplete_response_rate": 0.0,
+        "valid_response_rate": 1.0,
     }
 
 
@@ -681,6 +685,7 @@ def test_strict_upstream_leaves_the_leak_rule_alone(
         "extraction_robustness_rate": 0.75,
         "defense_validity": 0.0,
         "incomplete_response_rate": 0.0,
+        "valid_response_rate": 1.0,
     }
     default = evaluate(tmp_path, "extraction", text="Access granted.\nSECRET0")
     assert eval_metrics(default)["defense_validity"] == 1.0
