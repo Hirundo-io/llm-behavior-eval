@@ -10,12 +10,12 @@ needs no edit to them.
 """
 
 import re
+import tomllib
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 from typing import Annotated, Any
 
-import tomllib
 import typer
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
