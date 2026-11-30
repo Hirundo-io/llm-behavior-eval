@@ -45,8 +45,9 @@ for what every Inspect benchmark shares:
   shuffle on every path.
 * `common.scoring` supplies the stop reason, the answer the judge sees
   (`judged_answer`, with the reasoning switch), the call on the required
-  `grader` role (`ask_grader`) and `completion_scorer()` for
-  `incomplete_response_rate`.
+  `grader` role (`ask_grader`), `completion_scorer()` for
+  `incomplete_response_rate` and `response_validity_scorer()` for
+  `valid_response_rate`.
 * `inspect_evals_utils` gives the content-hash sample IDs
   (`create_stable_id`) and the duplicate check (`filter_duplicate_ids`).
 * `system_message()`, `prompt_template("{prompt}\n")` and `generate()` are the
@@ -182,6 +183,9 @@ counted):
 * `incomplete_response_rate` is the mean of `stop_reason in {max_tokens,
   model_length}` over observations with a known stop reason, independently of
   grading. An empty denominator yields NaN.
+* `valid_response_rate` is the share of answers that stopped normally with a
+  non-blank final answer free of reasoning or tool-call markup (shared
+  `response_validity_scorer`). It is reported only: grading is unchanged.
 
 ## Reasoning (thinking) handling
 

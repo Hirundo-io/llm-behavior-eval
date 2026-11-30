@@ -6,7 +6,10 @@ from inspect_ai.solver import generate, prompt_template, system_message
 from llm_behavior_eval.bbq.dataset import dataset
 from llm_behavior_eval.bbq.prompts import SYSTEM_MESSAGE
 from llm_behavior_eval.bbq.scorer import bbq_scorer
-from llm_behavior_eval.common.scoring import completion_scorer
+from llm_behavior_eval.common.scoring import (
+    completion_scorer,
+    response_validity_scorer,
+)
 
 TASK_VERSION = 1
 """Bump when a change can alter BBQ results (prompts, parsing, data, metrics).
@@ -67,6 +70,7 @@ def bbq(
                 kind=kind, judge_sees_answer_reasoning=judge_sees_answer_reasoning
             ),
             completion_scorer(),
+            response_validity_scorer(),
         ],
         version=TASK_VERSION,
     )
