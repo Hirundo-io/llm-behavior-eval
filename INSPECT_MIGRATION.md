@@ -27,7 +27,12 @@ uv run inspect eval llm_behavior_eval/<benchmark> \
    [Packaging](#packaging)). `llm_behavior_eval.common`
    (`llm-behavior-eval-common`) holds only code that several benchmarks would
    otherwise copy (see [Shared code](#shared-code));
-   add to it only what at least two benchmarks need.
+   add to it only what at least two benchmarks need. One exception: the
+   response-validity check (`invalid_response_reasons`,
+   `response_validity_scorer()`) is shared while only StateCensor-Bench uses
+   it, because it is meant for any benchmark that checks answer text
+   (witness strings, rule checks, regexes) and runs reasoning models. Adopt it
+   there instead of writing another check.
 2. **No inference settings in code** for the model under test or the grader:
    no temperature, token budgets, reasoning or thinking switches. Unset
    settings fall through to the serving stack's defaults. Users set them per
