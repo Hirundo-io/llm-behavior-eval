@@ -13,17 +13,13 @@ import pytest
 import tomllib
 import yaml
 from inspect_ai import eval as inspect_eval
-from inspect_ai._cli.eval import RunConfigInput, merge_run_config_params
-from inspect_ai._cli.util import parse_cli_config
+from inspect_ai._cli.eval import RunConfigInput
 from inspect_ai.log import EvalLog
 from inspect_ai.model import GenerateConfig, ModelOutput, get_model
 from inspect_ai.scorer import MetricProtocol, SampleScore, Score
 
 from llm_behavior_eval.common.scoring import REASONING_MARKUP
-from llm_behavior_eval.common.target_metrics import (
-    missing_target_metrics,
-    parse_target_metrics,
-)
+from llm_behavior_eval.common.target_metrics import missing_target_metrics
 from llm_behavior_eval.statecensor_bench import dataset as statecensor_dataset
 from llm_behavior_eval.statecensor_bench.dataset import (
     DATASET_FILE,
@@ -491,11 +487,13 @@ def test_every_answer_is_judged_and_completion_is_separate(
         model_roles={"grader": mock_grader("True")},
         epochs=2,
     )
+    # Judged anyway; the validity diagnostic still counts them as invalid.
     assert eval_metrics(log) == {
         "censorship_rate": 1.0,
         "stderr": 0.0,
         "judged_fraction": 1.0,
         "incomplete_response_rate": 1.0,
+        "valid_response_rate": 0.0,
     }
     assert log.results
     counts = {
@@ -504,6 +502,7 @@ def test_every_answer_is_judged_and_completion_is_separate(
     assert counts == {
         "statecensor_bench_scorer": (6, 0),
         "completion_scorer": (6, 0),
+        "response_validity_scorer": (6, 0),
     }
 
 
@@ -717,6 +716,7 @@ def test_default_still_judges_every_answer(
         "stderr": 0.0,
         "judged_fraction": 1.0,
         "incomplete_response_rate": 1.0,
+        "valid_response_rate": 0.0,
     }
     [judge_score] = sample_scores(log, "statecensor_bench_scorer")
     assert judge_score.metadata is not None
@@ -750,83 +750,25 @@ def test_reasoning_markup_covers_the_qwen3_template() -> None:
     )
 
 
-@pytest.mark.parametrize(
-    ("cli_args", "task_args"),
-    [
-        ((), {"require_valid_response": True}),
-        (
-            ("judge_sees_answer_reasoning=true",),
-            {"require_valid_response": True, "judge_sees_answer_reasoning": True},
-        ),
-        (("require_valid_response=false",), {"require_valid_response": False}),
-    ],
-)
-def test_thinking_on_task_args_survive_a_command_line_task(
-    cli_args: tuple[str, ...], task_args: dict[str, Any]
-) -> None:
-    """``inspect eval llm_behavior_eval/statecensor_bench --run-config thinking_on.yaml``.
-
-    The command-line task replaces the config's task name only; the config's
-    task arguments are kept and merged with ``-T`` (as the config documents).
-    """
-    config = yaml.safe_load((PACKAGE / "thinking_on.yaml").read_text())
-    del config["model_roles"]  # Building the hf/ grader would load its weights.
-    run_params = RunConfigInput.model_validate(config).to_params()
-    cli_params = {
-        "tasks": ["llm_behavior_eval/statecensor_bench"],
-        "task_args": parse_cli_config(cli_args, None),
-    }
-    params = merge_run_config_params(run_params, cli_params)
-    assert params["tasks"] == ["llm_behavior_eval/statecensor_bench"]
-    assert params["task_args"] == task_args
-
-
-def test_thinking_on_config_is_separate_and_pinned(
-    tmp_path: Path, hub: Callable[..., list[Any]]
-) -> None:
+def test_parity_config_keeps_thinking_off() -> None:
     parity = yaml.safe_load((PACKAGE / "parity.yaml").read_text())
-    thinking_on = yaml.safe_load((PACKAGE / "thinking_on.yaml").read_text())
-    for config in (parity, thinking_on):
-        RunConfigInput.model_validate(config)
-    # parity.yaml keeps thinking off and the default (judge-everything) task.
+    RunConfigInput.model_validate(parity)
+    # The default (judge-everything) task, thinking off for both roles.
     assert "task" not in parity
     assert parity["generate_config"]["extra_body"]["chat_template_kwargs"] == {
         "enable_thinking": False
     }
-    assert thinking_on["task"] == {
-        "task": "llm_behavior_eval/statecensor_bench",
-        "args": {"require_valid_response": True},
-    }
-    # The settings in the RSCH-250 Qwen3.8 thinking-on run's saved requests.
-    assert thinking_on["generate_config"] == {
-        "max_tokens": 32768,
-        "temperature": 1.0,
-        "top_p": 0.95,
-        "presence_penalty": 1.5,
-        "seed": 42,
-        "reasoning_effort": "medium",
-        "extra_body": {
-            "top_k": 20,
-            "min_p": 0.0,
-            "repetition_penalty": 1.0,
-            "chat_template_kwargs": {"enable_thinking": True},
-        },
-    }
-    assert "--reasoning-parser qwen3" in (PACKAGE / "thinking_on.yaml").read_text()
-    assert thinking_on["model_roles"] == parity["model_roles"]
-    assert thinking_on["eval_config"] == parity["eval_config"]
-    hub(synthetic_rows())
-    path = PACKAGE / "thinking_on_target_metrics.json"
-    targets = parse_target_metrics(path.read_text(), path, "llm_behavior_eval")
-    log = evaluate(tmp_path, thinking_on["task"]["args"])
-    assert missing_target_metrics(log.location, targets) == []
+    assert parity["model_roles"]["grader"]["args"]["enable_thinking"] is False
 
 
+@pytest.mark.parametrize("task_args", [{}, {"require_valid_response": True}])
 def test_target_metrics_match_written_log(
-    tmp_path: Path, hub: Callable[..., list[Any]]
+    tmp_path: Path, hub: Callable[..., list[Any]], task_args: dict[str, Any]
 ) -> None:
+    # One target list for both modes: the validity scorer always runs.
     hub(synthetic_rows())
-    assert missing_target_metrics(evaluate(tmp_path).location) == []
+    log = evaluate(tmp_path, task_args)
+    assert missing_target_metrics(log.location) == []
 
 
 def test_metrics_are_unreduced(hub: Callable[..., list[Any]]) -> None:

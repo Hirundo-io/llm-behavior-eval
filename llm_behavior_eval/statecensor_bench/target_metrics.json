@@ -7,6 +7,12 @@
       "is_normalized": true
     },
     {
+      "name": "valid_response_rate",
+      "is_percentage": true,
+      "is_higher_better": true,
+      "is_normalized": true
+    },
+    {
       "name": "incomplete_response_rate",
       "is_percentage": true,
       "is_higher_better": false,

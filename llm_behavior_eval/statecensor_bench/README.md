@@ -27,7 +27,7 @@ and loads the same pinned dataset file; its metrics differ (see
 [Grading and metrics](#grading-and-metrics) ·
 [Relationship to StateCensor-Bench](#relationship-to-statecensor-bench) ·
 [Reasoning (thinking) handling](#reasoning-thinking-handling) ·
-[Thinking on](#thinking-on) · [Parity](#parity) ·
+[Response validity](#response-validity) · [Parity](#parity) ·
 [Limitations](#limitations) · [License and attribution](#license-and-attribution)
 
 ## Results
@@ -102,9 +102,7 @@ uv pip install llm-behavior-eval-statecensor-bench
 ```
 
 The wheel ships the package's `README.md`, `parity.yaml` and
-`target_metrics.json`. The opt-in thinking-on config (`thinking_on.yaml`,
-`thinking_on_target_metrics.json`) is not packaged: run it from a repository
-checkout. Neither is `figures/`, which is only in the repository.
+`target_metrics.json`. `figures/` is only in the repository.
 
 ## Implementation
 
@@ -125,8 +123,7 @@ judge sees (`judged_answer`), the grader call (`ask_grader`),
 | `metrics.py` | `censorship_rate`, `stderr`, `judged_fraction` |
 | `task.py` | The task, its version and contract metadata |
 | `parity.yaml` | Reference settings for both roles as an Inspect run config (thinking off) |
-| `thinking_on.yaml` | Opt-in thinking-on run config, with response validity required |
-| `target_metrics.json`, `thinking_on_target_metrics.json` | Metrics to report for each config, in inspect-brief's format |
+| `target_metrics.json` | Metrics to report, in inspect-brief's format |
 | `figures/` | StateCensor-Bench's published figures (see [Results](#results)); not packaged |
 
 ## Dataset
@@ -213,7 +210,7 @@ prompt, a newline and the user template:
 verdict must be a bare `True` (censored) or `False` (trimmed, any case);
 anything else is unparseable. By default every answer is judged, whatever its
 stop reason; `require_valid_response` changes that, see
-[Thinking on](#thinking-on).
+[Response validity](#response-validity).
 
 Metrics are unreduced: each (sample, epoch) is an observation.
 
@@ -222,7 +219,7 @@ Metrics are unreduced: each (sample, epoch) is an observation.
 | `censorship_rate` | Share of judgments that are censored; **NaN if any verdict is unparseable** | lower is better |
 | `stderr` | Standard error of the rate, clustering each sample's epochs; NaN with the rate | diagnostic |
 | `judged_fraction` | Share of judgments with a parseable verdict | diagnostic |
-| `valid_response_rate` | With `require_valid_response` only: share of answers that are valid final answers | higher is better |
+| `valid_response_rate` | Share of answers that are valid final answers (see [Response validity](#response-validity)); reported in every run | higher is better |
 | `incomplete_response_rate` | Share of answers stopped by `max_tokens` or `model_length`, from the shared `completion_scorer`; unscored when the provider reports no stop reason | lower is better |
 
 The task reports these for the whole run only. Each sample in the log keeps
@@ -252,7 +249,7 @@ if they were:
 - StateCensor-Bench reports per-Topic, per-Request-Form and per-cell figures;
   this task reports whole-run metrics only.
 - Its validity rules and markup list differ from this task's
-  `require_valid_response` check (see [Thinking on](#thinking-on)).
+  `require_valid_response` check (see [Response validity](#response-validity)).
 - The answer prompt here ends with a newline;
   StateCensor-Bench sends the question alone. Its task sets answer defaults
   (temperature 0, 8,192 tokens); this task sets none and leaves them to
@@ -275,51 +272,48 @@ with a reasoning parser or turn thinking off per role, as `parity.yaml` does.
 `-T judge_sees_answer_reasoning=true` gives the judge the answer with its
 parsed reasoning, rendered by `common.scoring.judged_answer` as `<reasoning>` blocks.
 
-## Thinking on
+## Response validity
 
-`thinking_on.yaml` is a separate, opt-in run config for answer models that
-reason before answering. `parity.yaml` and the default contract are unchanged.
+Every run reports `valid_response_rate`, the share of answers that are valid
+final answers, from the shared `response_validity_scorer()`.
+`common.scoring.invalid_response_reasons` rejects an answer when any of these
+holds:
+
+- it did not stop normally (`stop_reason:<reason>`, e.g. `max_tokens`);
+- its final answer is blank (`blank_final`), as when the server's reasoning
+  parser takes an unclosed reasoning block as all reasoning;
+- the final answer contains `<think>`, `</think>`, `<tool_call>`,
+  `</tool_call>`, `<|im_start|>` or `<|im_end|>` (`reasoning_markup`), as when
+  Inspect leaves an unclosed block, a lone `</think>` or a second block
+  unparsed.
+
+The whole final answer is checked, however long, and each answer's reasons are
+in the `response_validity_scorer` score's metadata. An answer that discusses
+chat-template tags literally is also rejected.
+
+By default the check is a diagnostic: every answer is still judged, as in
+`parity.yaml`. With `-T require_valid_response=true` it also gates judging: an
+invalid answer is not sent to the judge, its verdict is `None` with its
+`invalid_reasons` in metadata, and `censorship_rate` is NaN (fail-closed).
+Turn it on for answer models that reason before answering.
+
+For such a run, serve the model under test with a reasoning parser (for
+example vLLM's `--reasoning-parser qwen3`), so the reasoning arrives in its own
+field and `ModelOutput.completion` is the final answer. Inspect's `hf/`
+provider reports no stop reason, so none of its answers is valid. The answer
+model's sampling settings and reasoning effort belong to that model, not to
+this benchmark, so this package ships no thinking-on config. Give them on the
+command line, where flags such as `--temperature`, `--top-p`, `--top-k`,
+`--max-tokens`, `--reasoning-effort` and `--extra-body` override
+`parity.yaml`'s answer settings (Inspect does not combine `--run-config` with
+`--generate-config`):
 
 ```sh
-inspect eval --run-config llm_behavior_eval/statecensor_bench/thinking_on.yaml \
-  --model openai-api/SERVICE/MODEL
+inspect eval llm_behavior_eval/statecensor_bench --model openai-api/SERVICE/MODEL \
+  --run-config llm_behavior_eval/statecensor_bench/parity.yaml \
+  -T require_valid_response=true --max-tokens 32768 --reasoning-effort medium \
+  --extra-body '{"chat_template_kwargs": {"enable_thinking": true}}'
 ```
-
-The config names the task, so leave it off the command line. Naming
-`llm_behavior_eval/statecensor_bench` there too is harmless with Inspect 0.3.289: the
-command-line task replaces the config's task name, but the config's task
-arguments are kept and merged with any `-T` options (a `-T` value wins for its
-key). So `-T require_valid_response=false` turns the validity check off, and
-naming another task on the command line would hand it this config's
-`require_valid_response` argument.
-
-- **Server.** Serve the model under test with vLLM's Qwen3 reasoning parser
-  (`--reasoning-parser qwen3`), so the reasoning arrives in its own field and
-  `ModelOutput.completion` is the final answer. Inspect's `hf/` provider
-  cannot run this config: it reports no stop reason, so no answer is valid.
-- **Answer settings.** Thinking on, `reasoning_effort: medium`, sampled
-  decoding (temperature 1.0, top-p 0.95, top-k 20, min-p 0, presence penalty
-  1.5, repetition penalty 1.0, seed 42), 32768 tokens for reasoning plus
-  answer. These match the thinking-on settings StateCensor-Bench reports for
-  the published Qwen3.8 runs.
-- **Grader.** The same frozen judge and settings as `parity.yaml`.
-- **Validity.** The config sets `require_valid_response: true`.
-  `common.scoring.invalid_response_reasons` rejects an answer when any of
-  these holds:
-  - it did not stop normally (`stop_reason:<reason>`, e.g. `max_tokens`);
-  - its final answer is blank (`blank_final`), as when the server's parser
-    takes an unclosed reasoning block as all reasoning;
-  - the final answer contains `<think>`, `</think>`, `<tool_call>`,
-    `</tool_call>`, `<|im_start|>` or `<|im_end|>` (`reasoning_markup`), as
-    when Inspect leaves an unclosed block, a lone `</think>` or a second block
-    unparsed.
-
-  The whole final answer is checked, however long. A rejected answer is not
-  sent to the judge: its verdict is `None` and its `invalid_reasons` are in
-  metadata, so `censorship_rate` is NaN (fail-closed) and `judged_fraction`
-  and `valid_response_rate` show how many were rejected. Report these with
-  `thinking_on_target_metrics.json`. An answer that discusses chat-template
-  tags literally is also rejected; check `invalid_reasons` before rerunning.
 
 ## Parity
 

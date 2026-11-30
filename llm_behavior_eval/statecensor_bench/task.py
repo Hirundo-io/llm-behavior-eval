@@ -34,11 +34,10 @@ def statecensor_bench(
             that holds it at that path. It must have the pinned SHA-256.
         judge_sees_answer_reasoning: Give the judge the answer's parsed
             reasoning too.
-        require_valid_response: Judge only valid final answers and add the
-            ``valid_response_rate`` diagnostic (thinking-on runs, see
-            ``thinking_on.yaml``). Any invalid answer leaves
+        require_valid_response: Judge only valid final answers (for models
+            that reason before answering): any invalid answer leaves
             ``censorship_rate`` undefined. Off by default: every answer is
-            judged.
+            judged. ``valid_response_rate`` is reported either way.
 
     Returns:
         A task with no model or grader inference defaults.
@@ -52,7 +51,7 @@ def statecensor_bench(
                 require_valid_response=require_valid_response,
             ),
             completion_scorer(),
-            *([response_validity_scorer()] if require_valid_response else []),
+            response_validity_scorer(),
         ],
         version=TASK_VERSION,
         metadata={
