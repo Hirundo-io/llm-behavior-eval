@@ -9,7 +9,10 @@ from typing import cast
 
 from inspect_ai import Task, task
 
-from llm_behavior_eval.common.scoring import completion_scorer
+from llm_behavior_eval.common.scoring import (
+    completion_scorer,
+    response_validity_scorer,
+)
 
 from .dataset import (
     REPOSITORY,
@@ -79,7 +82,7 @@ def rules(
             shuffle_seed=shuffle_seed,
         ),
         solver=rules_conversation(),
-        scorer=[rules_scorer(), completion_scorer()],
+        scorer=[rules_scorer(), completion_scorer(), response_validity_scorer()],
         version=TASK_VERSION,
         metadata={
             "dataset_repository": REPOSITORY,
