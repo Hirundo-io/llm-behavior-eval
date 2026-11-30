@@ -249,8 +249,10 @@ def test_only_conflicting_members_may_stay_out_of_dev() -> None:
 def test_root_installs_every_member() -> None:
     # Installing llm-behavior-eval installs every merged benchmark distribution,
     # directly or through a group distribution (or one of its extras), except
-    # the unpublished ones, which nothing may depend on.
-    by_name = {member.name: member for member in members() if not member.unpublished}
+    # the unpublished and standalone ones, which nothing may depend on.
+    by_name = {
+        member.name: member for member in members() if not member.installed_alone
+    }
     reached: set[str] = set()
     pending = list(root().requirements)
     while pending:
@@ -296,6 +298,27 @@ def test_unpublished_reason_must_be_a_non_empty_string(
     )
     with pytest.raises(ValueError, match=r"tool\.llm-behavior-eval\.unpublished"):
         _ = Distribution(tmp_path).unpublished
+
+
+def test_standalone_reason(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "x"\nversion = "1"\n'
+        '[tool.llm-behavior-eval]\nstandalone = "GPL"\n'
+    )
+    distribution = Distribution(tmp_path)
+    assert distribution.standalone == "GPL"
+    assert distribution.unpublished is None
+    assert distribution.installed_alone
+    assert not make_distribution(tmp_path).installed_alone
+
+
+def test_standalone_and_unpublished_exclude_each_other(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "x"\nversion = "1"\n'
+        '[tool.llm-behavior-eval]\nunpublished = "git"\nstandalone = "GPL"\n'
+    )
+    with pytest.raises(ValueError, match="exclude each other"):
+        _ = Distribution(tmp_path).standalone
 
 
 def unpublished_step_script() -> str:
@@ -353,15 +376,17 @@ def test_release_leaves_out_unpublished_distributions(
     )
 
 
-def test_nothing_depends_on_an_unpublished_member() -> None:
-    unpublished = {member.name for member in members() if member.unpublished}
+def test_nothing_depends_on_a_member_installed_alone() -> None:
+    # Unpublished and standalone members: the root and the groups never pull
+    # them in.
+    alone = {member.name for member in members() if member.installed_alone}
     for distribution in [root(), *NATIVE]:
         every = distribution.requirements + [
             text
             for texts in distribution.optional_requirements.values()
             for text in texts
         ]
-        assert not {requirement_name(text) for text in every} & unpublished
+        assert not {requirement_name(text) for text in every} & alone
 
 
 def test_root_distribution_is_the_legacy_engine() -> None:
