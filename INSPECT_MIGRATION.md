@@ -3,9 +3,8 @@
 Inspect benchmarks run on [Inspect AI](https://inspect.aisi.org.uk/) alongside
 the legacy engine, which stays unchanged. Inspect is required at
 `>=0.3.289,<0.4` (0.3.289 is the version hirundo-core pins; `<0.4` because a
-0.x minor release may change its APIs); it needs Python 3.11+, so its
-dependencies carry a Python-version marker and the Inspect tests are not
-collected on Python 3.10.
+0.x minor release may change its APIs); it needs Python 3.11+, which every
+distribution here requires.
 
 Each Inspect benchmark is its own distribution (see [Packaging](#packaging)).
 In a checkout, `uv sync` installs the whole workspace editable; a user installs
@@ -191,10 +190,8 @@ for benchmarks any more).
   bound when a benchmark needs something new in `common`.
 * Benchmark and common distributions never depend on `llm-behavior-eval`,
   torch, transformers, vllm or accelerate (`tests/test_packaging.py` checks).
-* `requires-python = ">=3.11,<3.14"` for every benchmark distribution and
-  the shared package (Inspect needs 3.11). uv locks the workspace for the intersection of its members, so
-  `uv.lock` covers Python 3.11–3.13 only, although `llm-behavior-eval` itself
-  still declares 3.10.12.
+* `requires-python = ">=3.11,<3.14"` for every distribution, the root
+  included (Inspect needs 3.11), so `uv.lock` covers Python 3.11–3.13.
 * `llm-behavior-eval` lists `llm-behavior-eval-common`, every merged ungrouped
   benchmark and every group distribution (`llm-behavior-eval-security`) in
   `[project] dependencies`, so installing it installs every merged published
@@ -324,7 +321,7 @@ the distribution's.
    * `[tool.uv.workspace] members`: `"<dir>"`;
    * `[tool.uv.sources]`: `<dist> = { workspace = true }`;
    * `[dependency-groups] dev`: `"<dist>"`;
-   * `[project] dependencies`: `"<dist>>=<the root version>,<0.2; python_version >= '3.11'"`
+   * `[project] dependencies`: `"<dist>>=<the root version>,<0.2"`
      unless its group has a group distribution (`llm_behavior_eval/<group>/pyproject.toml`,
      for example `security`): then add `"<dist>>=<the root version>,<0.2",` to
      that distribution's `dependencies` instead, sorted by name (see the group's

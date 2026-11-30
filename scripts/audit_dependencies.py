@@ -19,9 +19,8 @@ Usage: ``uv run python scripts/audit_dependencies.py``.
 import datetime
 import json
 import subprocess
-from dataclasses import dataclass
-
 import tomllib
+from dataclasses import dataclass
 
 from workspace import ROOT
 
