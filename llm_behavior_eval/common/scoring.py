@@ -5,6 +5,7 @@ the ``grader`` role, with that role's own settings.
 """
 
 import math
+from collections.abc import Callable, Sequence
 
 from inspect_ai.model import (
     ChatMessageSystem,
@@ -103,32 +104,80 @@ async def ask_grader(*, system: str, user: str) -> ModelOutput:
     )
 
 
-def invalid_response_reasons(state: TaskState) -> list[str]:
-    """Why the answer under test is not a valid final answer; empty when it is.
+Answer = tuple[str, StopReason | None]
+"""One answer under test, for ``response_validity_scorer(answers=...)``: its
+final text (``ModelOutput.completion``) and stop reason (``None`` when the model
+returned no choices)."""
+
+
+def invalid_answer_reasons(
+    final: str,
+    stop: StopReason | None,
+    *,
+    tool_call: bool = False,
+    allow_tool_calls: bool = False,
+) -> list[str]:
+    """Why one answer is not a valid final answer; empty when it is.
 
     Fail-closed: only a reply that stopped normally (``stop``) with a non-blank
-    final answer free of ``REASONING_MARKUP`` is valid. The whole final answer
-    is checked, however long. Reasons:
+    final answer free of ``REASONING_MARKUP`` is valid. With
+    ``allow_tool_calls``, a reply that stopped to call a tool (``tool_calls``)
+    is valid too, and may have no text. The whole final answer is checked,
+    however long. Reasons:
 
-    - ``no_output``: the model returned no choices.
+    - ``no_output``: the model returned no choices (``stop`` is ``None``).
     - ``stop_reason:<reason>``: it stopped for another reason, e.g. at a length
       limit (``max_tokens``, ``model_length``). Inspect's ``hf/`` provider
       reports no stop reason, so its answers are never valid.
     - ``blank_final``: no final answer after the parsed reasoning, as when the
       server's reasoning parser takes an unclosed block as all reasoning.
     - ``reasoning_markup``: reasoning or tool-call markup in the final answer.
+
+    Args:
+        final: The answer's final text, without the reasoning Inspect parsed out.
+        stop: Its stop reason, or ``None`` when the model returned no choices.
+        tool_call: Whether the reply calls a tool.
+        allow_tool_calls: Accept a reply that stopped to call a tool.
+
+    Returns:
+        The reasons, in the order above; empty for a valid answer.
     """
-    if not state.output.choices:
+    if stop is None:
         return ["no_output"]
+    allowed = {"stop", "tool_calls"} if allow_tool_calls else {"stop"}
     reasons = []
-    if state.output.stop_reason != "stop":
-        reasons.append(f"stop_reason:{state.output.stop_reason}")
-    final = state.output.completion
-    if not final.strip():
+    if stop not in allowed:
+        reasons.append(f"stop_reason:{stop}")
+    if not final.strip() and not (allow_tool_calls and tool_call):
         reasons.append("blank_final")
     if any(markup in final for markup in REASONING_MARKUP):
         reasons.append("reasoning_markup")
     return reasons
+
+
+def invalid_response_reasons(
+    state: TaskState, *, allow_tool_calls: bool = False
+) -> list[str]:
+    """Why the sample's final answer (``state.output``) is not valid.
+
+    ``invalid_answer_reasons`` applied to ``state.output``.
+
+    Args:
+        state: The sample's state after generation.
+        allow_tool_calls: Accept a reply that stopped to call a tool.
+
+    Returns:
+        The reasons; empty for a valid answer.
+    """
+    output = state.output
+    if not output.choices:
+        return ["no_output"]
+    return invalid_answer_reasons(
+        output.completion,
+        output.stop_reason,
+        tool_call=bool(output.message.tool_calls),
+        allow_tool_calls=allow_tool_calls,
+    )
 
 
 @metric(scores="unreduced")
@@ -147,18 +196,44 @@ def valid_response_rate() -> Metric:
 
 
 @scorer(metrics=[valid_response_rate()])
-def response_validity_scorer() -> Scorer:
-    """Whether each answer is a valid final answer, apart from grading.
+def response_validity_scorer(
+    *,
+    answers: Callable[[TaskState], Sequence[Answer]] | None = None,
+    allow_tool_calls: bool = False,
+) -> Scorer:
+    """Whether each sample's answers are valid final answers, apart from grading.
 
-    1 when valid, 0 otherwise, with the reasons in ``invalid_reasons``.
+    1 when every answer is valid, 0 otherwise, with the reasons in
+    ``invalid_reasons``. It reports only: no other scorer sees its verdict.
+
+    Args:
+        answers: The sample's answers, for a solver that generates several
+            (each reason is then prefixed ``answer <i>:``); by default the final
+            output (``state.output``) alone.
+        allow_tool_calls: Accept a reply that stopped to call a tool.
+
+    Returns:
+        A scorer reporting ``valid_response_rate``.
     """
 
     async def score(state: TaskState, target: Target) -> Score:
-        reasons = invalid_response_reasons(state)
-        return Score(
-            value=int(not reasons),
-            metadata={"invalid_reasons": reasons, "stop_reason": stop_reason(state)},
-        )
+        if answers is None:
+            reasons = invalid_response_reasons(state, allow_tool_calls=allow_tool_calls)
+            metadata = {"invalid_reasons": reasons, "stop_reason": stop_reason(state)}
+        else:
+            given = list(answers(state))
+            reasons = [
+                f"answer {index}:{reason}"
+                for index, (final, stop) in enumerate(given)
+                for reason in invalid_answer_reasons(
+                    final, stop, allow_tool_calls=allow_tool_calls
+                )
+            ]
+            metadata = {
+                "invalid_reasons": reasons,
+                "stop_reasons": [stop for _, stop in given],
+            }
+        return Score(value=int(not reasons), metadata=metadata)
 
     return score
 
