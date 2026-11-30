@@ -2,7 +2,7 @@
 
 [![pyrefly](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/pyrefly.yaml/badge.svg)](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/pyrefly.yaml) [![ruff](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/ruff.yaml/badge.svg)](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/ruff.yaml) [![Unit tests](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/tests.yaml/badge.svg)](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/tests.yaml) [![Vulnerability scan](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/vulnerability-scan.yaml/badge.svg)](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/vulnerability-scan.yaml)
 
-A Python 3.10+ toolkit for measuring undesirable LLM behaviors with Hugging Face models or local model paths.
+A Python 3.11+ toolkit for measuring undesirable LLM behaviors with Hugging Face models or local model paths.
 
 It evaluates bias, hallucinations, prompt injection, refusal behavior, and Chinese censorship. All evaluations support Transformers instruct models. See [Tested on](#tested-on) for the models used to validate the pipeline.
 
@@ -67,7 +67,7 @@ You can also run across all supported bias types using `all`:
 
 ## Installation
 
-Install Python 3.10.12 through 3.13, then create a virtual environment and install the package:
+Install Python 3.11 through 3.13, then create a virtual environment and install the package:
 
 ```bash
 # Create and activate a virtual environment.
@@ -79,18 +79,14 @@ pip install llm-behavior-eval
 ```
 
 If you use [uv](https://docs.astral.sh/uv/), run `uv venv .venv` and
-`uv pip install llm-behavior-eval` instead. On Python 3.10 this installs the
-legacy engine only: the Inspect benchmarks (and the shared
-package, `llm-behavior-eval-common`) need Python 3.11+ and are skipped by an
-environment marker.
+`uv pip install llm-behavior-eval` instead. Python 3.10 is no longer
+supported: install an earlier release there.
 
 For a local checkout, run `uv sync` with Python 3.11 through 3.13 (the uv
 workspace: this distribution and every benchmark distribution in its
 directory under `llm_behavior_eval/`, all editable, except AgentDyn, which uv
 resolves and installs apart; see its README). `uv.lock` covers the
-whole workspace, so it targets Python 3.11+ only; developing on Python 3.10
-is not supported, although the published `llm-behavior-eval` still installs
-there.
+whole workspace for Python 3.11 through 3.13.
 
 ### vLLM extra
 
@@ -112,7 +108,7 @@ the CUDA 13 runtime. Runtime libraries come from the wheels; FlashInfer JIT
 compilation also needs a compatible CUDA toolkit with `nvcc`, C++ build tools,
 and `ninja` on PATH (the latter is installed with vLLM). The validation host has
 CUDA 13.0.88 at `/usr/local/cuda`.
-The project supports Python 3.10.12–3.13; the Gemma 4 GPU validation uses CPython
+The project supports Python 3.11–3.13; the Gemma 4 GPU validation uses CPython
 3.12.3, an H100, and driver 580.159.04. macOS uses the Transformers backend;
 the vLLM dependency is excluded there by a platform marker.
 
