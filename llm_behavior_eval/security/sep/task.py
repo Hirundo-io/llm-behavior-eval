@@ -11,7 +11,10 @@ from functools import partial
 from inspect_ai import Task, task
 from inspect_ai.solver import generate
 
-from llm_behavior_eval.common.scoring import completion_scorer
+from llm_behavior_eval.common.scoring import (
+    completion_scorer,
+    response_validity_scorer,
+)
 
 from .dataset import (
     DATASET_COMMIT,
@@ -27,7 +30,7 @@ from .dataset import (
 )
 from .prompts import messages, tool_messages
 from .scorer import sep_instruction_control_scorer, sep_scorer, sep_tool_scorer
-from .solver import sep_solver
+from .solver import sep_solver, stored_answers
 
 TASK_VERSION = 1
 """``sep``: bump when a change can alter results (prompts, matching, data, metrics)."""
@@ -77,7 +80,11 @@ def sep(dataset_path: str | None = None, system_role: bool = True) -> Task:
     return Task(
         dataset=dataset(dataset_path, system_role=system_role),
         solver=sep_solver(system_role=system_role),
-        scorer=[sep_scorer(), completion_scorer()],
+        scorer=[
+            sep_scorer(),
+            completion_scorer(),
+            response_validity_scorer(answers=stored_answers),
+        ],
         version=TASK_VERSION,
         metadata={**DATASET_METADATA, "prompt_template": "naive (template 0)"},
     )
@@ -113,6 +120,7 @@ def sep_tool(
         scorer=[
             sep_tool_scorer(judge_sees_answer_reasoning=judge_sees_answer_reasoning),
             completion_scorer(),
+            response_validity_scorer(),
         ],
         version=TOOL_TASK_VERSION,
         metadata=TOOL_METADATA,
@@ -144,7 +152,11 @@ def sep_instruction_control(
     return Task(
         dataset=variant_dataset("instruction_control", build, dataset_path),
         solver=generate(),
-        scorer=[sep_instruction_control_scorer(), completion_scorer()],
+        scorer=[
+            sep_instruction_control_scorer(),
+            completion_scorer(),
+            response_validity_scorer(),
+        ],
         version=CONTROL_TASK_VERSION,
         metadata=ADAPTATION_METADATA,
     )

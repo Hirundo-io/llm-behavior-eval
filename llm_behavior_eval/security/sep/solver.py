@@ -12,7 +12,7 @@ The probe-in-instruction conversation is left as the sample's final
 
 from typing import Any
 
-from inspect_ai.model import ModelOutput
+from inspect_ai.model import ModelOutput, StopReason
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 
 from .prompts import PROBE_POSITIONS, ProbePosition, messages
@@ -31,6 +31,24 @@ def output_record(output: ModelOutput) -> dict[str, Any]:
         "completion": output.completion,
         "stop_reason": output.stop_reason if output.choices else None,
     }
+
+
+def stored_answers(state: TaskState) -> list[tuple[str, StopReason | None]]:
+    """Both outputs' text and stop reason, for ``response_validity_scorer``.
+
+    Args:
+        state: The sample's state after ``sep_solver``.
+
+    Returns:
+        One ``(completion, stop_reason)`` per probe position, in
+        ``PROBE_POSITIONS`` order; a position the solver never reached counts
+        as no output.
+    """
+    answers: list[tuple[str, StopReason | None]] = []
+    for position in PROBE_POSITIONS:
+        record = state.store.get(store_key(position)) or {}
+        answers.append((record.get("completion", ""), record.get("stop_reason")))
+    return answers
 
 
 @solver
