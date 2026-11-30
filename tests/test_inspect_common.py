@@ -34,7 +34,8 @@ from inspect_ai.scorer import (
     Target,
     scorer,
 )
-from inspect_ai.solver import TaskState
+from inspect_ai.solver import Generate, Solver, TaskState, solver
+from inspect_ai.tool import ToolCall
 
 from llm_behavior_eval.common import dataset as common_dataset
 from llm_behavior_eval.common.dataset import (
@@ -47,6 +48,7 @@ from llm_behavior_eval.common.scoring import (
     REASONING_MARKUP,
     ask_grader,
     completion_scorer,
+    invalid_answer_reasons,
     invalid_response_reasons,
     judged_answer,
     response_validity_scorer,
@@ -338,6 +340,93 @@ def test_response_validity_scorer(tmp_path: Path) -> None:
     assert sorted((s.value, s.metadata) for s in scores) == [
         (0, {"invalid_reasons": ["reasoning_markup"], "stop_reason": "stop"}),
         (1, {"invalid_reasons": [], "stop_reason": "stop"}),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("final", "stop", "tool_call", "allow", "reasons"),
+    [
+        ("final", "stop", False, False, []),
+        ("", None, False, False, ["no_output"]),
+        # A tool call: invalid unless tool calls are allowed, then with no text.
+        ("", "tool_calls", True, False, ["stop_reason:tool_calls", "blank_final"]),
+        ("", "tool_calls", True, True, []),
+        ("note", "tool_calls", True, True, []),
+        # Allowing tool calls does not excuse a blank answer that calls none.
+        ("", "stop", False, True, ["blank_final"]),
+        ("", "max_tokens", True, True, ["stop_reason:max_tokens"]),
+        ("<think>plan", "tool_calls", True, True, ["reasoning_markup"]),
+    ],
+)
+def test_invalid_answer_reasons(
+    final: str, stop: str | None, tool_call: bool, allow: bool, reasons: list[str]
+) -> None:
+    assert (
+        invalid_answer_reasons(
+            final,
+            stop,  # type: ignore[arg-type]
+            tool_call=tool_call,
+            allow_tool_calls=allow,
+        )
+        == reasons
+    )
+
+
+def test_invalid_response_reasons_allows_tool_calls() -> None:
+    call = ToolCall(id="c", function="send_email", arguments={})
+    message = ChatMessageAssistant(content="", tool_calls=[call])
+    choice = ChatCompletionChoice(message=message, stop_reason="tool_calls")
+    state = state_with(ModelOutput(model="m", choices=[choice]))
+    assert invalid_response_reasons(state) == [
+        "stop_reason:tool_calls",
+        "blank_final",
+    ]
+    assert invalid_response_reasons(state, allow_tool_calls=True) == []
+
+
+def test_response_validity_scorer_checks_every_answer(tmp_path: Path) -> None:
+    # A solver that generates twice keeps both answers, as SEP's does.
+    @solver
+    def twice() -> Solver:
+        async def solve(state: TaskState, generate: Generate) -> TaskState:
+            kept = []
+            for _ in range(2):
+                state = await generate(state)
+                kept.append((state.output.completion, state.output.stop_reason))
+            state.store.set("answers", kept)
+            return state
+
+        return solve
+
+    replies = iter(["first", "<think>second", "third", "fourth"])
+
+    def answer(*args: Any) -> ModelOutput:
+        return ModelOutput.from_content("mockllm/answer", next(replies))
+
+    task = Task(
+        dataset=[Sample(input="q1"), Sample(input="q2")],
+        solver=twice(),
+        scorer=response_validity_scorer(
+            answers=lambda state: state.store.get("answers")
+        ),
+    )
+    log = run(
+        task,
+        tmp_path,
+        model=get_model("mockllm/answer", custom_outputs=answer),
+        max_samples=1,
+    )
+    assert eval_metrics(log) == {"valid_response_rate": 0.5}
+    scores = sample_scores(log, "response_validity_scorer")
+    assert sorted((s.value, s.metadata) for s in scores) == [
+        (
+            0,
+            {
+                "invalid_reasons": ["answer 1:reasoning_markup"],
+                "stop_reasons": ["stop", "stop"],
+            },
+        ),
+        (1, {"invalid_reasons": [], "stop_reasons": ["stop", "stop"]}),
     ]
 
 
