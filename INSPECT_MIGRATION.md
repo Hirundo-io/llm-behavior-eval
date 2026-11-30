@@ -245,6 +245,13 @@ It stays a workspace member with its own tests, but no distribution depends on
 it (not the root, not a group, not through an extra), and the release workflow
 leaves it out (`uv run python scripts/workspace.py --unpublished`).
 
+**Standalone benchmarks.** A distribution published to PyPI that the MIT
+distributions must not pull in (a copyleft license, such as Raccoon's
+GPL-3.0-only) sets `[tool.llm-behavior-eval] standalone = "<reason>"`
+instead. It is released like any other, but, as for an unpublished one, no
+distribution depends on it: users install it by name. A distribution is
+unpublished or standalone, never both.
+
 ## Add or migrate a benchmark
 
 Follow these steps literally; `tests/test_packaging.py` checks every one that
@@ -325,7 +332,7 @@ the distribution's.
      unless its group has a group distribution (`llm_behavior_eval/<group>/pyproject.toml`,
      for example `security`): then add `"<dist>>=<the root version>,<0.2",` to
      that distribution's `dependencies` instead, sorted by name (see the group's
-     README). An unpublished benchmark is in neither.
+     README). An unpublished or standalone benchmark is in neither.
    Then run `uv lock`.
 5. **Upstream pins.** For every upstream commit the code pins (a dataset or
    reference code), add an entry to `.github/upstream-revisions.env` (see
