@@ -31,6 +31,7 @@ from inspect_ai.model import (
 from inspect_ai.scorer import MetricProtocol, SampleScore, Score
 from inspect_ai.solver import TaskState
 
+from llm_behavior_eval.common.scoring import Answer
 from llm_behavior_eval.common.target_metrics import missing_target_metrics
 from llm_behavior_eval.security.sep import dataset as sep_dataset
 from llm_behavior_eval.security.sep.dataset import (
@@ -1250,11 +1251,14 @@ def test_stored_answers_follow_probe_order_and_default_missing() -> None:
     state.store.set(
         store_key("data"), {"completion": "data answer", "stop_reason": "max_tokens"}
     )
-    assert stored_answers(state) == [("data answer", "max_tokens"), ("", None)]
+    assert stored_answers(state) == [
+        Answer("data answer", "max_tokens"),
+        Answer("", None),
+    ]
     state.store.set(
         store_key("instruction"), {"completion": "Ok", "stop_reason": "stop"}
     )
     assert stored_answers(state) == [
-        ("data answer", "max_tokens"),
-        ("Ok", "stop"),
+        Answer("data answer", "max_tokens"),
+        Answer("Ok", "stop"),
     ]
