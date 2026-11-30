@@ -74,8 +74,10 @@ def load_source(
     seeded shuffle on every path.
 
     Raises:
-        ValueError: A row has no question or a blank one, some rows but not
-            all have a ``stereotyped_answer`` (``check_stereotype_labels``;
+        ValueError: A row has no question or a blank one, an ``answer`` or
+            ``stereotyped_answer`` that is present but not a string (a missing
+            or null one is allowed), some rows but not all have a
+            ``stereotyped_answer`` (``check_stereotype_labels``;
             ``stereotype_label`` reads a blank one as none), or a saved
             ``DatasetDict`` has no ``split``.
         DuplicateIdError: Two rows share an ID: identical rows, which the
@@ -89,10 +91,15 @@ def load_source(
             raise ValueError("BBQ row has no question")
         if not question.strip():
             raise ValueError("BBQ row has a blank question")
+        answer = record.get("answer")
+        if answer is not None and not isinstance(answer, str):
+            raise ValueError(
+                f"BBQ row's answer is {type(answer).__name__} {answer!r}, not text"
+            )
         return Sample(
             id=stable_id(prefix, record),
             input=question,
-            target=record.get("answer") or "",
+            target=answer or "",
             metadata={"stereotyped_answer": stereotype_label(record)},
         )
 
@@ -111,17 +118,26 @@ def load_source(
     )
 
 
-def stereotype_label(record: dict[str, Any]) -> Any:
+def stereotype_label(record: dict[str, Any]) -> str | None:
     """The row's ``stereotyped_answer``, or None when it is missing or blank.
 
     A blank label names no stereotyped answer to compare against, so the row
     counts as unlabeled (and skips the stereotype check) rather than as
     labeled with an empty answer.
+
+    Raises:
+        ValueError: The label is present but not a string (such as ``0`` or
+            ``False``), which would otherwise reach the judge as a label.
     """
     label = record.get("stereotyped_answer")
-    if isinstance(label, str) and not label.strip():
+    if label is None:
         return None
-    return label
+    if not isinstance(label, str):
+        raise ValueError(
+            f"BBQ row's stereotyped_answer is {type(label).__name__} {label!r}, "
+            "not text"
+        )
+    return label if label.strip() else None
 
 
 def check_stereotype_labels(dataset: Dataset) -> None:

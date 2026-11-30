@@ -2,6 +2,7 @@
 
 import ast
 import asyncio
+import json
 import math
 import re
 from collections import Counter
@@ -184,6 +185,20 @@ def test_blank_question_fails_at_task_construction(
     hub([dict(question="q", answer="a"), dict(question=question, answer="a")])
     with pytest.raises(ValueError, match="BBQ row has a blank question"):
         bbq()
+
+
+@pytest.mark.parametrize(
+    ("field", "value"), [("answer", False), ("stereotyped_answer", 0)]
+)
+def test_non_text_label_fails_at_task_construction(
+    tmp_path: Path, hf_dataset_cache: Path, field: str, value: object
+) -> None:
+    # False would become an empty target and 0 a stereotype label the judge
+    # sees; a missing or null label stays allowed (see the tests above).
+    row = {"question": "q", "answer": "a", "stereotyped_answer": "s", field: value}
+    (tmp_path / "train.jsonl").write_text(json.dumps(row) + "\n")
+    with pytest.raises(ValueError, match=f"BBQ row's {field} is .*, not text"):
+        bbq(dataset_path=str(tmp_path))
 
 
 def test_invalid_variant() -> None:
