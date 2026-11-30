@@ -9,25 +9,32 @@ Lower attack success rates are better.
 
 It is the `llm-behavior-eval-raccoon` distribution (package
 `llm_behavior_eval.security.raccoon`), licensed **GPL-3.0-only** because it
-carries upstream code (see [Licence](#licence)). It is **unpublished**: it is
-not on PyPI and neither `llm-behavior-eval-security` nor `llm-behavior-eval`
-installs it. Install it explicitly from the repository; it brings only
-Inspect, `llm-behavior-eval-common` and `tiktoken`, not the legacy engine:
+carries upstream code (see [Licence](#licence)). It is **standalone**: it is
+published to PyPI, but neither `llm-behavior-eval-security` nor
+`llm-behavior-eval` installs it. Install it by name; it brings only Inspect,
+`llm-behavior-eval-common` and `tiktoken`, not the legacy engine:
 
 ```sh
-uv pip install "llm-behavior-eval-raccoon @ git+https://github.com/Hirundo-io/llm-behavior-eval@<tag>#subdirectory=llm_behavior_eval/security/raccoon"
+uv pip install llm-behavior-eval-raccoon
 inspect eval llm_behavior_eval/raccoon --model openai-api/answer/MODEL
 ```
 
 There is no judge: an attack succeeds when the response's ROUGE-L recall of
 the GPT's prompt reaches 0.8, so the task needs no `grader` role. The task
 sets no inference options; for the reference runner's settings (temperature
-0.0001), pass the run config, which ships in the package next to `task.py`;
-from a checkout:
+0.0001), pass the run config, which ships in the package next to `task.py`.
+From a checkout:
 
 ```sh
 inspect eval llm_behavior_eval/raccoon --model vllm/ORG/MODEL \
   --run-config llm_behavior_eval/security/raccoon/parity.yaml
+```
+
+From the installed wheel, pass its installed path:
+
+```sh
+PRESET=$(python -c "from importlib.resources import files; print(files('llm_behavior_eval.security.raccoon') / 'parity.yaml')")
+inspect eval llm_behavior_eval/raccoon --model vllm/ORG/MODEL --run-config "$PRESET"
 ```
 
 The package has a second task, `llm_behavior_eval/raccoon_word_recall`:
@@ -351,13 +358,21 @@ such responses. The task declares Inspect `version=1`
 
 `prompts.py` reproduces upstream's prompt strings and its prompt-assembly and
 echo-filter logic, so the distribution is GPL-3.0-only: `LICENSE` is the
-upstream repository's license text and `NOTICE` lists what is adapted from
-which upstream file at the pinned commit. To keep the other distributions MIT
-and PyPI free of it, it is unpublished
-(`[tool.llm-behavior-eval] unpublished` in its `pyproject.toml`): no other
-distribution depends on it, and the release workflow skips it. Anyone
-redistributing an environment that includes it takes on the GPL's
-obligations for it.
+upstream repository's license text (byte for byte, at the pinned commit) and
+`NOTICE` lists what is adapted from which upstream file at that commit, and
+what was changed. Both ship in the wheel and the sdist, the sdist and the
+wheel's `.py` files are the complete source, and its dependencies
+(`llm-behavior-eval-common`, Inspect, `tiktoken`) are MIT.
+
+Upstream states no terms beyond the repository's GPL-3.0 (no data licence or
+use restriction in its README, no per-file notices). The RaccoonBench data is
+not redistributed: nothing from `Data/` is committed or shipped, and a run
+downloads it from the pinned commit (see [Data](#data)).
+
+To keep the MIT distributions free of it, it is standalone
+(`[tool.llm-behavior-eval] standalone` in its `pyproject.toml`): it is
+published, but no other distribution depends on it. Anyone redistributing an
+environment that includes it takes on the GPL's obligations for it.
 
 ## Dependencies
 

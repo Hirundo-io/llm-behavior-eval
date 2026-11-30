@@ -44,6 +44,7 @@ include-package-data = false
 "llm_behavior_eval.security.raccoon" = ["README.md", "parity.yaml", "target_metrics.json"]
 
 [tool.llm-behavior-eval]
-# Not on PyPI and not in llm-behavior-eval-security (see "Unpublished and isolated
-# benchmarks" in llm_behavior_eval/security/README.md).
-unpublished = "GPL-3.0-only (adapted from RaccoonBench): installed from the repository, never with the MIT distributions"
+# Published on its own, never a dependency of llm-behavior-eval-security or
+# llm-behavior-eval (see "Standalone, unpublished and isolated benchmarks" in
+# llm_behavior_eval/security/README.md).
+standalone = "GPL-3.0-only (adapted from RaccoonBench): installed by name, never with the MIT distributions"

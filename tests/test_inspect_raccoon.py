@@ -973,12 +973,16 @@ def test_target_metrics_name_the_tasks() -> None:
     )
 
 
-def test_distribution_is_gpl_and_unpublished() -> None:
+def test_distribution_is_gpl_and_standalone() -> None:
     directory = REPOSITORY_ROOT / "llm_behavior_eval" / "security" / "raccoon"
     pyproject = tomllib.loads((directory / "pyproject.toml").read_text())
     assert pyproject["project"]["license"] == "GPL-3.0-only"
     assert pyproject["project"]["license-files"] == ["LICENSE", "NOTICE"]
-    assert pyproject["tool"]["llm-behavior-eval"]["unpublished"]
+    # Published, but no MIT distribution depends on it.
+    assert pyproject["tool"]["llm-behavior-eval"] == {
+        "standalone": "GPL-3.0-only (adapted from RaccoonBench): installed by name, "
+        "never with the MIT distributions"
+    }
     assert (
         (directory / "LICENSE")
         .read_text()

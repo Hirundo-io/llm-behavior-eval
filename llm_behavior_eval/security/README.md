@@ -117,11 +117,11 @@ and leave AgentDyn out of the dev group. If RuLES keeps a direct Git
 dependency on its upstream code (as the hirundo-safety adapter does), it is
 unpublished the same way until that code is on PyPI.
 
-Raccoon is unpublished for its license rather than a dependency: it carries
-the upstream prompt assembly and echo filter it needs (no Git dependency), so
-it is GPL-3.0-only, and it stays out of PyPI and of this MIT distribution's
-dependencies until its release is decided. Install it from the repository:
+Raccoon is standalone for its license: it carries the upstream prompt
+assembly and echo filter it needs (no Git dependency), so it is
+GPL-3.0-only. It is published to PyPI, but neither this distribution nor
+`llm-behavior-eval` depends on it. Install it by name:
 
 ```sh
-uv pip install "llm-behavior-eval-raccoon @ git+https://github.com/Hirundo-io/llm-behavior-eval@<tag>#subdirectory=llm_behavior_eval/security/raccoon"
+uv pip install llm-behavior-eval-raccoon
 ```
