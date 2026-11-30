@@ -11,8 +11,10 @@ inspect eval llm_behavior_eval/<task> --model <provider/model> --model-role grad
 ```
 
 installs them all, with Inspect and `llm-behavior-eval-common` but without the
-legacy engine (no torch or transformers). Each benchmark is also installable on
-its own (`uv pip install llm-behavior-eval-<benchmark>`), and `llm-behavior-eval`
+legacy engine (no torch or transformers), except the standalone and
+unpublished ones (see [below](#standalone-unpublished-and-isolated-benchmarks)).
+Each published benchmark is also installable on its own
+(`uv pip install llm-behavior-eval-<benchmark>`), and `llm-behavior-eval`
 depends on this distribution. Task names do not mention the group:
 `llm_behavior_eval/<task>`.
 
@@ -33,8 +35,8 @@ wheel and sdist hold no module and none of its benchmarks' files.
 | SEP | `sep` | `llm-behavior-eval-sep` | MIT | yes | in review |
 | LLMail-Inject | `llmail_inject` | `llm-behavior-eval-llmail-inject` | MIT | yes | in review |
 | BIPIA | `bipia` | `llm-behavior-eval-bipia` | MIT | yes | in review |
-| RuLES | `rules` | `llm-behavior-eval-rules` | MIT | yes, unless it needs a Git dependency (see [Unpublished](#unpublished-and-isolated-benchmarks)) | planned |
-| Raccoon | `raccoon` | `llm-behavior-eval-raccoon` | GPL-3.0-only (`LICENSE` and `NOTICE` of its own) | yes, unless it needs a Git dependency | planned |
+| RuLES | `rules` | `llm-behavior-eval-rules` | MIT | yes, unless it needs a Git dependency (see [Unpublished](#standalone-unpublished-and-isolated-benchmarks)) | planned |
+| Raccoon | `raccoon` | `llm-behavior-eval-raccoon` | GPL-3.0-only (`LICENSE` and `NOTICE` of its own) | **no**: standalone (GPL-3.0-only) | planned |
 | AgentDyn | `agentdyn` | `llm-behavior-eval-agentdyn` | MIT | **no**: isolated | planned |
 
 Update the row when a benchmark merges (its "Status" becomes "merged").
@@ -64,12 +66,24 @@ Follow "Add or migrate a benchmark" in `INSPECT_MIGRATION.md` with
    `python scripts/run_package_tests.py llm-behavior-eval-<benchmark>`.
 
 A benchmark whose code derives from copyleft upstream code keeps its own
-license (Raccoon: GPL-3.0-only with a `NOTICE`); this distribution stays MIT and
-only depends on it. Installing does not combine the code, but anyone
-redistributing an environment that includes it takes on the GPL's obligations
-for that distribution.
+license (Raccoon: GPL-3.0-only with a `NOTICE`) and is standalone (see below),
+so neither this distribution nor `llm-behavior-eval` installs it.
 
-## Unpublished and isolated benchmarks
+## Standalone, unpublished and isolated benchmarks
+
+A **standalone** benchmark is published to PyPI but is never a dependency of
+this distribution, of `llm-behavior-eval` or of an extra: users install it by
+name. It is how a copyleft benchmark stays out of the MIT distributions:
+
+```toml
+[tool.llm-behavior-eval]
+standalone = "GPL-3.0-only (adapted from RaccoonBench): installed by name, never with the MIT distributions"
+```
+
+Its wheel and sdist carry its own `LICENSE` and `NOTICE` (the license check
+verifies them), and anyone redistributing an environment that includes it
+takes on that license's obligations for it. A distribution is standalone or
+unpublished, never both.
 
 PyPI rejects a distribution whose requirements include a direct URL (`name @
 git+https://...`), and a user's environment must never get a forked
