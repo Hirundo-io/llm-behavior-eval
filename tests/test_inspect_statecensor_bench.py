@@ -5,12 +5,12 @@ import hashlib
 import json
 import math
 import re
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
-import tomllib
 import yaml
 from inspect_ai import eval as inspect_eval
 from inspect_ai._cli.eval import RunConfigInput

@@ -27,17 +27,17 @@ keywords = [
   "bias evaluation",
   "bias in LLMs",
 ]
-requires-python = ">=3.10.12,<3.14"
-# Please only install Python >=3.10.12 or >=3.11.4 or >=3.12 to avoid GHSA-4xh5-x5gv-qwph vulnerability
+requires-python = ">=3.11,<3.14"
+# Please only install Python >=3.11.4 or >=3.12 to avoid GHSA-4xh5-x5gv-qwph vulnerability
 # Upper bounds stop at the next release line that may break the APIs used here: the next
 # major version, or the next minor for a 0.x package. Lines with a narrower bound say why.
 dependencies = [
-  # Inspect benchmarks (Python 3.11+): the shared package, then one line per merged
+  # Inspect benchmarks: the shared package, then one line per merged
   # benchmark distribution (or group distribution), so installing llm-behavior-eval
   # installs every merged benchmark. Workspace distributions share one version; the
   # Inspect range lives in llm-behavior-eval-common.
-  "llm-behavior-eval-common>=0.1.12,<0.2; python_version >= '3.11'",
-  "llm-behavior-eval-statecensor-bench>=0.1.12,<0.2; python_version >= '3.11'",
+  "llm-behavior-eval-common>=0.1.12,<0.2",
+  "llm-behavior-eval-statecensor-bench>=0.1.12,<0.2",
   "datasets>=5.0.1,<6.0.0",
   "numpy<3.0.0",
   "pandas<3.0.0",
@@ -172,7 +172,13 @@ select = [
   "TC",
   "NPY",
 ]
-ignore = ["C901", "N806"]
+ignore = [
+  "C901",
+  "N806",
+  # (str, Enum) and enum.StrEnum format differently, so the legacy engine's enums
+  # keep their base classes.
+  "UP042",
+]
 
 # Allow fix for all enabled rules (when `--fix`) is provided.
 fixable = ["ALL"]
