@@ -413,6 +413,18 @@ def test_response_validity_scorer_keeps_tool_call_answers(tmp_path: Path) -> Non
     assert validity(False) == {"valid_response_rate": 0}
 
 
+def test_response_validity_scorer_rejects_no_answers(tmp_path: Path) -> None:
+    # A solver that kept no answers produced no output, as with one answer.
+    task = Task(
+        dataset=[Sample(input="q")],
+        scorer=response_validity_scorer(answers=lambda state: []),
+    )
+    log = run(task, tmp_path)
+    assert eval_metrics(log) == {"valid_response_rate": 0}
+    [score] = sample_scores(log, "response_validity_scorer")
+    assert score.metadata == {"invalid_reasons": ["no_output"], "stop_reasons": []}
+
+
 def test_response_validity_scorer_checks_every_answer(tmp_path: Path) -> None:
     # A solver that generates twice keeps both answers, as SEP's does.
     @solver
