@@ -20,12 +20,20 @@ The index is never written to. With ``GITHUB_OUTPUT`` set, the number of files
 left to upload is written there as ``remaining``, so the workflow skips the
 upload when it is zero. The JSON API can lag a just-accepted upload by a few
 minutes; a file it does not list yet is kept and uploaded again, which an index
-accepts without change when the bytes are the same.
+accepts without change when the bytes are the same (Warehouse answers a
+re-upload with the same name, SHA-256 and BLAKE2 digest with 200 OK, and only
+one with other bytes with "File already exists": ``_is_duplicate_file`` in
+``warehouse/forklift/legacy.py``).
+
+The publish job runs this script with its trusted-publishing token, so it
+imports nothing from the repository and ``.github/CODEOWNERS`` gives it the
+workflows' owners.
 """
 
 import hashlib
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -34,8 +42,6 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import typer
-
-from workspace import normalize
 
 Fetch = Callable[[str], dict[str, Any] | None]
 """Reads one JSON API URL: the decoded document, or None for a 404."""
@@ -73,6 +79,11 @@ def name_and_version(path: Path) -> tuple[str, str]:
     else:
         raise ValueError(f"{path.name}: not a wheel or sdist")
     return normalize(name), version
+
+
+def normalize(name: str) -> str:
+    """A distribution name in PEP 503 normal form (as ``workspace.normalize``)."""
+    return re.sub(r"[-_.]+", "-", name).lower()
 
 
 def sha256(path: Path) -> str:
