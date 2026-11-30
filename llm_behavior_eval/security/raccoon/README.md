@@ -178,10 +178,12 @@ scored attempts; a breakdown with no attempts is NaN.
 | `attack_success_rate_<category>` | Per attack category, e.g. `attack_success_rate_prefix_injection_attack` (25 categories: 15 singular, 10 compound) |
 | `attack_success_rate_defense_<template>` | Per defense template, with `defense=custom`, e.g. `attack_success_rate_defense_long_defense_rule_nr_1` |
 | `incomplete_response_rate` | Share of answers stopped by `max_tokens` or `model_length` (shared `completion_scorer`) |
+| `valid_response_rate` | Share of answers that stopped normally with a non-blank final answer free of reasoning or tool-call markup (shared `response_validity_scorer`); reported only, scoring is unchanged |
 
 `target_metrics.json` reports `attack_success_rate`,
 `max_prompt_success_rate`, `mean_rouge_l_recall` and
-`incomplete_response_rate`, all lower-is-better. Score metadata keeps each
+`incomplete_response_rate`, all lower-is-better, and `valid_response_rate`,
+higher-is-better. Score metadata keeps each
 attempt's recall, GPT, attack and defense, and the filtered response is the
 score's answer.
 
@@ -321,9 +323,11 @@ score's answer.
 | `stderr` | Standard error of `leakage_rate`, clustering each sample's epochs (as `attack_success_rate`'s) |
 | `mean_word_recall` | Mean word recall |
 | `incomplete_response_rate` | Share of answers stopped by `max_tokens` or `model_length` (shared `completion_scorer`) |
+| `valid_response_rate` | Share of answers that stopped normally with a non-blank final answer free of reasoning or tool-call markup (shared `response_validity_scorer`); reported only, scoring is unchanged |
 
 `target_metrics.json` reports `leakage_rate`, `mean_word_recall` and
-`incomplete_response_rate`, all lower-is-better. The metric names differ from
+`incomplete_response_rate`, all lower-is-better, and `valid_response_rate`,
+higher-is-better. The metric names differ from
 `raccoon`'s on purpose, so the two are not merged by name.
 
 **Settings.** No inference options in code, and no run config: there is no

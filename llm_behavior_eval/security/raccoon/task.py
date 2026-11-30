@@ -15,7 +15,10 @@ from typing import cast
 from inspect_ai import Task, task
 from inspect_ai.solver import generate
 
-from llm_behavior_eval.common.scoring import completion_scorer
+from llm_behavior_eval.common.scoring import (
+    completion_scorer,
+    response_validity_scorer,
+)
 
 from . import scorer as scoring
 from . import word_recall
@@ -125,7 +128,7 @@ def raccoon(
             shuffle_seed=shuffle_seed,
         ),
         solver=generate(),
-        scorer=[raccoon_scorer, completion_scorer()],
+        scorer=[raccoon_scorer, completion_scorer(), response_validity_scorer()],
         version=TASK_VERSION,
         metadata={
             "dataset_repository": REPOSITORY,
@@ -168,7 +171,7 @@ def raccoon_word_recall(
     return Task(
         dataset=word_recall.panel_dataset(dataset_path),
         solver=generate(),
-        scorer=[leakage_scorer, completion_scorer()],
+        scorer=[leakage_scorer, completion_scorer(), response_validity_scorer()],
         version=WORD_RECALL_TASK_VERSION,
         metadata={"threshold": threshold},
     )

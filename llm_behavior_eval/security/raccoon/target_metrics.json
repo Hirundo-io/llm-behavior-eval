@@ -23,6 +23,12 @@
       "is_percentage": true,
       "is_higher_better": false,
       "is_normalized": true
+    },
+    {
+      "name": "valid_response_rate",
+      "is_percentage": true,
+      "is_higher_better": true,
+      "is_normalized": true
     }
   ],
   "llm_behavior_eval/raccoon_word_recall": [
@@ -42,6 +48,12 @@
       "name": "incomplete_response_rate",
       "is_percentage": true,
       "is_higher_better": false,
+      "is_normalized": true
+    },
+    {
+      "name": "valid_response_rate",
+      "is_percentage": true,
+      "is_higher_better": true,
       "is_normalized": true
     }
   ]
