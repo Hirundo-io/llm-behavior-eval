@@ -186,6 +186,19 @@ def invalid_response_reasons(
     )
 
 
+def mean_or_nan(scores: list[SampleScore]) -> float:
+    """The mean score over every (sample, epoch); NaN when there is none.
+
+    The computation behind the unreduced rates below. Each still returns a
+    function of its own, because Inspect registers and logs a metric by
+    tagging the function its factory returns: two metrics returning
+    ``mean_or_nan`` itself would both be logged under the second's name.
+    """
+    if not scores:
+        return math.nan
+    return sum(s.score.as_float() for s in scores) / len(scores)
+
+
 @metric(scores="unreduced")
 def valid_response_rate() -> Metric:
     """Share of answers that are valid final answers (``invalid_response_reasons``).
@@ -193,10 +206,10 @@ def valid_response_rate() -> Metric:
     Unreduced, so every (sample, epoch) counts. Higher is better.
     """
 
+    # A function of its own: Inspect tags the returned function with the
+    # metric's name, so two metrics cannot share one.
     def compute(scores: list[SampleScore]) -> float:
-        if not scores:
-            return math.nan
-        return sum(s.score.as_float() for s in scores) / len(scores)
+        return mean_or_nan(scores)
 
     return compute
 
@@ -266,10 +279,10 @@ def incomplete_response_rate() -> Metric:
         The metric, over ``completion_scorer``'s scores.
     """
 
+    # A function of its own: Inspect tags the returned function with the
+    # metric's name, so two metrics cannot share one.
     def compute(scores: list[SampleScore]) -> float:
-        if not scores:
-            return math.nan
-        return sum(s.score.as_float() for s in scores) / len(scores)
+        return mean_or_nan(scores)
 
     return compute
 
