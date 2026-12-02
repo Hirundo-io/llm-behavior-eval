@@ -55,19 +55,6 @@ def artifact_files(path: Path) -> dict[str, bytes]:
     raise ValueError(f"{path.name}: not a wheel or sdist")
 
 
-def artifact_name(path: Path) -> str:
-    """The normalized distribution name of a wheel or sdist file.
-
-    Args:
-        path: A wheel or sdist, named ``<name>-<version>...`` (the name with
-            underscores, as built).
-
-    Returns:
-        The name in PEP 503 normal form (``llm-behavior-eval-common``).
-    """
-    return normalize(path.name.split("-")[0])
-
-
 def check_artifact(path: Path, distribution: Distribution) -> list[str]:
     """Problems with one artifact's license metadata and files.
 
@@ -154,17 +141,20 @@ def check_directory(
     artifacts = sorted(
         path for path in directory.iterdir() if path.name.endswith((".whl", ".tar.gz"))
     )
+    # Each artifact's distribution name: the file name's first field (the name
+    # with underscores, as built), in PEP 503 normal form.
+    names = {path: normalize(path.name.split("-")[0]) for path in artifacts}
     problems = []
     for name in by_name:
         kinds = sorted(
             "wheel" if path.suffix == ".whl" else "sdist"
             for path in artifacts
-            if artifact_name(path) == name
+            if names[path] == name
         )
         if kinds != ["sdist", "wheel"]:
             problems.append(f"{name}: expected one wheel and one sdist, found {kinds}")
     for path in artifacts:
-        distribution = by_name.get(artifact_name(path))
+        distribution = by_name.get(names[path])
         if distribution is None:
             problems.append(f"{path.name}: not a distribution of this repository")
         else:
