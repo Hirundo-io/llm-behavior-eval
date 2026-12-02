@@ -66,31 +66,6 @@ def is_saved_dataset(path: str) -> bool:
     )
 
 
-def check_unsaved_folder(path: str) -> None:
-    """Reject a data folder that ``datasets.load_dataset`` would misread.
-
-    ``load_dataset`` refuses any folder holding a ``state.json`` and points to
-    ``load_from_disk``, which cannot read it either unless the folder is a
-    complete ``save_to_disk`` snapshot (see ``is_saved_dataset``).
-
-    Args:
-        path: The local data folder ``load_dataset`` would read; it is checked
-            for a ``state.json`` file.
-
-    Raises:
-        ValueError: ``path`` is a folder with a ``state.json`` that is not a
-            ``save_to_disk`` folder.
-    """
-    if (Path(path) / "state.json").is_file():
-        raise ValueError(
-            f"{path} holds a state.json but is not a save_to_disk folder (it "
-            "has no dataset_info.json). datasets reserves that file name for "
-            "save_to_disk folders and will not load this folder's data files: "
-            "rename or remove state.json, or pass a folder written by "
-            "Dataset.save_to_disk."
-        )
-
-
 def load_saved_dataset(
     path: str,
     *,
@@ -190,7 +165,17 @@ def load_dataset(
             shuffle=shuffle,
             token=dataset_token(),
         )
-    check_unsaved_folder(path)
+    if (Path(path) / "state.json").is_file():
+        # load_dataset refuses a folder holding a state.json and points to
+        # load_from_disk, which cannot read it either unless it is a complete
+        # save_to_disk snapshot (is_saved_dataset, checked above).
+        raise ValueError(
+            f"{path} holds a state.json but is not a save_to_disk folder (it "
+            "has no dataset_info.json). datasets reserves that file name for "
+            "save_to_disk folders and will not load this folder's data files: "
+            "rename or remove state.json, or pass a folder written by "
+            "Dataset.save_to_disk."
+        )
     # Inspect's split cache is keyed on the path and arguments, not the
     # contents: with it, a file replaced at the same path would be served stale.
     return hf_dataset(
