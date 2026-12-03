@@ -63,7 +63,7 @@ from llm_behavior_eval.common.target_metrics import (
     missing_target_metrics,
 )
 
-from inspect_helpers import (
+from inspect_test_helpers import (
     assert_grader_required,
     eval_metrics,
     mock_grader,

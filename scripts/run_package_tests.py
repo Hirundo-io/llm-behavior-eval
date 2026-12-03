@@ -4,9 +4,11 @@ For every workspace member with tests (``tests/test_inspect_<leaf>.py``, see
 ``workspace.benchmark_test_files``), runs::
 
     uv run --isolated --no-editable --package <distribution> --with pytest \
-        pytest <its test files>
+        --with openai pytest <its test files>
 
-That environment holds the distribution, its declared dependencies and pytest:
+That environment holds the distribution, its declared dependencies, pytest and
+``openai`` (the tests use Inspect's OpenAI-compatible providers, which a user
+installs separately):
 no legacy engine (torch, transformers) and no other benchmark, so a missing
 dependency fails here. ``--no-editable`` installs the workspace members as
 wheels, as users get them; Inspect then namespaces their tasks as
@@ -55,6 +57,10 @@ def command(
         distribution,
         "--with",
         "pytest",
+        # The tests use Inspect's OpenAI-compatible providers, which need it; the
+        # distributions leave it to the user.
+        "--with",
+        "openai",
         "pytest",
         *tests,
         *pytest_args,

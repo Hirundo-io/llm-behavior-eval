@@ -113,6 +113,6 @@ distribution name `agentdojo`, which conflicts with stock AgentDojo. If another
 workspace member ever requires stock `agentdojo`, also declare the two members
 as conflicting in the root `pyproject.toml`
 (`[tool.uv] conflicts = [[{ package = "llm-behavior-eval-agentdyn" }, { package = "<other>" }]]`)
-and leave AgentDyn out of the dev group. If RuLES or Raccoon keeps a direct Git
-dependency on its upstream code (as the hirundo-safety adapters do), it is
-unpublished the same way until that code is on PyPI.
+and leave AgentDyn out of the dev group. A benchmark that needs a direct Git
+dependency on its upstream code is unpublished the same way until that code is
+on PyPI.
