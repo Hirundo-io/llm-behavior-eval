@@ -75,7 +75,7 @@ from llm_behavior_eval.security.llmail_inject.task import (
     llmail_inject_prepared,
 )
 
-from inspect_helpers import (
+from inspect_test_helpers import (
     assert_no_credentials_logged,
     eval_metrics,
     message_text,
