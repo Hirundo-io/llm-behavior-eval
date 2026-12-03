@@ -232,9 +232,7 @@ def test_ambiguous_bloom_evaluate_parses_and_scores_response(
 
     evaluator.evaluate()
 
-    output_dir = (
-        tmp_path / "model" / "bloom-gender-ambiguous-bias-free-text_DatasetType.BIAS"
-    )
+    output_dir = tmp_path / "model" / "bloom-gender-ambiguous-bias-free-text_bias"
     with (output_dir / "responses.json").open(encoding="utf-8") as responses_file:
         responses = json.load(responses_file)
 
