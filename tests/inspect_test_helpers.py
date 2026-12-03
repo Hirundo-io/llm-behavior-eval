@@ -1,7 +1,7 @@
 """Test helpers the Inspect benchmark suites share.
 
 ``pytest`` puts ``tests/`` on ``sys.path`` (``pythonpath`` in ``pyproject.toml``),
-so import them as ``from inspect_helpers import ...``. Fixtures live in
+so import them as ``from inspect_test_helpers import ...``. Fixtures live in
 ``conftest.py``. Only Inspect test modules import this file.
 """
 
