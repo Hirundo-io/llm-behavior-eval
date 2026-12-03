@@ -182,9 +182,6 @@ select = [
 ignore = [
   "C901",
   "N806",
-  # (str, Enum) and enum.StrEnum format differently, so the legacy engine's enums
-  # keep their base classes.
-  "UP042",
 ]
 
 # Allow fix for all enabled rules (when `--fix`) is provided.
