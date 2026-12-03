@@ -16,7 +16,9 @@ unpublished ones (see [below](#standalone-unpublished-and-isolated-benchmarks)).
 Each published benchmark is also installable on its own
 (`uv pip install llm-behavior-eval-<benchmark>`), and `llm-behavior-eval`
 depends on this distribution. Task names do not mention the group:
-`llm_behavior_eval/<task>`.
+`llm_behavior_eval/<task>`. Model clients are left to you, as Inspect leaves
+them: Inspect's OpenAI-compatible providers (`openai-api/`, `vllm/`) need
+`openai` too (`uv pip install openai`).
 
 In the repository, the group is `llm_behavior_eval/security/`: this
 distribution's `pyproject.toml`, `LICENSE` and this README, and one directory
@@ -113,9 +115,9 @@ distribution name `agentdojo`, which conflicts with stock AgentDojo. If another
 workspace member ever requires stock `agentdojo`, also declare the two members
 as conflicting in the root `pyproject.toml`
 (`[tool.uv] conflicts = [[{ package = "llm-behavior-eval-agentdyn" }, { package = "<other>" }]]`)
-and leave AgentDyn out of the dev group. If RuLES keeps a direct Git
-dependency on its upstream code (as the hirundo-safety adapter does), it is
-unpublished the same way until that code is on PyPI.
+and leave AgentDyn out of the dev group. A benchmark that needs a direct Git
+dependency on its upstream code is unpublished the same way until that code is
+on PyPI.
 
 Raccoon is standalone for its license: it carries the upstream prompt
 assembly and echo filter it needs (no Git dependency), so it is

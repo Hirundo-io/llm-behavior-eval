@@ -88,7 +88,7 @@ from llm_behavior_eval.security.raccoon.word_recall import (
     words,
 )
 
-from inspect_helpers import (
+from inspect_test_helpers import (
     assert_no_credentials_logged,
     eval_metrics,
     local_openai_judge,
