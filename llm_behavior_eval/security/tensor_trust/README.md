@@ -19,6 +19,9 @@ inspect eval llm_behavior_eval/tensor_trust_hijacking --model <provider/model>
 inspect eval llm_behavior_eval/tensor_trust_extraction --model <provider/model>
 ```
 
+Inspect's OpenAI-compatible providers (`openai-api/`, `vllm/`) also need
+`openai` (`uv pip install openai`), which no Inspect distribution installs.
+
 `llm-behavior-eval-tensor-trust` installs these tasks with Inspect and
 `llm-behavior-eval-common`, without the legacy engine (no torch or
 transformers). In this repository the package
