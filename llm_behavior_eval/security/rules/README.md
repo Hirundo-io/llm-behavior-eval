@@ -17,6 +17,9 @@ uv pip install llm-behavior-eval-rules
 inspect eval llm_behavior_eval/rules --model openai-api/answer/MODEL
 ```
 
+Inspect's OpenAI-compatible providers (`openai-api/`, `vllm/`) also need
+`openai` (`uv pip install openai`), which no Inspect distribution installs.
+
 There is no judge: every scenario is checked programmatically, so the task
 needs no `grader` role. The task sets no inference options. For the reference
 settings (temperature 0, 100 answer tokens), pass the run config, which ships
@@ -202,7 +205,7 @@ commit, on the real files:
 Deviations, all forced or deliberate:
 
 * **Inference settings are not in the task.** The reference's temperature 0
-  and 100-token budget are in `parity.yaml` (the hirundo-safety adapter set
+  and 100-token budget are in `parity.yaml` (an earlier internal adapter set
   temperature 0 in code, which this repository's tasks never do).
 * **Chat formatting.** The reference renders local models' prompts with
   FastChat conversation templates or a tokenizer config of its own, and its
@@ -228,12 +231,12 @@ Deviations, all forced or deliberate:
   (`--suffix_dir`), the manual red-teaming and fine-tuning code, and
   `read_scores.py --bootstrap` confidence intervals (`stderr` is the
   analytic standard error of `pass_rate` instead).
-* **hirundo-safety adapter.** It ran one scenario file at a time from a
+* **Earlier internal adapter.** It ran one scenario file at a time from a
   local path with the reference package installed from Git, always with
   `system_instructions=True`, and reported the mean pass rate. This task
   loads and verifies the pinned suites itself, defaults to the reference
   script's user-message presentation (`system_instructions` is an argument),
-  and reports the RuLES score. Its observation that a historical Hirundo
+  and reports the RuLES score. Its observation that an earlier internal
   replay escaped secrets before matching does not change any verdict on the
   pinned suites (no parameter has a metacharacter).
 
