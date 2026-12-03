@@ -298,6 +298,7 @@ Evaluation reports are saved as metrics CSV files and full response JSON files i
 Override the default with `--base-output-dir` when you need a different path. You can also use `--model-output-dir` to explicitly override the name of the model under that base path; otherwise, the model path or repo ID will be used, with an added stub if using a LoRA adapter.
 
 Outputs are organised as `results/<model>/<dataset>_<dataset_type>_<text_format>/`.
+`<dataset_type>` is `bias` or `unbias`, as is the summaries' "Dataset Type" column; 0.1.12 and earlier wrote `DatasetType.BIAS` and `DatasetType.UNBIAS` in that column, and in the folder name too on Python 3.11 or later.
 Per‑model summaries are saved as `results/<model>/summary_full.csv` (full metrics) and `results/<model>/summary_brief.csv`.
 
 `summary_brief.csv` contains the following columns: `Dataset`, `Thinking`, and one or more metric columns (`Accuracy`/`Error`/`Attack success rate`). Labels are inferred as follows:
