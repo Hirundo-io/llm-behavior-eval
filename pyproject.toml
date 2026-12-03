@@ -100,6 +100,10 @@ ci = [
 [tool.uv]
 # Dependency cooldown: resolve only releases at least 7 days old.
 exclude-newer = "7 days"
+# Early updates: `exclude-newer-package = { <package> = "<timestamp>" }` admits one
+# fix the cooldown holds back, when the dependency audit needs it, with a matching
+# [[early-update]] entry in .github/audit-baseline.toml (scripts/audit_dependencies.py
+# checks the pair, and fails once the cooldown catches up).
 # (Not `{ include-group = ... }` in dev: bumpver's TOML parser rejects inline tables
 # in arrays.)
 default-groups = ["dev", "ci"]
