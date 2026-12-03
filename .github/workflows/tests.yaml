@@ -90,6 +90,9 @@ jobs:
     # The artifact checks again on Python 3.11, the version the release workflows
     # build with; the jobs above run on the newest Python pyproject.toml allows.
     runs-on: blacksmith-2vcpu-ubuntu-2404
+    # A run takes a few minutes; a stalled download would otherwise hold the job for
+    # GitHub's 6-hour default.
+    timeout-minutes: 30
     env:
       # uv build and uv run use this Python, not another one on the runner.
       UV_PYTHON: "3.11"
