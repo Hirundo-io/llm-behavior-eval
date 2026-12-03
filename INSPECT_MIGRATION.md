@@ -1,10 +1,9 @@
 # Inspect benchmarks
 
 Inspect benchmarks run on [Inspect AI](https://inspect.aisi.org.uk/) alongside
-the legacy engine, which stays unchanged. Inspect is required at
-`>=0.3.289,<0.4` (0.3.289 is the version hirundo-core pins; `<0.4` because a
-0.x minor release may change its APIs); it needs Python 3.11+, which every
-distribution here requires.
+the legacy engine, which stays unchanged. They need Inspect 0.3.289 or later
+(the first release that works with agent-client-protocol 1.x) and Python 3.11
+or later, which every distribution here requires.
 
 Each Inspect benchmark is its own distribution (see [Packaging](#packaging)).
 In a checkout, `uv sync` installs the whole workspace editable; a user installs
@@ -76,7 +75,7 @@ of several distributions that share one import package, `llm_behavior_eval`:
 | Distribution | Directory | Ships | Depends on |
 | --- | --- | --- | --- |
 | `llm-behavior-eval` | `.` (workspace root) | the legacy engine: `llm_behavior_eval/__init__.py`, `evaluate.py`, `evaluation_utils/` … (unchanged) | the legacy stack (torch, transformers…), `llm-behavior-eval-common` and every merged benchmark (or group) distribution |
-| `llm-behavior-eval-common` | `llm_behavior_eval/common/` | `llm_behavior_eval.common` | Inspect, `inspect-evals-utils`, `openai`, `datasets` |
+| `llm-behavior-eval-common` | `llm_behavior_eval/common/` | `llm_behavior_eval.common` | Inspect, `inspect-evals-utils`, `datasets` |
 | `llm-behavior-eval-<benchmark>` | `llm_behavior_eval/[<group>/]<benchmark>/` | `llm_behavior_eval.[<group>.]<benchmark>` | `llm-behavior-eval-common` and the benchmark's own libraries |
 
 Each benchmark distribution's (and the shared package's) `pyproject.toml` lives inside its own package
@@ -188,8 +187,14 @@ for benchmarks any more).
   bound when a benchmark needs something new in `common`.
 * Benchmark and common distributions never depend on `llm-behavior-eval`,
   torch, transformers, vllm or accelerate (`tests/test_packaging.py` checks).
-* `requires-python = ">=3.11,<3.14"` for every distribution, the root
-  included (Inspect needs 3.11), so `uv.lock` covers Python 3.11–3.13.
+* Model clients are left to the user, as Inspect leaves them: Inspect's
+  OpenAI-compatible providers (`openai-api/`, `vllm/`) need `openai`, which
+  no Inspect distribution installs. The dev group and the light test
+  environments add it.
+* `requires-python = ">=3.11"` for every distribution, the root
+  included (Inspect needs 3.11), with no upper bound: `uv.lock` resolves for
+  every Python from 3.11 on. CI runs the full suite on 3.13, the artifact checks
+  on 3.11 and every distribution's own tests on 3.14.
 * `llm-behavior-eval` lists `llm-behavior-eval-common` and every merged
   benchmark (or its group distribution) in `[project] dependencies`, so
   installing it installs every merged benchmark.
@@ -256,7 +261,7 @@ the distribution's.
    license = "MIT"                 # or the SPDX expression upstream terms require
    license-files = ["LICENSE"]     # plus "NOTICE" when there is one
    authors = [{ name = "Hirundo", email = "dev@hirundo.io" }]
-   requires-python = ">=3.11,<3.14"
+   requires-python = ">=3.11"
    # Upper bounds stop at the next release line that may break the APIs used here: the next
    # major version, or the next minor for a 0.x package. Lines with a narrower bound say why.
    dependencies = [
@@ -337,7 +342,7 @@ dependency: benchmarks may use it directly, for example `create_stable_id` and
 
 `tests/conftest.py` provides `hf_dataset_cache` (Inspect's split cache in
 `tmp_path`) and `hub` (serves rows as the Hub dataset, recording the
-`load_dataset` calls). `tests/inspect_helpers.py` holds the helpers both
+`load_dataset` calls). `tests/inspect_test_helpers.py` holds the helpers both
 benchmark suites use: `eval_metrics`, `sample_scores`, `reduced_metrics`,
 `mock_grader`, `assert_grader_required`, `assert_no_credentials_logged`,
 `local_openai_judge` and `message_text` (a loopback OpenAI-compatible endpoint
@@ -355,7 +360,7 @@ distribution's **light environment** (no legacy engine, no other benchmark):
 uv run python scripts/run_package_tests.py <dist>    # every workspace member without arguments
 # which runs, for each distribution with tests/test_inspect_<leaf>.py files:
 uv run --isolated --no-editable --locked --package <dist> --with pytest \
-  pytest tests/test_inspect_<benchmark>.py
+  --with openai pytest tests/test_inspect_<benchmark>.py
 ```
 
 `--isolated` uses a throwaway environment (the workspace `.venv` stays as it
