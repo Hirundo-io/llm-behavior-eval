@@ -77,6 +77,7 @@ of several distributions that share one import package, `llm_behavior_eval`:
 | `llm-behavior-eval` | `.` (workspace root) | the legacy engine: `llm_behavior_eval/__init__.py`, `evaluate.py`, `evaluation_utils/` … (unchanged, except that its enums are `StrEnum`s) | the legacy stack (torch, transformers…), `llm-behavior-eval-common` and every merged benchmark (or group) distribution |
 | `llm-behavior-eval-common` | `llm_behavior_eval/common/` | `llm_behavior_eval.common` | Inspect, `inspect-evals-utils`, `datasets` |
 | `llm-behavior-eval-<benchmark>` | `llm_behavior_eval/[<group>/]<benchmark>/` | `llm_behavior_eval.[<group>.]<benchmark>` | `llm-behavior-eval-common` and the benchmark's own libraries |
+| `llm-behavior-eval-<group>` | `llm_behavior_eval/<group>/` | nothing (a metapackage) | `llm-behavior-eval-common` and every published benchmark of the group |
 
 Each benchmark distribution's (and the shared package's) `pyproject.toml` lives inside its own package
 directory, in place under the legacy package, so the import paths and task
@@ -90,6 +91,7 @@ llm_behavior_eval/
     pyproject.toml  LICENSE  README.md
     __init__.py  dataset.py  scoring.py  target_metrics.py
   <group>/                           a group of benchmarks: no __init__.py (its README lists them)
+    pyproject.toml  LICENSE  README.md      llm-behavior-eval-<group>, if the group has one
     <benchmark>/                     llm-behavior-eval-<benchmark>
       pyproject.toml  LICENSE  [NOTICE]
       __init__.py  task.py …  README.md  target_metrics.json
@@ -198,9 +200,10 @@ for benchmarks any more).
   is installed from its wheel with the index's newest releases (behind the
   `exclude-newer` cooldown) rather than `uv.lock`'s versions, which serve the
   legacy engine too and include pins with no 3.15 wheels (`pandas` below 3).
-* `llm-behavior-eval` lists `llm-behavior-eval-common` and every merged
-  benchmark (or its group distribution) in `[project] dependencies`, so
-  installing it installs every merged benchmark.
+* `llm-behavior-eval` lists `llm-behavior-eval-common`, every merged ungrouped
+  benchmark and every group distribution (`llm-behavior-eval-security`) in
+  `[project] dependencies`, so installing it installs every merged published
+  benchmark.
 
 ## Benchmark layout
 
@@ -227,6 +230,35 @@ benchmark is ungrouped (`llm_behavior_eval/<benchmark>/`,
 `llm_behavior_eval.<benchmark>`) unless its ticket names a group. A group
 directory has no `__init__.py` (several distributions share it); its
 `README.md` lists the group's benchmarks and any group-specific steps.
+
+A group may have a **group distribution**, `llm-behavior-eval-<group>`, whose
+project directory is the group directory itself: `pyproject.toml` (with
+`[tool.setuptools] packages = []` and `py-modules = []`: no modules, and no
+discovery of the benchmark directories below it), `LICENSE` and the group
+`README.md` as its description. Each benchmark's directory is a workspace
+member nested in the group's; the group's wheel and sdist hold none of their
+files. It depends on `llm-behavior-eval-common` and on every published
+benchmark of the group, so `uv pip install llm-behavior-eval-<group>` installs the
+group; `llm-behavior-eval` depends on the group distribution rather than on its
+benchmarks. The `security` group has one, `llm-behavior-eval-security`; its
+README, `llm_behavior_eval/security/README.md`, has the steps to **add a
+security benchmark**, the list of security benchmarks, and the policy for
+unpublished and isolated benchmarks.
+
+**Unpublished benchmarks.** A distribution that PyPI would reject (a direct
+Git dependency) or that must never be installed implicitly (one that replaces
+a distribution of the same name, such as AgentDyn's `agentdojo` fork) sets
+`[tool.llm-behavior-eval] unpublished = "<reason>"` in its `pyproject.toml`.
+It stays a workspace member with its own tests, but no distribution depends on
+it (not the root, not a group, not through an extra), and the release workflow
+leaves it out (`uv run python scripts/workspace.py --unpublished`).
+
+**Standalone benchmarks.** A distribution published to PyPI that the MIT
+distributions must not pull in (a copyleft license, such as Raccoon's
+GPL-3.0-only) sets `[tool.llm-behavior-eval] standalone = "<reason>"`
+instead. It is released like any other, but, as for an unpublished one, no
+distribution depends on it: users install it by name. A distribution is
+unpublished or standalone, never both.
 
 ## Add or migrate a benchmark
 
@@ -305,9 +337,10 @@ the distribution's.
    * `[tool.uv.sources]`: `<dist> = { workspace = true }`;
    * `[dependency-groups] dev`: `"<dist>"`;
    * `[project] dependencies`: `"<dist>>=<the root version>,<0.2"`
-     unless its group has a group distribution (`llm_behavior_eval/<group>/pyproject.toml`):
-     then add it to that distribution's dependencies instead (see the group's
-     README).
+     unless its group has a group distribution (`llm_behavior_eval/<group>/pyproject.toml`,
+     for example `security`): then add `"<dist>>=<the root version>,<0.2",` to
+     that distribution's `dependencies` instead, sorted by name (see the group's
+     README). An unpublished or standalone benchmark is in neither.
    Then run `uv lock`.
 5. **Upstream pins.** For every upstream commit the code pins (a dataset or
    reference code), add an entry to `.github/upstream-revisions.env` (see
@@ -424,12 +457,15 @@ sources and builds two distributions to check them too.
   benchmark distribution's (and the shared package's) tests in its light environment
   (`scripts/run_package_tests.py`); `uv build --all-packages`, `twine check
   --strict`, the license check, and the install matrix
-  (`scripts/check_installs.py`). These run on Python 3.13. The
+  (`scripts/check_installs.py`, ungrouped and with `--group security`, which
+  nests the synthetic benchmark in `llm_behavior_eval/security/` and also
+  installs `llm-behavior-eval-security`). These run on Python 3.13. The
   `newest-python` job runs each distribution's tests again on Python 3.15,
   installed from its wheel against the package index
   (`scripts/run_package_tests.py --wheels dist --python 3.15`), and the
   `release-python` job repeats the artifact checks (build, `twine check`,
-  licenses, install matrix) on Python 3.11, the release workflows' version.
+  licenses, both install matrices) on Python 3.11, the release workflows'
+  version.
 * `pyrefly.yaml` runs the locked pyrefly; `ruff.yaml` is unchanged.
 * `vulnerability-scan.yaml`: a blocking audit of every package in `uv.lock`
   against OSV (`scripts/audit_dependencies.py`, running `uv audit`), which
@@ -457,9 +493,9 @@ sources and builds two distributions to check them too.
   repository, the `RENOVATE_APP_ID` variable, and an Actions environment named
   `renovate`, restricted to the default branch and with no required reviewer,
   holding the App's private key as `RENOVATE_APP_PRIVATE_KEY`.
-* `deploy_to_pypi.yaml` builds and publishes every distribution; each needs
-  its own PyPI project with this workflow as a trusted publisher before its
-  first release.
+* `deploy_to_pypi.yaml` builds and publishes every distribution except the
+  unpublished ones; each needs its own PyPI project with this workflow as a
+  trusted publisher before its first release.
 * The release workflows (`create-release.yaml`, `deploy_to_pypi.yaml`) run on
   Python 3.11 (its newest patch release), the lowest minor version the whole
   workspace supports. Their checkouts
@@ -467,8 +503,9 @@ sources and builds two distributions to check them too.
   (the release-branch push; the tag lookup and tag push) pass it, for that
   command only, so build and publish steps never see a write credential.
 * `deploy_to_pypi.yaml` checks out the pull request's merge commit; its
-  `build` job builds every distribution, runs `twine check` and the license
-  check, and uploads `dist/` as a run artifact. Its `publish` job downloads
+  `build` job builds every distribution, leaves out the unpublished ones, runs
+  `twine check` and the license check on what remains, and uploads `dist/` as
+  a run artifact. Its `publish` job downloads
   that artifact, checks it against the index, and only then tags the commit
   and publishes. A rerun finding the tag already pushed continues only when
   the tag names the same commit.

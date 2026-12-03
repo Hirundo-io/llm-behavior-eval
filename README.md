@@ -351,7 +351,7 @@ transformers):
 
 ```sh
 uv venv .venv && source .venv/bin/activate
-uv pip install llm-behavior-eval-<benchmark>
+uv pip install llm-behavior-eval-<benchmark>   # or llm-behavior-eval-security for every security benchmark
 inspect eval llm_behavior_eval/<benchmark> --model <provider/model> --model-role grader=<provider/judge>
 ```
 
