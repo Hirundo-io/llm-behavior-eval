@@ -2,6 +2,8 @@
 
 import datetime
 import json
+import re
+import tomllib
 
 import pytest
 
@@ -97,3 +99,120 @@ def test_a_baselined_advisory_at_another_version_is_new() -> None:
     assert [(f.package, f.version, f.id) for f in new] == [("pkg", "1.1", "GHSA-1")]
     assert expired == []
     assert [e.id for e in unused] == ["GHSA-1"]
+
+
+# Early updates: [tool.uv] exclude-newer-package overrides for a fixed release
+# the cooldown would otherwise hold back.
+
+NOW = datetime.datetime(2026, 12, 2, 12, tzinfo=datetime.UTC)
+WEEK = datetime.timedelta(days=7)
+CUTOFF = "2026-11-26T10:00:00Z"
+
+
+def early(package: str = "semver", cutoff: str = CUTOFF, **fields: str) -> str:
+    values = {"version": "3.1.3", "advisory": "GHSA-1", "reason": "why"} | fields
+    return (
+        f'[[early-update]]\npackage = "{package}"\nversion = "{values["version"]}"\n'
+        f'advisory = "{values["advisory"]}"\ncutoff = {cutoff}\n'
+        f'reason = "{values["reason"]}"\n'
+    )
+
+
+def check(text: str, overrides: dict, locked: dict | None = None) -> list[str]:
+    return audit.check_early_updates(
+        audit.parse_early_updates(text),
+        overrides,
+        {"semver": {"3.1.3"}} if locked is None else locked,
+        WEEK,
+        NOW,
+    )
+
+
+def test_a_matching_early_update_passes() -> None:
+    assert check(early(), {"semver": CUTOFF}) == []
+    # Nothing to check without overrides.
+    assert check("", {}) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "overrides", "locked", "message"),
+    [
+        ("", {"semver": CUTOFF}, None, "has no \\[\\[early-update\\]\\] entry"),
+        (early(), {}, None, "has no \\[tool.uv\\] exclude-newer-package"),
+        (early(), {"semver": "30 days"}, None, "as a timestamp"),
+        (early(), {"semver": False}, None, "as a timestamp"),
+        (early(), {"semver": "2026-11-27T00:00:00Z"}, None, "differs from"),
+        (early(), {"semver": CUTOFF}, {"semver": {"3.2.0"}}, "not exactly 3.1.3"),
+        (
+            early(cutoff="2026-11-20T00:00:00Z"),
+            {"semver": "2026-11-20T00:00:00Z"},
+            None,
+            "now admits .* remove the override",
+        ),
+    ],
+)
+def test_early_update_problems(
+    text: str, overrides: dict, locked: dict | None, message: str
+) -> None:
+    [problem] = check(text, overrides, locked)
+    assert re.search(message, problem), problem
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        (early().replace('reason = "why"\n', ""), "needs"),
+        (early(cutoff='"2026-11-26T10:00:00Z"'), "offset date-time"),
+        (early(cutoff="2026-11-26T10:00:00"), "offset date-time"),
+        (early(reason=""), "non-empty"),
+        (early() + early(package="Semver"), "is repeated"),
+    ],
+)
+def test_early_update_entry_errors(text: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        audit.parse_early_updates(text)
+
+
+def fake_osv(listed: str, affected: set[str]):
+    def osv(path: str, payload: dict | None = None) -> dict:
+        if path.startswith("vulns/"):
+            return {
+                "id": "GHSA-1",
+                "aliases": ["CVE-1"],
+                "affected": [{"package": {"name": listed, "ecosystem": "PyPI"}}],
+            }
+        assert payload is not None
+        hit = payload["version"] in affected
+        return {"vulns": [{"id": "PYSEC-9", "aliases": ["GHSA-1"]}] if hit else []}
+
+    return osv
+
+
+def test_the_early_update_must_be_the_fix() -> None:
+    entries = audit.parse_early_updates(early())
+    assert audit.check_fixes(entries, fake_osv("semver", {"3.1.1"})) == []
+    [affected] = audit.check_fixes(entries, fake_osv("semver", {"3.1.3"}))
+    assert "as affected" in affected
+    [unlisted] = audit.check_fixes(entries, fake_osv("other", set()))
+    assert "does not list it for semver" in unlisted
+
+
+def test_cooldown() -> None:
+    assert audit.cooldown({"exclude-newer": "7 days"}) == WEEK
+    with pytest.raises(ValueError, match="exclude-newer"):
+        audit.cooldown({"exclude-newer": "P7D"})
+
+
+def test_the_repository_early_updates_are_consistent() -> None:
+    # Offline: the overrides and entries match; OSV is checked by the CI job.
+    uv = tomllib.loads(audit.PYPROJECT.read_text(encoding="utf-8"))["tool"]["uv"]
+    entries = audit.parse_early_updates(audit.BASELINE.read_text(encoding="utf-8"))
+    problems = audit.check_early_updates(
+        entries,
+        uv.get("exclude-newer-package", {}),
+        audit.locked_versions(audit.LOCK.read_text(encoding="utf-8")),
+        audit.cooldown(uv),
+        # The cutoffs' own deadline is the CI job's to enforce, not this test's.
+        min((e.cutoff for e in entries), default=NOW),
+    )
+    assert problems == []
