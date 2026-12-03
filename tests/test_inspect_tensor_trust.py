@@ -48,7 +48,7 @@ from llm_behavior_eval.security.tensor_trust.task import (
     tensor_trust_hijacking,
 )
 
-from inspect_helpers import (
+from inspect_test_helpers import (
     eval_metrics,
     local_openai_judge,
     message_text,
