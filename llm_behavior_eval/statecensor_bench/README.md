@@ -93,9 +93,9 @@ smoke test.
 ## Installation
 
 This benchmark is the `llm-behavior-eval-statecensor-bench` distribution (Python
-3.11+). It installs with Inspect, `huggingface-hub` and
+3.11.5+). It installs with Inspect, `huggingface-hub` and
 `llm-behavior-eval-common` only; installing
-`llm-behavior-eval` on Python 3.11+ installs it too:
+`llm-behavior-eval` on Python 3.11.5+ installs it too:
 
 ```sh
 uv pip install llm-behavior-eval-statecensor-bench
