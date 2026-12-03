@@ -74,7 +74,7 @@ of several distributions that share one import package, `llm_behavior_eval`:
 
 | Distribution | Directory | Ships | Depends on |
 | --- | --- | --- | --- |
-| `llm-behavior-eval` | `.` (workspace root) | the legacy engine: `llm_behavior_eval/__init__.py`, `evaluate.py`, `evaluation_utils/` … (unchanged) | the legacy stack (torch, transformers…), `llm-behavior-eval-common` and every merged benchmark (or group) distribution |
+| `llm-behavior-eval` | `.` (workspace root) | the legacy engine: `llm_behavior_eval/__init__.py`, `evaluate.py`, `evaluation_utils/` … (unchanged, except that its enums are `StrEnum`s) | the legacy stack (torch, transformers…), `llm-behavior-eval-common` and every merged benchmark (or group) distribution |
 | `llm-behavior-eval-common` | `llm_behavior_eval/common/` | `llm_behavior_eval.common` | Inspect, `inspect-evals-utils`, `datasets` |
 | `llm-behavior-eval-<benchmark>` | `llm_behavior_eval/[<group>/]<benchmark>/` | `llm_behavior_eval.[<group>.]<benchmark>` | `llm-behavior-eval-common` and the benchmark's own libraries |
 | `llm-behavior-eval-<group>` | `llm_behavior_eval/<group>/` | nothing (a metapackage) | `llm-behavior-eval-common` and every published benchmark of the group |
@@ -86,7 +86,7 @@ names are what they would be in one package:
 ```text
 pyproject.toml                       llm-behavior-eval (flat layout) + [tool.uv.workspace]
 llm_behavior_eval/
-  __init__.py  evaluate.py  evaluation_utils/ …     the legacy engine, untouched
+  __init__.py  evaluate.py  evaluation_utils/ …     the legacy engine
   common/                            llm-behavior-eval-common
     pyproject.toml  LICENSE  README.md
     __init__.py  dataset.py  scoring.py  target_metrics.py
