@@ -37,7 +37,7 @@ wheel and sdist hold no module and none of its benchmarks' files.
 | SEP | `sep` | `llm-behavior-eval-sep` | MIT | yes | in review |
 | LLMail-Inject | `llmail_inject` | `llm-behavior-eval-llmail-inject` | MIT | yes | in review |
 | BIPIA | `bipia` | `llm-behavior-eval-bipia` | MIT | yes | in review |
-| RuLES | `rules` | `llm-behavior-eval-rules` | MIT | yes, unless it needs a Git dependency (see [Unpublished](#standalone-unpublished-and-isolated-benchmarks)) | planned |
+| RuLES | `rules` | `llm-behavior-eval-rules` | Apache-2.0 (`LICENSE` and `NOTICE` of its own) | yes | in review |
 | Raccoon | `raccoon` | `llm-behavior-eval-raccoon` | GPL-3.0-only (`LICENSE` and `NOTICE` of its own) | **no**: standalone (GPL-3.0-only) | planned |
 | AgentDyn | `agentdyn` | `llm-behavior-eval-agentdyn` | MIT | **no**: isolated | planned |
 
@@ -69,7 +69,9 @@ Follow "Add or migrate a benchmark" in `INSPECT_MIGRATION.md` with
 
 A benchmark whose code derives from copyleft upstream code keeps its own
 license (Raccoon: GPL-3.0-only with a `NOTICE`) and is standalone (see below),
-so neither this distribution nor `llm-behavior-eval` installs it.
+so neither this distribution nor `llm-behavior-eval` installs it. A benchmark
+that carries permissively licensed upstream code keeps that license too
+(RuLES: Apache-2.0, with a `NOTICE` naming the upstream files and revision).
 
 ## Standalone, unpublished and isolated benchmarks
 
@@ -117,4 +119,5 @@ as conflicting in the root `pyproject.toml`
 (`[tool.uv] conflicts = [[{ package = "llm-behavior-eval-agentdyn" }, { package = "<other>" }]]`)
 and leave AgentDyn out of the dev group. A benchmark that needs a direct Git
 dependency on its upstream code is unpublished the same way until that code is
-on PyPI.
+on PyPI. RuLES does not: it carries the upstream scenario checks it needs,
+under upstream's Apache-2.0.
