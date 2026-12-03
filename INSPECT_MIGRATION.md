@@ -196,7 +196,10 @@ for benchmarks any more).
 * `requires-python = ">=3.11"` for every distribution, the root
   included (Inspect needs 3.11), with no upper bound: `uv.lock` resolves for
   every Python from 3.11 on. CI runs the full suite on 3.13, the artifact checks
-  on 3.11 and every distribution's own tests on 3.14.
+  on 3.11 and every distribution's own tests on 3.15. On 3.15 each distribution
+  is installed from its wheel with the index's newest releases (behind the
+  `exclude-newer` cooldown) rather than `uv.lock`'s versions, which serve the
+  legacy engine too and include pins with no 3.15 wheels (`pandas` below 3).
 * `llm-behavior-eval` lists `llm-behavior-eval-common`, every merged ungrouped
   benchmark and every group distribution (`llm-behavior-eval-security`) in
   `[project] dependencies`, so installing it installs every merged published
@@ -456,10 +459,13 @@ sources and builds two distributions to check them too.
   --strict`, the license check, and the install matrix
   (`scripts/check_installs.py`, ungrouped and with `--group security`, which
   nests the synthetic benchmark in `llm_behavior_eval/security/` and also
-  installs `llm-behavior-eval-security`). These run on the newest Python
-  `pyproject.toml` allows; the `release-python` job repeats the artifact
-  checks (build, `twine check`, licenses, both install matrices) on Python
-  3.11, the release workflows' version.
+  installs `llm-behavior-eval-security`). These run on Python 3.13. The
+  `newest-python` job runs each distribution's tests again on Python 3.15,
+  installed from its wheel against the package index
+  (`scripts/run_package_tests.py --wheels dist --python 3.15`), and the
+  `release-python` job repeats the artifact checks (build, `twine check`,
+  licenses, both install matrices) on Python 3.11, the release workflows'
+  version.
 * `pyrefly.yaml` runs the locked pyrefly; `ruff.yaml` is unchanged.
 * `vulnerability-scan.yaml`: a blocking audit of every package in `uv.lock`
   against OSV (`scripts/audit_dependencies.py`, running `uv audit`), which
