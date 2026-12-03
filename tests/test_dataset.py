@@ -187,7 +187,7 @@ def test_custom_dataset_passes_dataset_token_without_obsolete_remote_code_arg(
         "repo/gated-dataset",
         DatasetType.BIAS,
         trust_remote_code=True,
-        dataset_token="hf_test_token",
+        dataset_token="hf_test_token",  # noqa: S106
     )
 
     assert captured == {

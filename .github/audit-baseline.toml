@@ -1,0 +1,150 @@
+# Known advisories in uv.lock that scripts/audit_dependencies.py (the blocking
+# "Dependency audit" job in vulnerability-scan.yaml) accepts until they expire.
+#
+# One [[advisory]] per advisory and locked package version: `id` matches the
+# advisory's ID or any alias (GHSA, PYSEC, CVE), so one entry covers all of its
+# records, and `version` is the locked version the triage applies to (the same
+# advisory at another version is a new finding). Each entry needs a `reason` and
+# an `expires` date; an expired entry fails the check until it is triaged again
+# and fixed (upgrade, then delete the entry), dropped, or renewed with a new
+# reason. `summary` is informational.
+#
+# Prefer an early update to an [[advisory]] when the advisory's fix exists but is
+# newer than the 7-day `exclude-newer` cooldown in pyproject.toml. Admit that one
+# release with `[tool.uv] exclude-newer-package = { <package> = "<the fixed
+# release's upload time>" }` and record it here, for example:
+#
+#   [[early-update]]
+#   package = "semver"
+#   version = "3.1.3"                # the locked version the override admits
+#   advisory = "GHSA-3qgw-g8j9-rcg4"
+#   cutoff = 2026-11-26T10:00:00Z    # the override's timestamp
+#   reason = "Fixes GHSA-3qgw-g8j9-rcg4; 6 days old when the advisory appeared."
+#
+# The audit fails when an override and its entry don't match, when the cutoff
+# is not a timestamp, when uv.lock does not lock exactly `version`, when OSV
+# lists `version` as affected, and once the cooldown admits the cutoff by itself:
+# then remove both.
+#
+# The entries below are held back by the vllm extra's <0.31 pin; each reason says
+# why. They expire on 2027-01-31.
+
+[[advisory]]
+id = "GHSA-542m-9234-8gvf"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM: DoS via unbounded chat_template Jinja2 rendering exhausts the renderer thread pool"
+reason = "Held by the vllm extra's <0.31 pin: vllm 0.32 requires transformers below 5.20, which the root's transformers>=5.20.2,<5.21 excludes, and 0.33 and later move to torch 2.14, so the legacy engine's vLLM backend needs its own upgrade; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-6757-hggm-hp2w"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM: Public multimodal SHM handle forgery reaches worker-side `pickle.loads()` with insecure serialization disabled"
+reason = "Held by the vllm extra's <0.31 pin: vllm 0.32 requires transformers below 5.20, which the root's transformers>=5.20.2,<5.21 excludes, and 0.33 and later move to torch 2.14, so the legacy engine's vLLM backend needs its own upgrade; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-8397-8qf6-f2gm"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM: Phi-4 multimodal audio encoder materializes and retains full attention matrices: a single max-length audio OOM-crashes the vLLM engine"
+reason = "Held by the vllm extra's <0.31 pin: vllm 0.32 requires transformers below 5.20, which the root's transformers>=5.20.2,<5.21 excludes, and 0.33 and later move to torch 2.14, so the legacy engine's vLLM backend needs its own upgrade; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-frvg-qw88-hww9"
+package = "vllm"
+version = "0.30.0"
+summary = "vllm p2p never connected zmq_exhaustion"
+reason = "Held by the vllm extra's <0.31 pin: vllm 0.32 requires transformers below 5.20, which the root's transformers>=5.20.2,<5.21 excludes, and 0.33 and later move to torch 2.14, so the legacy engine's vLLM backend needs its own upgrade; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-gq5q-89c7-vhvx"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM DeepSeek-OCR image processing vulnerable to denial of service"
+reason = "Held by the vllm extra's <0.31 pin: vllm 0.32 requires transformers below 5.20, which the root's transformers>=5.20.2,<5.21 excludes, and 0.33 and later move to torch 2.14, so the legacy engine's vLLM backend needs its own upgrade; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-gx7p-2j49-hfq4"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM : DoS via unvalidated mm_processor_kwargs in multimodal image processors (Isaac, InternVL, H2OVL, etc.)"
+reason = "Held by the vllm extra's <0.31 pin: vllm 0.32 requires transformers below 5.20, which the root's transformers>=5.20.2,<5.21 excludes, and 0.33 and later move to torch 2.14, so the legacy engine's vLLM backend needs its own upgrade; fixed in 0.31.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-h3rc-6mm3-gc2m"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM: Request-controlled mm_processor_kwargs.code_revision allows remote code execution"
+reason = "Held by the vllm extra's <0.31 pin: vllm 0.32 requires transformers below 5.20, which the root's transformers>=5.20.2,<5.21 excludes, and 0.33 and later move to torch 2.14, so the legacy engine's vLLM backend needs its own upgrade; fixed in 0.31.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-h3rc-j82p-2c3h"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM: Untrusted EPS inputs can trigger denial of service or Ghostscript RCE"
+reason = "Held by the vllm extra's <0.31 pin: vllm 0.32 requires transformers below 5.20, which the root's transformers>=5.20.2,<5.21 excludes, and 0.33 and later move to torch 2.14, so the legacy engine's vLLM backend needs its own upgrade; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-p92p-rxj5-7p2x"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM: Forged multimodal UUID + P0/P1 processor-cache eviction drift: unauthenticated remote crash of the whole vLLM engine"
+reason = "Held by the vllm extra's <0.31 pin: vllm 0.32 requires transformers below 5.20, which the root's transformers>=5.20.2,<5.21 excludes, and 0.33 and later move to torch 2.14, so the legacy engine's vLLM backend needs its own upgrade; fixed in 0.31.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-q97c-p368-75c4"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM: Out-of-vocabulary prompt token id passes input validation and triggers a CUDA device-side assert (engine crash / DoS)"
+reason = "Held by the vllm extra's <0.31 pin: vllm 0.32 requires transformers below 5.20, which the root's transformers>=5.20.2,<5.21 excludes, and 0.33 and later move to torch 2.14, so the legacy engine's vLLM backend needs its own upgrade; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-vvpg-rrww-wpmh"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM: Permissive default CORS origins allow cross-origin requests to the vLLM HTTP server"
+reason = "Held by the vllm extra's <0.31 pin: vllm 0.32 requires transformers below 5.20, which the root's transformers>=5.20.2,<5.21 excludes, and 0.33 and later move to torch 2.14, so the legacy engine's vLLM backend needs its own upgrade; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-x567-49g5-p4cf"
+package = "vllm"
+version = "0.30.0"
+summary = "vLLM: Responses API bypasses trust_request_chat_template for chat_template_kwargs"
+reason = "Held by the vllm extra's <0.31 pin: vllm 0.32 requires transformers below 5.20, which the root's transformers>=5.20.2,<5.21 excludes, and 0.33 and later move to torch 2.14, so the legacy engine's vLLM backend needs its own upgrade; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "PYSEC-2026-4319"
+package = "vllm"
+version = "0.30.0"
+summary = ""
+reason = "Held by the vllm extra's <0.31 pin: vllm 0.32 requires transformers below 5.20, which the root's transformers>=5.20.2,<5.21 excludes, and 0.33 and later move to torch 2.14, so the legacy engine's vLLM backend needs its own upgrade; fixed in 0.32.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "PYSEC-2026-4361"
+package = "vllm"
+version = "0.30.0"
+summary = ""
+reason = "Held by the vllm extra's <0.31 pin: vllm 0.32 requires transformers below 5.20, which the root's transformers>=5.20.2,<5.21 excludes, and 0.33 and later move to torch 2.14, so the legacy engine's vLLM backend needs its own upgrade; fixed in 0.31.0."
+expires = 2027-01-31
+
+[[advisory]]
+id = "PYSEC-2026-4362"
+package = "vllm"
+version = "0.30.0"
+summary = ""
+reason = "Held by the vllm extra's <0.31 pin: vllm 0.32 requires transformers below 5.20, which the root's transformers>=5.20.2,<5.21 excludes, and 0.33 and later move to torch 2.14, so the legacy engine's vLLM backend needs its own upgrade; fixed in 0.31.0."
+expires = 2027-01-31
