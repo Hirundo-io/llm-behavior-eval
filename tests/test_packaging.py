@@ -513,6 +513,84 @@ def test_package_tests_rebuild_every_workspace_member(
         assert rebuilt == names
 
 
+def test_package_tests_from_wheels_install_each_distribution_fresh(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """--wheels: a new environment per distribution, its wheels, the index's newest."""
+    workspace = members()
+    for member in workspace:
+        stem = normalize(member.name).replace("-", "_")
+        (tmp_path / f"{stem}-{member.version}-py3-none-any.whl").touch()
+    commands: list[list[str]] = []
+
+    def run(args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        commands.append(args)
+        return subprocess.CompletedProcess(args, 0)
+
+    monkeypatch.setattr(run_package_tests.subprocess, "run", run)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run_package_tests.py",
+            "--wheels",
+            str(tmp_path),
+            "--python",
+            "3.15",
+            "--",
+            "-q",
+        ],
+    )
+    run_package_tests.main()
+    tested = [
+        member
+        for member in workspace
+        if any(path.is_file() for path in benchmark_test_files(member))
+    ]
+    assert len(commands) == 3 * len(tested)
+    cooldown = root().pyproject["tool"]["uv"]["exclude-newer"]
+    for member, start in zip(tested, range(0, len(commands), 3), strict=True):
+        venv, install, test = commands[start : start + 3]
+        assert venv[:5] == ["uv", "venv", "--quiet", "--python", "3.15"]
+        environment = Path(venv[5])
+        assert install[:4] == ["uv", "pip", "install", "--python"]
+        assert install[install.index("--exclude-newer") + 1] == cooldown
+        wheels = {Path(arg) for arg in install if arg.endswith(".whl")}
+        expected = run_package_tests.with_workspace_requirements(member, workspace)
+        assert wheels == {run_package_tests.wheel(tmp_path, dist) for dist in expected}
+        assert test[0] == str(environment / "bin" / "pytest")
+        assert test[-1] == "-q"
+
+
+def test_workspace_requirements_include_every_member_required() -> None:
+    workspace = members()
+    names = {normalize(member.name) for member in workspace}
+    for member in workspace:
+        closure = run_package_tests.with_workspace_requirements(member, workspace)
+        assert closure[0] == member
+        required = {
+            normalize(requirement_name(requirement))
+            for requirement in member.requirements
+        } & names
+        assert required <= {normalize(dist.name) for dist in closure}
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["--wheels", "dist"], "--wheels and --python go together"),
+        (["--python", "3.15"], "--wheels and --python go together"),
+        (["--wheels"], "--wheels needs a value"),
+    ],
+)
+def test_package_tests_wheel_options_go_together(
+    monkeypatch: pytest.MonkeyPatch, argv: list[str], message: str
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["run_package_tests.py", *argv])
+    with pytest.raises(SystemExit, match=message):
+        run_package_tests.main()
+
+
 def test_install_check_options(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     calls: list[tuple[str | None, Path]] = []
     monkeypatch.setattr(

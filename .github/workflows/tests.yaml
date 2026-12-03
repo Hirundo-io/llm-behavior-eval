@@ -91,12 +91,18 @@ jobs:
         run: uv run --locked --only-group ci python scripts/check_installs.py
 
   newest-python:
-    # Each distribution's own tests (the native-packages job) on Python 3.14: the
-    # Inspect distributions declare no upper bound on Python.
+    # Each distribution's own tests (the native-packages job) on the newest Python,
+    # 3.15: the Inspect distributions declare no upper bound on Python. Each is
+    # installed from its built wheel with the package index's newest releases (held
+    # back by the exclude-newer cooldown), as a user on 3.15 gets them, not with
+    # uv.lock's versions: the lock also serves the legacy engine, whose pins (pandas
+    # below 3, among others) have no 3.15 wheels. See scripts/run_package_tests.py.
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     env:
-      UV_PYTHON: "3.14"
+      # The build and the script run on 3.13; --python 3.15 overrides it for the test
+      # environments.
+      UV_PYTHON: "3.13"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -111,13 +117,18 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
-      - name: Run each distribution's tests in its own environment
-        run: uv run --locked --only-group ci python scripts/run_package_tests.py -- -v
+          # 3.15 for the test environments, 3.13 for the build and the script.
+          python-version: |
+            3.15
+            3.13
+      - name: Build every distribution
+        run: uv build --all-packages --out-dir dist
+      - name: Run each distribution's tests on Python 3.15, installed from its wheel
+        run: uv run --locked --only-group ci python scripts/run_package_tests.py --wheels dist --python "3.15" -- -v
 
   release-python:
     # The artifact checks again on Python 3.11, the version the release workflows
-    # build with; the jobs above run on the newest Python pyproject.toml allows.
+    # build with; the other jobs use 3.13, and newest-python tests on 3.15.
     runs-on: blacksmith-2vcpu-ubuntu-2404
     # A run takes a few minutes; a stalled download would otherwise hold the job for
     # GitHub's 6-hour default.

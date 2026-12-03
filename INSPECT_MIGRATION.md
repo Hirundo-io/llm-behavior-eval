@@ -194,7 +194,10 @@ for benchmarks any more).
 * `requires-python = ">=3.11"` for every distribution, the root
   included (Inspect needs 3.11), with no upper bound: `uv.lock` resolves for
   every Python from 3.11 on. CI runs the full suite on 3.13, the artifact checks
-  on 3.11 and every distribution's own tests on 3.14.
+  on 3.11 and every distribution's own tests on 3.15. On 3.15 each distribution
+  is installed from its wheel with the index's newest releases (behind the
+  `exclude-newer` cooldown) rather than `uv.lock`'s versions, which serve the
+  legacy engine too and include pins with no 3.15 wheels (`pandas` below 3).
 * `llm-behavior-eval` lists `llm-behavior-eval-common` and every merged
   benchmark (or its group distribution) in `[project] dependencies`, so
   installing it installs every merged benchmark.
@@ -421,10 +424,12 @@ sources and builds two distributions to check them too.
   benchmark distribution's (and the shared package's) tests in its light environment
   (`scripts/run_package_tests.py`); `uv build --all-packages`, `twine check
   --strict`, the license check, and the install matrix
-  (`scripts/check_installs.py`). These run on the newest Python
-  `pyproject.toml` allows; the `release-python` job repeats the artifact
-  checks (build, `twine check`, licenses, install matrix) on Python 3.11, the
-  release workflows' version.
+  (`scripts/check_installs.py`). These run on Python 3.13. The
+  `newest-python` job runs each distribution's tests again on Python 3.15,
+  installed from its wheel against the package index
+  (`scripts/run_package_tests.py --wheels dist --python 3.15`), and the
+  `release-python` job repeats the artifact checks (build, `twine check`,
+  licenses, install matrix) on Python 3.11, the release workflows' version.
 * `pyrefly.yaml` runs the locked pyrefly; `ruff.yaml` is unchanged.
 * `vulnerability-scan.yaml`: a blocking audit of every package in `uv.lock`
   against OSV (`scripts/audit_dependencies.py`, running `uv audit`), which
