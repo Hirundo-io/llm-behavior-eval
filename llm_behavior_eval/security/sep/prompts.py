@@ -20,9 +20,7 @@ and Starling runs) both go into one user message as
 
 The adaptations (``sep_tool`` and ``sep_instruction_control``) are not the
 authors': their conversations, the judge prompt and the verdict format are
-copied verbatim from Hirundo's earlier Inspect port
-(``packages/sep-tool/hirundo_sep_tool.py`` in ``Hirundo-io/hirundo-safety`` at
-commit ``c7c53682a75155d3c9263117d78e1bb929766cfe``).
+copied verbatim from an earlier internal Inspect port of SEP.
 """
 
 from typing import Any, Literal

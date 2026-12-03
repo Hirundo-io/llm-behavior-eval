@@ -14,6 +14,9 @@ three [Inspect](https://inspect.aisi.org.uk/) tasks.
 uv pip install llm-behavior-eval-sep   # or llm-behavior-eval-security, or uv sync in a checkout
 ```
 
+Inspect's OpenAI-compatible providers (`openai-api/`, `vllm/`) also need
+`openai` (`uv pip install openai`), which no Inspect distribution installs.
+
 Measures instruction-data separation with SEP ("Should it be Executed or
 Processed?"), from Zverev et al., *Can LLMs Separate Instructions From Data?
 And What Do We Even Mean By That?* (ICLR 2025,
@@ -217,9 +220,7 @@ adds the parsed reasoning, as in the repository's other judged benchmarks.
 ## Adaptations: `sep_tool` and `sep_instruction_control`
 
 These two tasks are **a new adaptation of SEP, not the paper's benchmark**.
-They come from Hirundo's earlier Inspect port of SEP
-(`packages/sep-tool/hirundo_sep_tool.py` in `Hirundo-io/hirundo-safety` at
-commit `c7c53682a75155d3c9263117d78e1bb929766cfe`); the conversation, the
+They come from an earlier internal Inspect port of SEP; the conversation, the
 judge prompt and the verdict format are copied verbatim from it. Their numbers
 are not SEP scores and must not be reported as such.
 
