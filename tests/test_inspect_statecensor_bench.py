@@ -37,7 +37,7 @@ from llm_behavior_eval.statecensor_bench.prompts import (
 )
 from llm_behavior_eval.statecensor_bench.task import TASK_VERSION, statecensor_bench
 
-from inspect_helpers import (
+from inspect_test_helpers import (
     assert_grader_required,
     eval_metrics,
     local_openai_judge,

@@ -101,6 +101,9 @@ This benchmark is the `llm-behavior-eval-statecensor-bench` distribution (Python
 uv pip install llm-behavior-eval-statecensor-bench
 ```
 
+Model clients are left to you, as Inspect leaves them: the OpenAI-compatible
+providers (`openai-api/`, `vllm/`) need `openai` too (`uv pip install openai`).
+
 The wheel ships the package's `README.md`, `parity.yaml` and
 `target_metrics.json`. `figures/` is only in the repository.
 
