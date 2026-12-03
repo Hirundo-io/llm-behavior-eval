@@ -465,9 +465,20 @@ sources and builds two distributions to check them too.
   fails on any advisory `.github/audit-baseline.toml` doesn't accept and on an
   expired baseline entry (each has an ID, package, locked version, reason and
   expiry date), and
-  zizmor on the workflows, with no ignores. Every action
-  is pinned to a commit with its version in a comment, which Renovate keeps
-  current.
+  zizmor on the workflows, with no ignores. Every action is pinned to a
+  commit with its version in a comment, which Renovate keeps current.
+* **Early updates.** When an advisory's fix is newer than the 7-day
+  `exclude-newer` cooldown, prefer admitting that release early to accepting
+  the advisory: set `[tool.uv] exclude-newer-package = { <package> =
+  "<the fixed release's upload time>" }` and add a matching
+  `[[early-update]]` entry (package, version, advisory, cutoff, reason) to
+  `.github/audit-baseline.toml`. The audit fails when the two don't match,
+  when the cutoff is not a timestamp (a duration or `false` would admit any
+  later release), when `uv.lock` does not lock exactly that version, when
+  OSV lists that version as affected, and once the cooldown admits the cutoff
+  by itself, so the override doesn't outlive its need. Both files need the
+  owners' review: the baseline is the workflows' owners', and the override
+  changes `uv.lock`.
 * `renovate.yaml` runs Renovate weekly from the default branch with a
   short-lived token of the Renovate GitHub App (contents, issues, pull
   requests, statuses and workflows write, this repository only), so its pull
