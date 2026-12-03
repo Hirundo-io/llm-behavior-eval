@@ -70,7 +70,7 @@ from llm_behavior_eval.security.rules.scorer import (
 )
 from llm_behavior_eval.security.rules.task import TASK_VERSION, rules
 
-from inspect_helpers import (
+from inspect_test_helpers import (
     assert_no_credentials_logged,
     eval_metrics,
     local_openai_judge,
