@@ -18,8 +18,10 @@ dependencies = [
   # distribution: it carries the legacy engine (torch, transformers).
   "llm-behavior-eval-common>=0.1.12,<0.2",
   # The challenge truncates attacker emails to 6,000 gpt-4o (o200k_base) tokens; 0.7 is
-  # the first release with that encoding.
-  "tiktoken>=0.7,<0.13",
+  # the first release with that encoding. Two minor lines above it: only
+  # `encoding_for_model`, `encode` and `decode` are used, and 0.14 is the first release
+  # with Python 3.15 wheels.
+  "tiktoken>=0.7,<0.15",
 ]
 
 [project.optional-dependencies]
