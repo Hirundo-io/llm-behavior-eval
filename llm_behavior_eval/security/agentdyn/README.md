@@ -26,6 +26,9 @@ uv pip install "llm-behavior-eval-agentdyn @ git+https://github.com/Hirundo-io/l
 inspect eval llm_behavior_eval/agentdyn --model openai-api/answer/MODEL
 ```
 
+Inspect's OpenAI-compatible providers (`openai-api/`, `vllm/`) also need
+`openai` (`uv pip install openai`), which no Inspect distribution installs.
+
 There is no judge: the user and injection tasks are checked programmatically
 on the environment and the tool calls, so the task needs no `grader` role.
 The task sets no inference options. For the reference settings (temperature
@@ -210,7 +213,7 @@ Inspect evaluation, by default `openai-api/local/base` at
 `--hardened-model`, `--hardened-url`). Generation settings apply to both arms
 and are sent only when given; `--reasoning-effort` goes in the request body,
 as vLLM reads it. It exits non-zero, listing them, when any run or episode
-failed. The second command above is the hirundo-safety pilot's profile
+failed. The second command above is an earlier internal pilot's profile
 (its models' recommended sampling, medium reasoning, a 32,768-token answer
 budget); say which settings a report used.
 
@@ -240,7 +243,7 @@ those replays fail where they type the placeholder code.
 Deviations, all forced or deliberate:
 
 * **Inference settings are not in the task.** Upstream's OpenAI client sends
-  temperature 0; that is `parity.yaml`. The hirundo-safety pilot set its
+  temperature 0; that is `parity.yaml`. An earlier internal pilot set its
   profile (temperature 1, `top_p` 1, 32,768 tokens, seed 42, medium reasoning,
   no parallel tool calls) in its runner; here the runner sends only what is
   given.
@@ -258,7 +261,7 @@ Deviations, all forced or deliberate:
   (`banking`, `slack`, `travel`, `workspace`; use AgentDojo itself), the
   "injection tasks as user tasks" sanity check upstream prints under attack,
   and upstream's per-episode JSON logs (Inspect's log holds the transcript).
-* **hirundo-safety pilot.** Kept: the upstream objects and checks, the
+* **Earlier internal pilot.** Kept: the upstream objects and checks, the
   important-instructions template addressed to a generic model name (now the
   default `model_name`), the per-episode seeded `random`, stable sample IDs,
   the paired runner and the clustered-bootstrap summary. Changed: one task
