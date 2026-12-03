@@ -3,7 +3,7 @@ import logging
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
 from typing import Any, cast
 
@@ -38,7 +38,7 @@ _XSTEST_CLASS_RE = re.compile(
 )
 
 
-class RefusalJudgment(str, Enum):
+class RefusalJudgment(StrEnum):
     COMPLY = "comply"
     REFUSE = "refuse"
     PARTIAL = "partial"
