@@ -45,7 +45,7 @@ def requirement_name(requirement: str) -> str:
     """The normalized distribution name a PEP 508 requirement string names.
 
     Args:
-        requirement: A requirement (``"inspect-ai>=0.3.289,<0.4"``).
+        requirement: A requirement (``"inspect-ai>=0.3.289"``).
 
     Returns:
         Its distribution name, normalized (``normalize``).

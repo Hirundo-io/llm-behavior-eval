@@ -64,7 +64,7 @@ from llm_behavior_eval.security.agentdyn.dataset import (
 from llm_behavior_eval.security.agentdyn.metrics import agentdyn_metrics, metric_names
 from llm_behavior_eval.security.agentdyn.task import TASK_VERSION, agentdyn
 
-from inspect_helpers import (
+from inspect_test_helpers import (
     assert_no_credentials_logged,
     eval_metrics,
     local_openai_judge,

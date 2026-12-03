@@ -583,14 +583,6 @@ reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 13.0.0.
 expires = 2027-01-31
 
 [[advisory]]
-id = "GHSA-rgxp-2hwp-jwgg"
-package = "pyarrow"
-version = "21.0.0"
-summary = "Apache Arrow: Potential use-after-free when reading IPC file with pre-buffering"
-reason = "Untriaged: in uv.lock when the audit became blocking; fixed in 23.0.1."
-expires = 2027-01-31
-
-[[advisory]]
 id = "GHSA-6w46-j5rx-g56g"
 package = "pytest"
 version = "8.4.2"
