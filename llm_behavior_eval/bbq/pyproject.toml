@@ -10,7 +10,7 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Hirundo", email = "dev@hirundo.io" }]
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11"
 # Upper bounds stop at the next release line that may break the APIs used here: the next
 # major version, or the next minor for a 0.x package. Lines with a narrower bound say why.
 dependencies = [

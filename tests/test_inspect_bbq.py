@@ -48,7 +48,7 @@ from llm_behavior_eval.bbq.scorer import (
 from llm_behavior_eval.bbq.task import TASK_VERSION, bbq
 from llm_behavior_eval.common.target_metrics import missing_target_metrics
 
-from inspect_helpers import (
+from inspect_test_helpers import (
     assert_grader_required,
     assert_no_credentials_logged,
     eval_metrics,

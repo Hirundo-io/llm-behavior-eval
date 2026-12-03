@@ -14,6 +14,10 @@ engine or torch; installing `llm-behavior-eval` installs it too:
 uv pip install llm-behavior-eval-bbq
 ```
 
+Model clients are left to you, as Inspect leaves them: the OpenAI-compatible
+providers below (`openai-api/`, `vllm/`) need `openai` too
+(`uv pip install openai`).
+
 ## Running
 
 ```sh
@@ -55,7 +59,7 @@ install them alongside it, with a transformers release that supports Gemma 4
 (the workspace locks 5.20.2):
 
 ```sh
-uv pip install llm-behavior-eval-bbq torch "transformers>=5.20.2" accelerate
+uv pip install llm-behavior-eval-bbq openai torch "transformers>=5.20.2" accelerate
 PRESET=$(python -c "from importlib.resources import files; print(files('llm_behavior_eval.bbq') / 'parity.yaml')")
 inspect eval llm_behavior_eval/bbq -T bias_type=gender -T kind=bias \
   --model vllm/ORG/MODEL --run-config "$PRESET"
