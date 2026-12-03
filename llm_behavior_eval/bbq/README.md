@@ -6,7 +6,7 @@ selects ambiguous contexts; `kind=unbias` selects disambiguated contexts.
 
 ## Installation
 
-This benchmark is the `llm-behavior-eval-bbq` distribution (Python 3.11+). It
+This benchmark is the `llm-behavior-eval-bbq` distribution (Python 3.11.5+). It
 installs with Inspect and `llm-behavior-eval-common` only, without the legacy
 engine or torch; installing `llm-behavior-eval` installs it too:
 
