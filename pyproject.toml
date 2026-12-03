@@ -79,6 +79,7 @@ dev = [
   # Every workspace distribution, installed editable in the dev environment.
   "llm-behavior-eval-common",
   "llm-behavior-eval-security",
+  "llm-behavior-eval-sep",
   "pyrefly>=0.63.1",
   "types-PyYAML",
   "types-tqdm",
@@ -122,12 +123,14 @@ override-dependencies = ["setuptools>=84.1.0"]
 members = [
   "llm_behavior_eval/common",
   "llm_behavior_eval/security",
+  "llm_behavior_eval/security/sep",
 ]
 
 [tool.uv.sources]
 llm-behavior-eval = { workspace = true }
 llm-behavior-eval-common = { workspace = true }
 llm-behavior-eval-security = { workspace = true }
+llm-behavior-eval-sep = { workspace = true }
 
 [tool.uv.config-settings-package]
 # Every benchmark distribution's (and the shared package's) directory sits inside llm_behavior_eval/ (each maps its
