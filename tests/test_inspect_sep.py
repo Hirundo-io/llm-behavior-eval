@@ -64,7 +64,7 @@ from llm_behavior_eval.security.sep.task import (
     sep_tool,
 )
 
-from inspect_helpers import (
+from inspect_test_helpers import (
     assert_grader_required,
     eval_metrics,
     local_openai_judge,
