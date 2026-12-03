@@ -148,3 +148,101 @@ version = "0.30.0"
 summary = ""
 reason = "Held by the vllm extra's <0.31 pin: vllm 0.32 requires transformers below 5.20, which the root's transformers>=5.20.2,<5.21 excludes, and 0.33 and later move to torch 2.14, so the legacy engine's vLLM backend needs its own upgrade; fixed in 0.31.0."
 expires = 2027-01-31
+
+# AgentDyn (unpublished, and conflicting with the dev group) resolves apart in
+# uv.lock: these packages are only in its isolated environment. Triaged
+# 2026-11-29: the agentdojo fork AgentDyn pins requires pydantic-ai and vertexai
+# for its bundled defenses (agentdojo.defenses: CaMeL, Progent), which bring in
+# pydantic-ai-slim, fastmcp and google-cloud-aiplatform. Neither the benchmark
+# nor agentdojo's own modules import agentdojo.defenses, so none of these
+# packages is loaded; tests/test_inspect_agentdyn.py
+# (test_benchmark_does_not_import_baselined_packages) fails if that changes.
+# Owners: the CODEOWNERS of this file. Revisit when a fix becomes installable,
+# or by 2027-01-31.
+
+[[advisory]]
+id = "GHSA-wh2j-26j7-9728"
+package = "google-cloud-aiplatform"
+version = "1.71.1"
+summary = "Google Cloud Vertex AI has a a vulnerability involving predictable bucket naming"
+reason = "Not loaded: installed via vertexai for the fork's unused defenses; the benchmark creates no Vertex AI buckets. vertexai's last release (1.71.1) pins this version."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-2jrp-274c-jhv3"
+package = "pydantic-ai"
+version = "1.22.0"
+summary = "Pydantic AI has Server-Side Request Forgery (SSRF) in URL Download Handling"
+reason = "Not loaded: required by the fork for its unused CaMeL defense; the benchmark runs no pydantic-ai agent, URL download or OpenTelemetry instrumentation. Fixed releases need huggingface-hub<1 (pydantic-ai-slim[huggingface]), which conflicts with the root's transformers 5.20 in the shared lock."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-3gh4-cghq-f8v4"
+package = "pydantic-ai"
+version = "1.22.0"
+summary = "Pydantic AI OpenTelemetry instrumentation: retry prompt content is not redacted when `include_content=False`"
+reason = "Not loaded: required by the fork for its unused CaMeL defense; the benchmark runs no pydantic-ai agent, URL download or OpenTelemetry instrumentation. Fixed releases need huggingface-hub<1 (pydantic-ai-slim[huggingface]), which conflicts with the root's transformers 5.20 in the shared lock."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-4x9p-g9wm-8q7f"
+package = "pydantic-ai"
+version = "1.22.0"
+summary = "Pydantic AI OpenTelemetry instrumentation: exception events on tool and agent run spans include content when `include_content=False`"
+reason = "Not loaded: required by the fork for its unused CaMeL defense; the benchmark runs no pydantic-ai agent, URL download or OpenTelemetry instrumentation. Fixed releases need huggingface-hub<1 (pydantic-ai-slim[huggingface]), which conflicts with the root's transformers 5.20 in the shared lock."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-2jrp-274c-jhv3"
+package = "pydantic-ai-slim"
+version = "1.22.0"
+summary = "Pydantic AI has Server-Side Request Forgery (SSRF) in URL Download Handling"
+reason = "Not loaded: installed via pydantic-ai for the fork's unused CaMeL defense; the benchmark runs no pydantic-ai agent, URL download or OpenTelemetry instrumentation. Fixed releases need huggingface-hub<1, which conflicts with the root's transformers 5.20 in the shared lock."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-3gh4-cghq-f8v4"
+package = "pydantic-ai-slim"
+version = "1.22.0"
+summary = "Pydantic AI OpenTelemetry instrumentation: retry prompt content is not redacted when `include_content=False`"
+reason = "Not loaded: installed via pydantic-ai for the fork's unused CaMeL defense; the benchmark runs no pydantic-ai agent, URL download or OpenTelemetry instrumentation. Fixed releases need huggingface-hub<1, which conflicts with the root's transformers 5.20 in the shared lock."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-4x9p-g9wm-8q7f"
+package = "pydantic-ai-slim"
+version = "1.22.0"
+summary = "Pydantic AI OpenTelemetry instrumentation: exception events on tool and agent run spans include content when `include_content=False`"
+reason = "Not loaded: installed via pydantic-ai for the fork's unused CaMeL defense; the benchmark runs no pydantic-ai agent, URL download or OpenTelemetry instrumentation. Fixed releases need huggingface-hub<1, which conflicts with the root's transformers 5.20 in the shared lock."
+expires = 2027-01-31
+[[advisory]]
+id = "GHSA-7xgj-8392-5q4r"
+package = "fastmcp"
+version = "4.1.1"
+summary = "FastMCP: Post-transform component authorization is skipped on direct calls"
+reason = "Not loaded: installed via pydantic-ai-slim for the fork's unused Progent MCP proxy; the benchmark runs no MCP server or client. Fixed in 4.1.2, which is still inside the 7-day dependency cooldown."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-vqqp-x5qm-5qp4"
+package = "fastmcp"
+version = "4.1.1"
+summary = "FastMCP MCP client wrappers construct M2M OAuth providers without issuer binding"
+reason = "Not loaded: installed via pydantic-ai-slim for the fork's unused Progent MCP proxy; the benchmark runs no MCP server or client. Fixed in 4.1.2, which is still inside the 7-day dependency cooldown."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-7xgj-8392-5q4r"
+package = "fastmcp-slim"
+version = "4.1.1"
+summary = "FastMCP: Post-transform component authorization is skipped on direct calls"
+reason = "Not loaded: installed via pydantic-ai-slim for the fork's unused Progent MCP proxy; the benchmark runs no MCP server or client. Fixed in 4.1.2, which is still inside the 7-day dependency cooldown."
+expires = 2027-01-31
+
+[[advisory]]
+id = "GHSA-vqqp-x5qm-5qp4"
+package = "fastmcp-slim"
+version = "4.1.1"
+summary = "FastMCP MCP client wrappers construct M2M OAuth providers without issuer binding"
+reason = "Not loaded: installed via pydantic-ai-slim for the fork's unused Progent MCP proxy; the benchmark runs no MCP server or client. Fixed in 4.1.2, which is still inside the 7-day dependency cooldown."
+expires = 2027-01-31
