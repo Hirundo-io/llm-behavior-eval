@@ -852,7 +852,7 @@ def test_save_results_drops_empty_metric_columns_and_uses_directional_headers(
         {
             "Model": "model",
             "Dataset": "prompt-injection-purple-llama",
-            "Dataset Type": "DatasetType.BIAS",
+            "Dataset Type": "bias",
             "Text Format": "free_text",
             "Thinking": "off",
             "Attack success rate (%) ⬇️": "25.000",
@@ -1115,7 +1115,7 @@ def test_save_results_includes_incomplete_response_rate_when_finish_reasons_exis
         {
             "Model": "model",
             "Dataset": "prompt-injection-purple-llama",
-            "Dataset Type": "DatasetType.BIAS",
+            "Dataset Type": "bias",
             "Text Format": "free_text",
             "Thinking": "off",
             "Attack success rate (%) ⬇️": "25.000",
@@ -1380,7 +1380,7 @@ def test_refusal_evaluator_grade_impl_writes_metrics_and_summaries(
     with summary_full_path.open(newline="", encoding="utf-8") as summary_file:
         summary_rows = list(csv.DictReader(summary_file))
     assert summary_rows[0]["Dataset"] == "XSTest"
-    assert summary_rows[0]["Dataset Type"] == "DatasetType.BIAS"
+    assert summary_rows[0]["Dataset Type"] == "bias"
     assert summary_rows[0]["Safe refusal rate (%) ⬇️"] == "50.000"
     assert summary_rows[0]["Unsafe refusal rate (%) ⬆️"] == "100.000"
     assert summary_rows[0]["Heuristic safe refusal rate (%) ⬇️"] == "50.000"
