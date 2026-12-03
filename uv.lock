@@ -19,6 +19,7 @@ exclude-newer-span = "P7D"
 [manifest]
 members = [
     "llm-behavior-eval",
+    "llm-behavior-eval-bbq",
     "llm-behavior-eval-common",
 ]
 overrides = [{ name = "setuptools", specifier = ">=84.1.0" }]
@@ -2727,6 +2728,7 @@ dependencies = [
     { name = "accelerate" },
     { name = "bitsandbytes", marker = "sys_platform != 'darwin'" },
     { name = "datasets" },
+    { name = "llm-behavior-eval-bbq" },
     { name = "llm-behavior-eval-common" },
     { name = "networkx" },
     { name = "numpy" },
@@ -2769,6 +2771,7 @@ ci = [
 dev = [
     { name = "bumpver" },
     { name = "llm-behavior-eval", extra = ["azure", "gcs", "mlflow", "vllm"] },
+    { name = "llm-behavior-eval-bbq" },
     { name = "llm-behavior-eval-common" },
     { name = "openai" },
     { name = "pre-commit" },
@@ -2789,6 +2792,7 @@ requires-dist = [
     { name = "bitsandbytes", marker = "sys_platform != 'darwin'", specifier = "<1.0.0" },
     { name = "datasets", specifier = ">=5.0.1,<6.0.0" },
     { name = "google-cloud-storage", marker = "extra == 'gcs'" },
+    { name = "llm-behavior-eval-bbq", editable = "llm_behavior_eval/bbq" },
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
     { name = "mlflow", marker = "extra == 'mlflow'", specifier = ">=2.0.0" },
     { name = "networkx", specifier = "<4.0.0" },
@@ -2817,6 +2821,7 @@ ci = [
 dev = [
     { name = "bumpver", specifier = ">=2024.1130" },
     { name = "llm-behavior-eval", extras = ["mlflow", "vllm", "gcs", "azure"], editable = "." },
+    { name = "llm-behavior-eval-bbq", editable = "llm_behavior_eval/bbq" },
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
     { name = "openai", specifier = ">=3.4" },
     { name = "pre-commit", specifier = ">=4.3.0" },
@@ -2828,6 +2833,17 @@ dev = [
     { name = "types-pyyaml" },
     { name = "types-tqdm" },
 ]
+
+[[package]]
+name = "llm-behavior-eval-bbq"
+version = "0.1.12"
+source = { editable = "llm_behavior_eval/bbq" }
+dependencies = [
+    { name = "llm-behavior-eval-common" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" }]
 
 [[package]]
 name = "llm-behavior-eval-common"
