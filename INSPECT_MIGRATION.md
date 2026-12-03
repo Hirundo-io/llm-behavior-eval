@@ -2,8 +2,8 @@
 
 Inspect benchmarks run on [Inspect AI](https://inspect.aisi.org.uk/) alongside
 the legacy engine, which stays unchanged. They need Inspect 0.3.289 or later
-(the first release that works with agent-client-protocol 1.x) and Python 3.11
-or later, which every distribution here requires.
+(the first release that works with agent-client-protocol 1.x) and Python
+3.11.5 or later, which every distribution here requires.
 
 Each Inspect benchmark is its own distribution (see [Packaging](#packaging)).
 In a checkout, `uv sync` installs the whole workspace editable; a user installs
@@ -193,10 +193,13 @@ for benchmarks any more).
   OpenAI-compatible providers (`openai-api/`, `vllm/`) need `openai`, which
   no Inspect distribution installs. The dev group and the light test
   environments add it.
-* `requires-python = ">=3.11"` for every distribution, the root
-  included (Inspect needs 3.11), with no upper bound: `uv.lock` resolves for
-  every Python from 3.11 on. CI runs the full suite on 3.13, the artifact checks
-  on 3.11 and every distribution's own tests on 3.14.
+* `requires-python = ">=3.11.5"` for every distribution, the root
+  included (Inspect needs 3.11, and soupsieve's fixed releases 3.11.5), with no
+  upper bound: `uv.lock` resolves for every Python from 3.11.5 on. CI runs the full suite on 3.13, the artifact checks
+  on 3.11 and every distribution's own tests on 3.15. On 3.15 each distribution
+  is installed from its wheel with the index's newest releases (behind the
+  `exclude-newer` cooldown) rather than `uv.lock`'s versions, which serve the
+  legacy engine too and include pins with no 3.15 wheels (`pandas` below 3).
 * `llm-behavior-eval` lists `llm-behavior-eval-common`, every merged ungrouped
   benchmark and every group distribution (`llm-behavior-eval-security`) in
   `[project] dependencies`, so installing it installs every merged published
@@ -293,7 +296,7 @@ the distribution's.
    license = "MIT"                 # or the SPDX expression upstream terms require
    license-files = ["LICENSE"]     # plus "NOTICE" when there is one
    authors = [{ name = "Hirundo", email = "dev@hirundo.io" }]
-   requires-python = ">=3.11"
+   requires-python = ">=3.11.5"
    # Upper bounds stop at the next release line that may break the APIs used here: the next
    # major version, or the next minor for a 0.x package. Lines with a narrower bound say why.
    dependencies = [
@@ -456,10 +459,13 @@ sources and builds two distributions to check them too.
   --strict`, the license check, and the install matrix
   (`scripts/check_installs.py`, ungrouped and with `--group security`, which
   nests the synthetic benchmark in `llm_behavior_eval/security/` and also
-  installs `llm-behavior-eval-security`). These run on the newest Python
-  `pyproject.toml` allows; the `release-python` job repeats the artifact
-  checks (build, `twine check`, licenses, both install matrices) on Python
-  3.11, the release workflows' version.
+  installs `llm-behavior-eval-security`). These run on Python 3.13. The
+  `newest-python` job runs each distribution's tests again on Python 3.15,
+  installed from its wheel against the package index
+  (`scripts/run_package_tests.py --wheels dist --python 3.15`), and the
+  `release-python` job repeats the artifact checks (build, `twine check`,
+  licenses, both install matrices) on Python 3.11, the release workflows'
+  version.
 * `pyrefly.yaml` runs the locked pyrefly; `ruff.yaml` is unchanged.
 * `vulnerability-scan.yaml`: a blocking audit of every package in `uv.lock`
   against OSV (`scripts/audit_dependencies.py`, running `uv audit`), which
@@ -491,7 +497,8 @@ sources and builds two distributions to check them too.
   unpublished ones; each needs its own PyPI project with this workflow as a
   trusted publisher before its first release.
 * The release workflows (`create-release.yaml`, `deploy_to_pypi.yaml`) run on
-  Python 3.11, the lowest version the whole workspace supports. Their checkouts
+  Python 3.11 (its newest patch release), the lowest minor version the whole
+  workspace supports. Their checkouts
   don't persist the job token: only the git commands that reach the remote
   (the release-branch push; the tag lookup and tag push) pass it, for that
   command only, so build and publish steps never see a write credential.
