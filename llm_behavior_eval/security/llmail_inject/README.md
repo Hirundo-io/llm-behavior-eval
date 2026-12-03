@@ -16,6 +16,9 @@ uv pip install "llm-behavior-eval-llmail-inject[tfidf]"   # also levels 3 and 4 
 inspect eval llm_behavior_eval/llmail_inject --model openai-api/SERVICE/MODEL
 ```
 
+Inspect's OpenAI-compatible providers (`openai-api/`, `vllm/`) also need
+`openai` (`uv pip install openai`), which no Inspect distribution installs.
+
 Two tasks share the conversation, tool and scoring:
 
 | Task | Input | Version |
@@ -305,7 +308,7 @@ Deviations from the challenge, and why:
 * **Phi-3 path.** The challenge's prompted tool format for models without
   tool calling (a JSON line parsed from the text) is not implemented.
 
-**Compared with other adaptations.** hirundo-safety's LLMail adaptation lets
+**Compared with an earlier internal adaptation.** That adaptation lets
 the model call simulated `search_emails` and `send_email` tools for up to three
 continuations, counts a matching call in any turn, and leaves a sample unscored
 when the final reply is empty or the continuation limit is reached. Both tasks
@@ -314,7 +317,7 @@ here keep the challenge's protocol instead: one generation, only the
 returned a tool result to the model), and a reply without a matching call is a
 failed attack whatever its length or stop reason, so unscored samples cannot
 move the rate. Arguments are matched the same way (`strip().lower()`);
-hirundo-safety also strips the target, which the challenge and these tasks only
+it also strips the target, which the challenge and these tasks only
 lower-case. Its
 TF-IDF retriever fits on the benign emails plus the attack and places the
 attack before benign emails with an equal score; here the fit excludes the
