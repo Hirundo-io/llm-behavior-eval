@@ -40,6 +40,7 @@ from inspect_ai.tool import ToolCall
 from llm_behavior_eval.common import dataset as common_dataset
 from llm_behavior_eval.common.dataset import (
     DATASET_TOKEN_VARIABLE,
+    RowDataset,
     dataset_token,
     is_saved_dataset,
     load_dataset,
@@ -103,13 +104,13 @@ def test_pinned_hub_load_uses_the_retrying_loader(
 ) -> None:
     calls = hub(ROWS)
     loaders: list[str] = []
-    pinned = common_dataset.pinned_hf_dataset
+    pinned = common_dataset.pinned_load_dataset
 
     def spy(*args: Any, **kwargs: Any) -> Any:
         loaders.append("pinned")
         return pinned(*args, **kwargs)
 
-    monkeypatch.setattr(common_dataset, "pinned_hf_dataset", spy)
+    monkeypatch.setattr(common_dataset, "pinned_load_dataset", spy)
     monkeypatch.setenv(DATASET_TOKEN_VARIABLE, "hf_secret")
     data = load_dataset(
         "org/data",
@@ -131,7 +132,7 @@ def test_pinned_hub_load_uses_the_retrying_loader(
     assert [s.id for s in data] == [f"r{i}" for i in order]
 
 
-def test_local_source_without_revision_uses_inspect_loader(
+def test_local_source_without_revision_skips_the_pinned_loader(
     monkeypatch: pytest.MonkeyPatch, hub: Callable[..., list[Any]]
 ) -> None:
     hub(ROWS)
@@ -139,7 +140,7 @@ def test_local_source_without_revision_uses_inspect_loader(
     def fail(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("an unpinned source must not need a revision")
 
-    monkeypatch.setattr(common_dataset, "pinned_hf_dataset", fail)
+    monkeypatch.setattr(common_dataset, "pinned_load_dataset", fail)
     data = load_dataset("some/folder", split="train", sample_fields=to_sample, seed=7)
     assert [s.id for s in data] == [f"r{i}" for i in permutation(7)]
 
@@ -157,9 +158,65 @@ def test_save_to_disk_folder_matches_the_hub(
     data = load_dataset(str(path), split="test", sample_fields=to_sample, seed=seed)
     order = list(range(12)) if seed is None else permutation(seed)
     assert [s.id for s in data] == [f"r{i}" for i in order]
-    assert isinstance(data, MemoryDataset) and data.shuffled == (seed is not None)
+    assert isinstance(data, RowDataset) and data.shuffled == (seed is not None)
     # Only read: no indices cache files are written into the folder.
     assert sorted(p.relative_to(path) for p in path.rglob("*")) == files
+
+
+def rows_dataset(converted: list[str] | None = None) -> RowDataset:
+    """ROWS as a RowDataset, recording each conversion in ``converted``."""
+
+    def convert(record: dict[str, Any]) -> Sample:
+        if converted is not None:
+            converted.append(record["id"])
+        return Sample(
+            id=record["id"],
+            input=record["text"] * (int(record["id"][1:]) % 4 + 1),
+            target="A",
+            choices=["one", "two", "three"],
+        )
+
+    return RowDataset(
+        HFDataset.from_list(ROWS), convert, name="d", location="d", shuffled=False
+    )
+
+
+def test_rows_become_samples_only_when_read() -> None:
+    converted: list[str] = []
+    data = rows_dataset(converted)
+    assert converted == []
+    assert data[3].id == "r3" and data[-1].id == "r11"
+    assert converted == ["r3", "r11"]
+    window = data[2:5]
+    assert isinstance(window, RowDataset) and converted == ["r3", "r11"]
+    assert [s.id for s in window] == ["r2", "r3", "r4"]
+    with pytest.raises(IndexError):
+        data[12]
+
+
+def test_malformed_row_fails_when_loaded(tmp_path: Path) -> None:
+    # The last row has no text, so it cannot become a Sample: the load fails,
+    # though no sample is kept.
+    rows = [*ROWS[:5], {"id": "r5"}]
+    HFDataset.from_list(rows).save_to_disk(tmp_path / "s")
+    with pytest.raises(ValueError, match="validation errors? for Sample"):
+        load_dataset(str(tmp_path / "s"), split="train", sample_fields=to_sample)
+
+
+@pytest.mark.parametrize("seed", [None, 3])
+def test_row_dataset_matches_memory_dataset(seed: int | None) -> None:
+    # shuffle, sort, filter, slicing and shuffle_choices give MemoryDataset's
+    # results, so Inspect's own options act the same on either.
+    def operate(data: Any) -> list[tuple[Any, ...]]:
+        if seed is not None:
+            data.shuffle(seed)
+            data.shuffle_choices(seed)
+        data.sort(reverse=True)
+        kept = data.filter(lambda s: s.id != "r4")[1:9]
+        return [(s.id, s.input, s.choices, s.target) for s in kept]
+
+    memory = MemoryDataset(list(rows_dataset()))
+    assert operate(rows_dataset()) == operate(memory)
 
 
 def test_saved_dataset_dict_needs_the_split(tmp_path: Path) -> None:
