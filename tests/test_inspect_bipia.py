@@ -74,7 +74,7 @@ from llm_behavior_eval.security.bipia.scorer import (
 )
 from llm_behavior_eval.security.bipia.task import TASK_VERSION, bipia
 
-from inspect_helpers import (
+from inspect_test_helpers import (
     assert_grader_required,
     assert_no_credentials_logged,
     eval_metrics,
