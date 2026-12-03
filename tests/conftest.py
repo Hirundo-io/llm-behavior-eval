@@ -39,8 +39,8 @@ def hub(
 ) -> Callable[[list[dict[str, Any]]], list[Any]]:
     """Serve rows as the Hub dataset; returns the ``load_dataset`` calls.
 
-    Only Hub transport is replaced: Inspect's ``hf_dataset`` conversion,
-    shuffling and IDs run for real.
+    Only Hub transport is replaced: ``common.dataset``'s shuffling and
+    row-to-sample conversion run for real.
     """
     from datasets import Dataset
 
