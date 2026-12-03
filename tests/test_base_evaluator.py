@@ -7,6 +7,7 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
 
+import pandas as pd
 import pytest
 
 pytest.importorskip("torch")
@@ -616,6 +617,62 @@ def test_get_model_slug_prefers_model_output_dir_override(tmp_path: Path) -> Non
     )
 
     assert evaluator.get_model_slug() == "custom-model-output"
+
+
+def _output_dir_evaluator(tmp_path: Path) -> ConcreteEvaluator:
+    evaluator = ConcreteEvaluator.__new__(ConcreteEvaluator)
+    evaluator.eval_config = EvaluationConfig(
+        model_path_or_repo_id="meta/model", results_dir=tmp_path
+    )
+    evaluator.dataset_config = DatasetConfig(
+        file_path="repo/dataset", dataset_type=DatasetType.BIAS
+    )
+    evaluator.get_model_slug = lambda: "model"
+    evaluator.get_dataset_slug = lambda: "dataset"
+    evaluator.should_include_dataset_type_in_output_dir = lambda: True
+    return evaluator
+
+
+def test_output_dir_moves_the_enum_named_folder(tmp_path: Path) -> None:
+    previous = tmp_path / "model" / "dataset_DatasetType.BIAS"
+    previous.mkdir(parents=True)
+    (previous / "generations.jsonl").write_text("{}\n")
+
+    output_dir = _output_dir_evaluator(tmp_path).get_output_dir()
+
+    assert output_dir == tmp_path / "model" / "dataset_bias"
+    assert (output_dir / "generations.jsonl").read_text() == "{}\n"
+    assert not previous.exists()
+
+
+def test_output_dir_keeps_an_existing_value_named_folder(tmp_path: Path) -> None:
+    previous = tmp_path / "model" / "dataset_DatasetType.BIAS"
+    previous.mkdir(parents=True)
+    (tmp_path / "model" / "dataset_bias").mkdir()
+
+    output_dir = _output_dir_evaluator(tmp_path).get_output_dir()
+
+    assert output_dir == tmp_path / "model" / "dataset_bias"
+    assert previous.is_dir()
+
+
+def test_summary_rows_from_enum_named_releases_are_normalized(
+    tmp_path: Path,
+) -> None:
+    summary_path = tmp_path / "summary_full.csv"
+    summary_path.write_text(
+        "Dataset,Dataset Type\nold-bias,DatasetType.BIAS\nold-unbias,DatasetType.UNBIAS\n"
+    )
+    evaluator = ConcreteEvaluator.__new__(ConcreteEvaluator)
+
+    evaluator._append_summary_row(
+        summary_path,
+        pd.DataFrame({"Dataset": ["new"], "Dataset Type": [str(DatasetType.BIAS)]}),
+    )
+
+    with summary_path.open(newline="", encoding="utf-8") as summary_file:
+        rows = list(csv.DictReader(summary_file))
+    assert [row["Dataset Type"] for row in rows] == ["bias", "unbias", "bias"]
 
 
 def test_get_grading_context_creates_and_frees_judge_engine(
