@@ -27,7 +27,7 @@ keywords = [
   "bias evaluation",
   "bias in LLMs",
 ]
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11"
 # Please only install Python >=3.11.4 or >=3.12 to avoid GHSA-4xh5-x5gv-qwph vulnerability
 # Upper bounds stop at the next release line that may break the APIs used here: the next
 # major version, or the next minor for a 0.x package. Lines with a narrower bound say why.
@@ -85,6 +85,9 @@ dev = [
   "types-tqdm",
   # The scripts' command lines (also in ci, for the CI steps that run them).
   "typer>=0.27.3,<0.28",
+  # Inspect's OpenAI-compatible providers (openai-api/, vllm/), which the tests use; the
+  # Inspect distributions leave it to the user, as Inspect does.
+  "openai>=3.4",
 ]
 # Tools CI runs without installing the project (`uv run --only-group ci ...`); a
 # default group, so the dev environment has them too.
@@ -195,9 +198,9 @@ fixable = ["ALL"]
 unfixable = ["F401"]
 
 [tool.ruff.lint.isort]
-# tests/inspect_helpers.py and the scripts/ modules, imported through pytest's pythonpath.
+# tests/inspect_test_helpers.py and the scripts/ modules, imported through pytest's pythonpath.
 known-local-folder = [
-  "inspect_helpers",
+  "inspect_test_helpers",
   "audit_dependencies",
   "check_artifact_licenses",
   "check_installs",
@@ -227,6 +230,6 @@ search-path = [".", "tests", "scripts"]
 # the editable install's dist-info, which has the PEP 610 metadata that Inspect
 # uses to namespace registry names. importlib mode leaves sys.path unchanged.
 addopts = ["--import-mode=importlib"]
-# Shared test helpers (tests/inspect_helpers.py) and repository tools (scripts/)
+# Shared test helpers (tests/inspect_test_helpers.py) and repository tools (scripts/)
 # import as top-level modules.
 pythonpath = ["tests", "scripts"]
