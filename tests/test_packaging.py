@@ -77,7 +77,7 @@ def test_native_distribution_metadata(distribution: Distribution) -> None:
         and distribution.path != ROOT / NAMESPACE
     )
     assert distribution.version == root().version
-    assert project["requires-python"] == ">=3.11"
+    assert project["requires-python"] == ">=3.11.5"
     assert distribution.pyproject["build-system"] == {
         "requires": ["setuptools>=77"],
         "build-backend": "setuptools.build_meta",

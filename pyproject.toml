@@ -27,8 +27,9 @@ keywords = [
   "bias evaluation",
   "bias in LLMs",
 ]
-requires-python = ">=3.11"
-# Please only install Python >=3.11.4 or >=3.12 to avoid GHSA-4xh5-x5gv-qwph vulnerability
+requires-python = ">=3.11.5"
+# 3.11.5: soupsieve 3 and later, which fix advisories in 2.x, require it (and 3.11.4
+# fixed GHSA-4xh5-x5gv-qwph).
 # Upper bounds stop at the next release line that may break the APIs used here: the next
 # major version, or the next minor for a 0.x package. Lines with a narrower bound say why.
 dependencies = [
@@ -107,6 +108,11 @@ exclude-newer = "7 days"
 # (Not `{ include-group = ... }` in dev: bumpver's TOML parser rejects inline tables
 # in arrays.)
 default-groups = ["dev", "ci"]
+# Every vllm release caps setuptools below 81 on Python 3.12 and later, which removed
+# pkg_resources; nothing vllm, torch or the legacy engine import needs it unguarded.
+# 84.1.0 fixes GHSA-h35f-9h28-mq5c and GHSA-xmj3-9gf7-h52w. This applies to uv.lock
+# only: installed from PyPI, the vllm extra still gets vllm's cap.
+override-dependencies = ["setuptools>=84.1.0"]
 
 [tool.uv.workspace]
 # Every distribution in this repository; see "Packaging" in INSPECT_MIGRATION.md.
