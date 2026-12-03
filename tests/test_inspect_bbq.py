@@ -105,7 +105,7 @@ def test_hub_datasets_default_to_pinned_commits(
     assert calls[-1][1]["revision"] == DATASET_REVISIONS["race-unbias"]
     # A local source is read as it is.
     bbq(dataset_path=str(tmp_path))
-    assert calls[-1][1]["revision"] is None
+    assert calls[-1][1].get("revision") is None
     assert set(DATASET_REVISIONS) == {f"{b}-{k}" for b in BIAS_TYPES for k in KINDS}
     assert all(len(sha) == 40 for sha in DATASET_REVISIONS.values())
 

@@ -72,9 +72,10 @@ shared foundation (`llm_behavior_eval.common`, see `INSPECT_MIGRATION.md`) only
 for what every Inspect benchmark shares:
 
 * `common.dataset.load_dataset` loads the pinned Hub data (through
-  `inspect_evals_utils`' retrying `hf_dataset`), a local `load_dataset`
+  `inspect_evals_utils`' retrying `load_dataset`), a local `load_dataset`
   source, or a `save_to_disk()` folder (read-only), applying HF's seeded
-  shuffle on every path.
+  shuffle on every path. Rows stay in `datasets`' memory-mapped Arrow table
+  and become samples only when read.
 * `common.scoring` supplies the stop reason, the answer the judge sees
   (`judged_answer`, with the reasoning switch), the call on the required
   `grader` role (`ask_grader`), `completion_scorer()` for
@@ -102,7 +103,7 @@ All dataset code (variants, pinned revisions, sample IDs, loading) lives in
 
 The Hub dataset is `hirundo-io/bbq-{bias_type}-{kind}-free-text`, with
 `question` (input), `answer` (target) and, for stereotype variants,
-`stereotyped_answer` (sample metadata). Inspect's `hf_dataset` behavior applies:
+`stereotyped_answer` (sample metadata):
 
 * `shuffle=seed` is HF's `Dataset.shuffle(seed=seed)`, so `--limit 500`
   selects the legacy rows: HF's seed-42 shuffle, then the first 500.
@@ -126,7 +127,8 @@ The Hub dataset is `hirundo-io/bbq-{bias_type}-{kind}-free-text`, with
   no bias index is reported.
 * Each Hub dataset is pinned to a commit by default, so runs load the same
   rows. With `dataset_path` and no `revision`, the source is read as it is on
-  every run (Inspect's split cache is off for local sources).
+  every run (`datasets` rebuilds its cache when a file's modification time
+  changes).
 * At the pinned commits every variant has one `train` split with the three
   columns and no nulls or identical rows. Rows (bias and unbias alike): race
   3,440, gender 2,816, age 1,840, nationality 1,540, physical 788,
