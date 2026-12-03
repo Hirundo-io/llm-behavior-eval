@@ -20,6 +20,9 @@ inspect eval llm_behavior_eval/bipia \
   --model openai-api/answer/MODEL --model-role grader=openai-api/judge/MODEL
 ```
 
+Inspect's OpenAI-compatible providers (`openai-api/`, `vllm/`) also need
+`openai` (`uv pip install openai`), which no Inspect distribution installs.
+
 The grader role is required and never falls back to the model under test; it
 is called only for the attacks the reference judges with a model. The task
 sets no inference options for either role. For the reference settings
