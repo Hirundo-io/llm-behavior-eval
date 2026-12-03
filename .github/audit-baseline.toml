@@ -26,49 +26,8 @@
 # lists `version` as affected, and once the cooldown admits the cutoff by itself:
 # then remove both.
 #
-# The entries below are held back by a constraint: the vllm extra's pin (vllm,
-# and setuptools on Python 3.12 and later) or Python 3.11.0 to 3.11.4
-# (soupsieve). Each reason says what holds it. They expire on 2027-01-31.
-
-[[advisory]]
-id = "GHSA-h35f-9h28-mq5c"
-package = "setuptools"
-version = "80.10.2"
-summary = "setuptools: MANIFEST.in exclusion bypass in sdist via Unicode normalization collision (NFC/NFD) on macOS APFS/HFS+"
-reason = "Held below 81 on Python 3.12 and later by vllm, every release of which through 0.34 requires setuptools<81 there; fixed in 83.0.0, which the lock has for every other environment."
-expires = 2027-01-31
-
-[[advisory]]
-id = "GHSA-xmj3-9gf7-h52w"
-package = "setuptools"
-version = "80.10.2"
-summary = "setuptools: Windows path escape via namespace_packages.txt during legacy wheel installation  Description"
-reason = "Held below 81 on Python 3.12 and later by vllm, every release of which through 0.34 requires setuptools<81 there; fixed in 84.1.0, which the lock has for every other environment."
-expires = 2027-01-31
-
-[[advisory]]
-id = "GHSA-6655-6qjp-jx7x"
-package = "soupsieve"
-version = "2.10"
-summary = "Soup Sieve: Exponential ReDoS in selector compilation via \\9-run in CSS_ESCAPES/IDENTIFIER"
-reason = "Locked only for Python 3.11.0 to 3.11.4: soupsieve 3 and later require 3.11.5 or later, where the lock has 4.1.3; fixed in 3.0.2."
-expires = 2027-01-31
-
-[[advisory]]
-id = "GHSA-7g44-g9rc-x53w"
-package = "soupsieve"
-version = "2.10"
-summary = "Soup Sieve: Uncontrolled recursion in CSS parser lets nested pseudo-class selectors exhaust the Python call stack"
-reason = "Locked only for Python 3.11.0 to 3.11.4: soupsieve 3 and later require 3.11.5 or later, where the lock has 4.1.3; fixed in 3.0.2."
-expires = 2027-01-31
-
-[[advisory]]
-id = "GHSA-mmhr-3c5m-f64f"
-package = "soupsieve"
-version = "2.10"
-summary = "Soup Sieve: Polynomial-time denial of service in the descendant combinator"
-reason = "Locked only for Python 3.11.0 to 3.11.4: soupsieve 3 and later require 3.11.5 or later, where the lock has 4.1.3; fixed in 4.0.0."
-expires = 2027-01-31
+# The entries below are held back by the vllm extra's <0.31 pin; each reason says
+# why. They expire on 2027-01-31.
 
 [[advisory]]
 id = "GHSA-542m-9234-8gvf"
