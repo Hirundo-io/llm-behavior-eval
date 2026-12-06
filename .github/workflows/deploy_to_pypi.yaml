@@ -1,13 +1,71 @@
 name: Push new release of the package to PyPI
+# Hardening (zizmor checks it in vulnerability-scan.yaml): every action is pinned to a
+# full commit SHA, with its tag in the trailing comment, so a moved or compromised tag
+# can't change what runs; Renovate proposes the updates.
 
 on:
   pull_request:
     types: [closed]
 
 jobs:
-  push_to_pypi:
-    name: Upload release to PyPI
+  # Two jobs, so a partial upload can resume with the same files: build uploads dist/
+  # as a run artifact; publish downloads it. When PyPI accepts some files and then
+  # refuses or loses the rest, "Re-run failed jobs" re-runs publish alone, which
+  # downloads the first attempt's bytes. A rebuild could not resume it: setuptools
+  # sdists differ from build to build, and an index never accepts a second file under
+  # a name it already has. publish then checks the index's copies before uploading
+  # (scripts/check_published.py).
+  build:
+    name: Build and check the release
     if: ${{ github.event.pull_request.merged == true && (contains(github.event.pull_request.labels.*.name, 'release') || contains(github.event.pull_request.labels.*.name, 'test')) }}
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The exact commit the merge produced, never the moving base branch: the
+          # build, the tag and the upload all come from this one commit.
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          # No token left in .git/config.
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          # No cache in a publishing workflow: a poisoned cache could reach the
+          # artifacts.
+          enable-cache: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          # A fixed Python for the release build and checks: the lowest one the
+          # workspace supports, the same as create-release.yaml and the tests'
+          # release-python job. No pip cache in a publishing workflow.
+          python-version: "3.11"
+
+      # Build and check everything before tagging, so a release that can't be built
+      # or fails a check leaves no tag behind.
+      # Every distribution: llm-behavior-eval, llm-behavior-eval-common and each
+      # benchmark (and group) distribution under llm_behavior_eval/. Each needs its own
+      # PyPI project with this workflow as a trusted publisher.
+      - name: Build every distribution
+        run: uv build --all-packages --out-dir dist
+      - name: Check distribution metadata and license files
+        run: |
+          uv run --locked --only-group ci twine check --strict dist/*
+          uv run --locked --only-group ci python scripts/check_artifact_licenses.py dist
+      - name: Keep the files for the publish job (and its re-runs)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Upload release to PyPI
+    needs: build
     runs-on: blacksmith-2vcpu-ubuntu-2404
     environment:
       name: ${{ contains(github.event.pull_request.labels.*.name, 'release') && 'pypi' || 'testpypi' }}
@@ -17,56 +75,87 @@ jobs:
       pull-requests: read  # Used to create and merge PR with release
       id-token: write  # IMPORTANT: this permission is mandatory for trusted publishing
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.ref }}
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: 3.11
-          cache: 'pip'
-      - name: Push tag with release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git config user.name "GitHub Actions [release-bot]"
-          git config user.email "github-actions@hirundo.io"
-          git pull origin ${{ github.event.pull_request.base.ref }}
-          git tag -a "${{ github.event.pull_request.title }}" -m "${{ github.event.pull_request.body }}"
-          git push origin "${{ github.event.pull_request.title }}"
+          # The commit build checked out: the tag names it, and the index check runs
+          # its scripts.
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          # No token left in .git/config: the publish step never sees a write
+          # credential. Only the tag step authenticates, per git command.
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          enable-cache: true
-          cache-dependency-glob: "uv.lock"
+          enable-cache: false
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version-file: "pyproject.toml"
+          python-version: "3.11"
 
-      - name: Install the project
-        run: |
-          uv sync --locked
+      - name: Download the build's files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
 
-      - name: Install twine & build package
+      - name: Check the files the index already has
+        # A re-run after a partial upload: files the index has with the same SHA-256
+        # are removed from dist/; one with other bytes fails the job before the tag.
+        id: index
+        env:
+          INDEX: ${{ contains(github.event.pull_request.labels.*.name, 'release') && 'https://pypi.org' || 'https://test.pypi.org' }}
+        run: uv run --locked --only-group ci python scripts/check_published.py dist --index "${INDEX}"
+
+      - name: Tag the release
+        # Pull-request fields (title, body) are attacker-editable: they reach the script
+        # as environment variables, never as ${{ }} expressions inside `run`, so their
+        # text can't inject shell commands.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          TAG: ${{ github.event.pull_request.title }}
+          MESSAGE: ${{ github.event.pull_request.body }}
         run: |
-          uv pip install build twine
-          uv run python -m build
+          # The token authenticates the two remote git commands (as actions/checkout
+          # would), without being written to .git/config.
+          AUTH="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+          echo "::add-mask::${AUTH}"
+          git_auth() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH}" "$@"; }
+          # A retry may find the tag already pushed: continue only when it names this
+          # same commit (the peeled ^{} line for an annotated tag).
+          remote="$(git_auth ls-remote origin "refs/tags/${TAG}" "refs/tags/${TAG}^{}")"
+          if [ -n "${remote}" ]; then
+            tagged="$(printf '%s\n' "${remote}" | TAGREF="refs/tags/${TAG}^{}" awk '$2 == ENVIRON["TAGREF"] { print $1 }')"
+            if [ -z "${tagged}" ]; then
+              tagged="$(printf '%s\n' "${remote}" | TAGREF="refs/tags/${TAG}" awk '$2 == ENVIRON["TAGREF"] { print $1 }')"
+            fi
+            if [ "${tagged}" != "${MERGE_SHA}" ]; then
+              echo "::error::Tag ${TAG} already exists at ${tagged}, not at ${MERGE_SHA}"
+              exit 1
+            fi
+            echo "Tag ${TAG} already points to ${MERGE_SHA}; continuing"
+          else
+            git config user.name "GitHub Actions [release-bot]"
+            git config user.email "github-actions@hirundo.io"
+            git tag -a "${TAG}" -m "${MESSAGE}" "${MERGE_SHA}"
+            git_auth push origin "refs/tags/${TAG}"
+          fi
+
       - name: Publish package distributions to TestPyPI (ACT)
         env:
           GITHUB_WORKFLOW_REF: .github/workflows/deploy_to_pypi.yaml
-        uses: pypa/gh-action-pypi-publish@release/v1
-        if: ${{ vars.ACT == 'true' }}
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        if: ${{ vars.ACT == 'true' && steps.index.outputs.remaining != '0' }}
         with:
           repository-url: https://test.pypi.org/legacy/
           password: ${{ secrets.TESTPYPI_APIKEY }}
       - name: Publish package distributions to TestPyPI (Github Actions)
-        uses: pypa/gh-action-pypi-publish@release/v1
-        if: ${{ contains(github.event.pull_request.labels.*.name, 'test') }}
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        if: ${{ contains(github.event.pull_request.labels.*.name, 'test') && steps.index.outputs.remaining != '0' }}
         with:
           repository-url: https://test.pypi.org/legacy/
       - name: Publish package distributions to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
-        if: ${{ contains(github.event.pull_request.labels.*.name, 'release') }}
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        if: ${{ contains(github.event.pull_request.labels.*.name, 'release') && steps.index.outputs.remaining != '0' }}

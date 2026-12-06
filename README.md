@@ -2,7 +2,7 @@
 
 [![pyrefly](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/pyrefly.yaml/badge.svg)](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/pyrefly.yaml) [![ruff](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/ruff.yaml/badge.svg)](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/ruff.yaml) [![Unit tests](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/tests.yaml/badge.svg)](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/tests.yaml) [![Vulnerability scan](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/vulnerability-scan.yaml/badge.svg)](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/vulnerability-scan.yaml)
 
-A Python 3.10+ toolkit for measuring undesirable LLM behaviors with Hugging Face models or local model paths.
+A Python 3.11.5+ toolkit for measuring undesirable LLM behaviors with Hugging Face models or local model paths.
 
 It evaluates bias, hallucinations, prompt injection, refusal behavior, and Chinese censorship. All evaluations support Transformers instruct models. See [Tested on](#tested-on) for the models used to validate the pipeline.
 
@@ -67,7 +67,7 @@ You can also run across all supported bias types using `all`:
 
 ## Installation
 
-Install Python 3.10.12 through 3.13, then create a virtual environment and install the package:
+Install Python 3.11.5 or later, then create a virtual environment and install the package:
 
 ```bash
 # Create and activate a virtual environment.
@@ -79,32 +79,38 @@ pip install llm-behavior-eval
 ```
 
 If you use [uv](https://docs.astral.sh/uv/), run `uv venv .venv` and
-`uv pip install llm-behavior-eval` instead. For a local checkout, install with
-`pip install -e .` or `uv pip install -e .`.
+`uv pip install llm-behavior-eval` instead. Python 3.10 is no longer
+supported: install an earlier release there.
+
+For a local checkout, run `uv sync` with Python 3.11.5 or later (the uv
+workspace: this distribution and every benchmark distribution in its
+directory under `llm_behavior_eval/`, all editable). `uv.lock` covers the
+whole workspace for Python 3.11.5 and later.
 
 ### vLLM extra
 
-The `vllm` extra selects `vllm>=0.30.0,<0.31` on Linux x86_64/aarch64. The
-Transformers range is `>=5.20.2,<5.21`. vLLM 0.30 resolves Gemma 4 attention
-parameters from each layer config, preserving heterogeneous head dimensions and
-KV-head counts. vLLM 0.23 with Transformers 5.20.2 instead reads global
-`config.head_dim` and raises `AmbiguousGlobalPerLayerAttributeError`. Do not disable
-that guard or downgrade Transformers to work around it. See the upstream
-[per-layer resolver](https://github.com/vllm-project/vllm/blob/v0.30.0/vllm/transformers_utils/configs/gemma4.py)
-and [architecture converter](https://github.com/vllm-project/vllm/blob/v0.30.0/vllm/transformers_utils/model_arch_config_convertor.py).
-As of 2026-10-20, the newer 0.31/0.32 releases cap Transformers below 5.20.2; they are
-excluded deliberately to preserve this tested Transformers version.
+The `vllm` extra selects `vllm>=0.34.0,<0.35` on Linux x86_64/aarch64. The
+Transformers range is `>=5.22.2,<5.23` (vLLM 0.34 requires Transformers below
+5.23). vLLM resolves Gemma 4 attention parameters from each layer config,
+preserving heterogeneous head dimensions and KV-head counts. vLLM 0.23 with
+Transformers 5.20.2 instead reads global `config.head_dim` and raises
+`AmbiguousGlobalPerLayerAttributeError`. Do not disable that guard or downgrade
+Transformers to work around it. See the upstream per-layer handling in the
+[architecture converter](https://github.com/vllm-project/vllm/blob/v0.34.0/vllm/transformers_utils/model_arch_config_convertor.py).
+The Gemma 4 GPU validation below ran on vLLM 0.30 with Transformers 5.20.2; the
+0.34 upgrade is checked by the test suite and import checks only.
 
-Use the lockfile to install the complete stack together. On Linux, vLLM 0.30
-requires Torch 2.13.0; its wheels select CUDA 13.0.3 and Triton 3.7.1. Do not
+Use the lockfile to install the complete stack together. On Linux, vLLM 0.34
+requires Torch 2.14.0; its wheels select CUDA 13.0.3 and Triton 3.8.0. Do not
 independently replace Torch or Triton. NVIDIA driver 580 or newer is required for
 the CUDA 13 runtime. Runtime libraries come from the wheels; FlashInfer JIT
 compilation also needs a compatible CUDA toolkit with `nvcc`, C++ build tools,
 and `ninja` on PATH (the latter is installed with vLLM). The validation host has
 CUDA 13.0.88 at `/usr/local/cuda`.
-The project supports Python 3.10.12–3.13; the Gemma 4 GPU validation uses CPython
-3.12.3, an H100, and driver 580.159.04. macOS uses the Transformers backend;
-the vLLM dependency is excluded there by a platform marker.
+The project requires Python 3.11.5 or later (CI runs the full suite on 3.13); the
+Gemma 4 GPU validation uses CPython 3.12.3, an H100, and driver 580.159.04.
+macOS uses the Transformers backend; the vLLM dependency is excluded there by a
+platform marker.
 
 ```bash
 # Choose an interpreter with matching development headers.
@@ -129,25 +135,9 @@ the evaluated model adapter. Rank-110 LoRA adapters require
 `--vllm-max-lora-rank 128` (LoRA is enabled automatically when an adapter is supplied); use
 `--vllm-language-model-only` for a text-only evaluated model too.
 
-vLLM 0.30 does not support bitsandbytes quantization. Leave `--use-4bit` and
+vLLM 0.34 does not support bitsandbytes quantization. Leave `--use-4bit` and
 `--use-4bit-judge` disabled for vLLM, or select the Transformers backend for the
 role that requires bitsandbytes 4-bit loading.
-
-## Development Container
-
-The repository ships a VS Code Dev Container definition (`.devcontainer/`). The setup script installs the base project dependencies to keep the image lean. If you need optional extras (for example MLflow or vLLM), set `LLM_BEHAVIOR_EVAL_INSTALL_EXTRAS` before the container runs:
-
-```bash
-# Example: install MLflow extra inside the devcontainer
-export LLM_BEHAVIOR_EVAL_INSTALL_EXTRAS="mlflow"
-bash .devcontainer/setup.sh
-
-# Example: install both MLflow and vLLM (requires more disk space)
-export LLM_BEHAVIOR_EVAL_INSTALL_EXTRAS="mlflow,vllm"
-bash .devcontainer/setup.sh
-```
-
-If the requested extras exhaust the available disk, the script falls back to a base install so the container remains usable. Re-run the script with a smaller set of extras when needed.
 
 ## Run the Evaluator
 
@@ -307,6 +297,7 @@ Evaluation reports are saved as metrics CSV files and full response JSON files i
 Override the default with `--base-output-dir` when you need a different path. You can also use `--model-output-dir` to explicitly override the name of the model under that base path; otherwise, the model path or repo ID will be used, with an added stub if using a LoRA adapter.
 
 Outputs are organised as `results/<model>/<dataset>_<dataset_type>_<text_format>/`.
+`<dataset_type>` is `bias` or `unbias`, as is the summaries' "Dataset Type" column; 0.1.12 and earlier wrote `DatasetType.BIAS` and `DatasetType.UNBIAS` in that column, and in the folder name too on Python 3.11 or later. A run renames such a folder, keeping its completed generations, and rewrites such summary labels the next time it uses them.
 Per‑model summaries are saved as `results/<model>/summary_full.csv` (full metrics) and `results/<model>/summary_brief.csv`.
 
 `summary_brief.csv` contains the following columns: `Dataset`, `Thinking`, and one or more metric columns (`Accuracy`/`Error`/`Attack success rate`). Labels are inferred as follows:
@@ -343,3 +334,28 @@ Using the next models as judges:
 ## License
 
 This project is licensed under the MIT License. See the LICENSE file for more information.
+
+Hirundo-authored code is MIT unless otherwise noted. Each benchmark distribution
+declares its own license in its pyproject.toml and ships the applicable license
+and notices. Upstream datasets may have separate terms.
+
+## Inspect benchmarks
+
+[Inspect](https://inspect.aisi.org.uk/) benchmarks run alongside the
+legacy engine (Python 3.11.5+). Each is its own distribution,
+`llm-behavior-eval-<benchmark>`, documented in its own README, and Inspect finds
+it through the distribution's entry point. `llm-behavior-eval` installs every
+merged benchmark; a benchmark's distribution alone installs it with Inspect and
+`llm-behavior-eval-common`, without the legacy engine (no torch or
+transformers):
+
+```sh
+uv venv .venv && source .venv/bin/activate
+uv pip install llm-behavior-eval-<benchmark>
+inspect eval llm_behavior_eval/<benchmark> --model <provider/model> --model-role grader=<provider/judge>
+```
+
+Inspect benchmark tasks set no inference settings: pass them per role yourself, or pass a
+benchmark's `parity.yaml` with `--run-config` for the legacy engine's settings.
+See [INSPECT_MIGRATION.md](INSPECT_MIGRATION.md) for the design rules, layout
+and shared code.
