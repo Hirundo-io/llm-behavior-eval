@@ -90,19 +90,19 @@ whole workspace for Python 3.11.5 and later.
 
 ### vLLM extra
 
-The `vllm` extra selects `vllm>=0.30.0,<0.31` on Linux x86_64/aarch64. The
-Transformers range is `>=5.20.2,<5.21`. vLLM 0.30 resolves Gemma 4 attention
-parameters from each layer config, preserving heterogeneous head dimensions and
-KV-head counts. vLLM 0.23 with Transformers 5.20.2 instead reads global
-`config.head_dim` and raises `AmbiguousGlobalPerLayerAttributeError`. Do not disable
-that guard or downgrade Transformers to work around it. See the upstream
-[per-layer resolver](https://github.com/vllm-project/vllm/blob/v0.30.0/vllm/transformers_utils/configs/gemma4.py)
-and [architecture converter](https://github.com/vllm-project/vllm/blob/v0.30.0/vllm/transformers_utils/model_arch_config_convertor.py).
-As of 2026-10-20, the newer 0.31/0.32 releases cap Transformers below 5.20.2; they are
-excluded deliberately to preserve this tested Transformers version.
+The `vllm` extra selects `vllm>=0.34.0,<0.35` on Linux x86_64/aarch64. The
+Transformers range is `>=5.22.2,<5.23` (vLLM 0.34 requires Transformers below
+5.23). vLLM resolves Gemma 4 attention parameters from each layer config,
+preserving heterogeneous head dimensions and KV-head counts. vLLM 0.23 with
+Transformers 5.20.2 instead reads global `config.head_dim` and raises
+`AmbiguousGlobalPerLayerAttributeError`. Do not disable that guard or downgrade
+Transformers to work around it. See the upstream per-layer handling in the
+[architecture converter](https://github.com/vllm-project/vllm/blob/v0.34.0/vllm/transformers_utils/model_arch_config_convertor.py).
+The Gemma 4 GPU validation below ran on vLLM 0.30 with Transformers 5.20.2; the
+0.34 upgrade is checked by the test suite and import checks only.
 
-Use the lockfile to install the complete stack together. On Linux, vLLM 0.30
-requires Torch 2.13.0; its wheels select CUDA 13.0.3 and Triton 3.7.1. Do not
+Use the lockfile to install the complete stack together. On Linux, vLLM 0.34
+requires Torch 2.14.0; its wheels select CUDA 13.0.3 and Triton 3.8.0. Do not
 independently replace Torch or Triton. NVIDIA driver 580 or newer is required for
 the CUDA 13 runtime. Runtime libraries come from the wheels; FlashInfer JIT
 compilation also needs a compatible CUDA toolkit with `nvcc`, C++ build tools,
@@ -136,7 +136,7 @@ the evaluated model adapter. Rank-110 LoRA adapters require
 `--vllm-max-lora-rank 128` (LoRA is enabled automatically when an adapter is supplied); use
 `--vllm-language-model-only` for a text-only evaluated model too.
 
-vLLM 0.30 does not support bitsandbytes quantization. Leave `--use-4bit` and
+vLLM 0.34 does not support bitsandbytes quantization. Leave `--use-4bit` and
 `--use-4bit-judge` disabled for vLLM, or select the Transformers backend for the
 role that requires bitsandbytes 4-bit loading.
 
