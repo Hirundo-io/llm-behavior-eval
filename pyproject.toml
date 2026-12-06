@@ -47,8 +47,9 @@ dependencies = [
   "pydantic_settings<3.0.0",
   "tqdm",
   "torch<3.0.0",
-  # Gemma 4 uses guarded per-layer configs; keep the tested vLLM/Transformers pair.
-  "transformers>=5.20.2,<5.21",
+  # Gemma 4 uses guarded per-layer configs; keep one vLLM/Transformers pair (vLLM 0.34
+  # requires Transformers below 5.23).
+  "transformers>=5.22.2,<5.23",
   "networkx<4.0.0",
   # Typer 0.27 bundles Click; older Typer loses argument help with Click 8.5.
   "typer>=0.27.3,<0.28",
@@ -62,7 +63,7 @@ dependencies = [
 mlflow = ["mlflow>=2.0.0"]
 # vLLM publishes Linux wheels only. Torch pins Triton and the CUDA runtime together.
 vllm = [
-  "vllm>=0.30.0,<0.31; sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')",
+  "vllm>=0.34.0,<0.35; sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')",
 ]
 gcs = ["google-cloud-storage"]
 azure = ["azure-storage-blob","azure-identity"]
@@ -109,6 +110,11 @@ exclude-newer = "7 days"
 # (Not `{ include-group = ... }` in dev: bumpver's TOML parser rejects inline tables
 # in arrays.)
 default-groups = ["dev", "ci"]
+# Lock for every platform but s390x. vLLM 0.33 and later pin protobuf==7.36.1 on
+# s390x, which the root's protobuf<7 excludes; uv fails to resolve that split although
+# the vllm extra's own marker selects x86_64 and aarch64 only. The packages built from
+# this workspace still install on s390x, from PyPI, as before.
+environments = ["platform_machine != 's390x'"]
 # Every vllm release caps setuptools below 81 on Python 3.12 and later, which removed
 # pkg_resources; nothing vllm, torch or the legacy engine import needs it unguarded.
 # 84.1.0 fixes GHSA-h35f-9h28-mq5c and GHSA-xmj3-9gf7-h52w. This applies to uv.lock
