@@ -47,7 +47,7 @@ class VllmEvalEngine(EvalEngine):
             disable_flag = "--no-use-4bit-judge" if is_judge else "--no-use-4bit"
             engine_flag = "--judge-engine" if is_judge else "--model-engine"
             raise ValueError(
-                "vLLM 0.30 does not support bitsandbytes 4-bit loading. "
+                "vLLM 0.34 does not support bitsandbytes 4-bit loading. "
                 f"Use {disable_flag} or {engine_flag} transformers."
             )
         batch_size_config = self._get_batch_size_from_config(eval_config, is_judge)
