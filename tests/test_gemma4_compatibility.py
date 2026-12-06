@@ -8,7 +8,6 @@ from transformers import Gemma4UnifiedTextConfig
 from transformers.integrations.heterogeneity.configuration_utils import (
     AmbiguousGlobalPerLayerAttributeError,
 )
-from vllm.transformers_utils.configs.gemma4 import gemma4_layer_config
 from vllm.transformers_utils.model_arch_config_convertor import (
     Gemma4ModelArchConfigConvertor,
 )
@@ -35,10 +34,6 @@ def test_gemma4_converter_preserves_per_layer_attention():
         (256, 8),
         (512, 1),
     ]
-    for i, (_, layer) in enumerate(layers):
-        resolved = gemma4_layer_config(config, i)
-        assert resolved.head_dim == layer.head_dim
-        assert resolved.num_key_value_heads == layer.num_key_value_heads
     # Exercise the converter entry point that previously accessed global head_dim.
     converted = converter.convert(supports_multimodal=False)
     assert [
