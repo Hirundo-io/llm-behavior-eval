@@ -20,7 +20,7 @@ dependencies = [
   "inspect-ai>=0.3.289",
   # inspect_evals' shared benchmark utilities, without the inspect_evals benchmarks
   # (0.x: a minor release may change them).
-  "inspect-evals-utils[huggingface]>=0.2.0,<0.3",
+  "inspect-evals-utils[huggingface]>=0.3,<0.4",
   "datasets>=5.0.1,<6",
   # target_metrics.py validates with it directly (Inspect also depends on it).
   "pydantic>=2,<3",
