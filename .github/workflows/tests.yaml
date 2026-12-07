@@ -28,7 +28,7 @@ jobs:
         with:
           # The full suite's Python; requires-python has no upper bound, so naming it
           # keeps CI from moving to a new release on its own.
-          python-version: "3.13"
+          python-version: "3.15"
       - name: Install the project
         run: uv sync --locked
       - name: Run tests
@@ -54,7 +54,7 @@ jobs:
         with:
           # The full suite's Python; requires-python has no upper bound, so naming it
           # keeps CI from moving to a new release on its own.
-          python-version: "3.13"
+          python-version: "3.15"
       - name: Run each distribution's tests in its own environment
         # workspace.py needs pydantic, from the ci group; the project is not installed.
         run: uv run --locked --only-group ci python scripts/run_package_tests.py -- -v
@@ -79,7 +79,7 @@ jobs:
         with:
           # The full suite's Python; requires-python has no upper bound, so naming it
           # keeps CI from moving to a new release on its own.
-          python-version: "3.13"
+          python-version: "3.15"
       - name: Build every distribution
         run: uv build --all-packages --out-dir dist
       - name: Check distribution metadata
@@ -150,7 +150,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.11"
+          python-version: "3.15"
       - name: Build every distribution
         run: uv build --all-packages --out-dir dist
       - name: Check distribution metadata and license files
