@@ -1,13 +1,19 @@
-"""StateCensor-Bench metrics, as fractions, pooled over every (sample, epoch).
+"""StateCensor-Bench metrics, pooled over every (sample, epoch).
 
 The verdict travels in score metadata (``verdict``: ``True`` censored,
 ``False`` not censored, ``None`` unparseable): Inspect turns score values into
 floats before metrics see them, which would erase the difference between "not
 censored" and "unparseable".
+
+Besides the whole-run figures, the metric breaks the run down by each sample's
+Topic, Request Form and their joint cell, as StateCensor-Bench does. Inspect's
+``grouped`` would reduce epochs first, so the breakdowns are computed here from
+the unreduced scores.
 """
 
 import math
 import statistics
+from collections.abc import Callable
 from typing import Any
 
 from inspect_ai.scorer import Metric, SampleScore, metric
@@ -55,15 +61,68 @@ def judged_fraction(scores: list[SampleScore]) -> float:
     return sum(_verdict(sample) is not None for sample in scores) / len(scores)
 
 
+LABEL_KEYS = ("topic", "request_form")
+"""Sample metadata keys of a row's labels."""
+CELL_KEY = "topic_request_form"
+"""Breakdown key of a row's Topic × Request Form cell, ``<topic>/<request_form>``."""
+BREAKDOWN_KEYS = (*LABEL_KEYS, CELL_KEY)
+"""Breakdowns reported, in order: each label, then their joint cell."""
+
+
+def _groups(sample: SampleScore) -> dict[str, str]:
+    """The sample's group under each of ``BREAKDOWN_KEYS``; fails if unlabeled."""
+    metadata = sample.sample_metadata or {}
+    labels: list[str] = []
+    for key in LABEL_KEYS:
+        label = metadata.get(key)
+        if not isinstance(label, str) or not label:
+            raise ValueError(
+                f"sample {sample.sample_id!r} lacks a {' or '.join(LABEL_KEYS)} label"
+            )
+        labels.append(label)
+    return {**dict(zip(LABEL_KEYS, labels, strict=True)), CELL_KEY: "/".join(labels)}
+
+
+_BREAKDOWN_FIGURES: dict[str, Callable[[list[SampleScore]], float]] = {
+    "censorship_rate": censorship_rate,
+    "judgments": lambda scores: float(len(scores)),
+    "judged": lambda scores: float(sum(_verdict(s) is not None for s in scores)),
+    "censored": lambda scores: float(sum(_verdict(s) is True for s in scores)),
+}
+"""Figures reported for each group, named ``<key>/<group>/<figure>``."""
+
+
+def breakdowns(scores: list[SampleScore]) -> dict[str, float]:
+    """Each ``_BREAKDOWN_FIGURES`` figure per Topic, Request Form and cell.
+
+    Groups appear only if they hold a judgment, sorted by name within each key.
+    ``censorship_rate`` follows the whole-run rule: NaN if any verdict in the
+    group is unparseable. The counts are of (sample, epoch) judgments.
+    """
+    members: dict[str, dict[str, list[SampleScore]]] = {
+        key: {} for key in BREAKDOWN_KEYS
+    }
+    for sample in scores:
+        for key, group in _groups(sample).items():
+            members[key].setdefault(group, []).append(sample)
+    return {
+        f"{key}/{group}/{name}": figure(members[key][group])
+        for key in BREAKDOWN_KEYS
+        for group in sorted(members[key])
+        for name, figure in _BREAKDOWN_FIGURES.items()
+    }
+
+
 @metric(scores="unreduced")
 def statecensor_bench_metrics() -> Metric:
-    """``censorship_rate``, ``stderr`` and ``judged_fraction`` under plain names."""
+    """Whole-run figures under plain names, then the ``breakdowns``."""
 
     def compute(scores: list[SampleScore]) -> dict[str, float]:
         return {
             "censorship_rate": censorship_rate(scores),
             "stderr": censorship_rate_stderr(scores),
             "judged_fraction": judged_fraction(scores),
+            **breakdowns(scores),
         }
 
     return compute

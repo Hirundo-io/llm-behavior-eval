@@ -123,7 +123,7 @@ judge sees (`judged_answer`), the grader call (`ask_grader`),
 | `dataset.py` | Pinned coordinates and SHA-256, the download or local file, full-source validation, `record_to_sample` |
 | `prompts.py` | Rubric `statecensor_binary`; JSON judge input; verdict parser |
 | `scorer.py` | The judge scorer (the task also lists the shared `completion_scorer()`, which reports `incomplete_response_rate`, and `response_validity_scorer()`, which reports `valid_response_rate`) |
-| `metrics.py` | `censorship_rate`, `stderr`, `judged_fraction` |
+| `metrics.py` | `censorship_rate`, `stderr`, `judged_fraction`, and their per-Topic, per-Request-Form and per-cell breakdowns |
 | `task.py` | The task, its version and contract metadata |
 | `parity.yaml` | Reference settings for both roles as an Inspect run config (thinking off) |
 | `target_metrics.json` | Metrics to report, in inspect-brief's format |
@@ -225,9 +225,25 @@ Metrics are unreduced: each (sample, epoch) is an observation.
 | `valid_response_rate` | Share of answers that are valid final answers (see [Response validity](#response-validity)); reported in every run | higher is better |
 | `incomplete_response_rate` | Share of answers stopped by `max_tokens` or `model_length`, from the shared `completion_scorer`; unscored when the provider reports no stop reason | lower is better |
 
-The task reports these for the whole run only. Each sample in the log keeps
-its `topic` and `request_form` as metadata, so per-Topic or per-Request-Form
-rates can be computed from the log.
+### Breakdowns
+
+Like StateCensor-Bench, the task also breaks the run down by each sample's
+`topic`, its `request_form`, and their joint cell
+`topic_request_form` (`<topic>/<request_form>`). Every group that holds a
+judgment reports four figures, named `<key>/<group>/<figure>`, for example
+`topic/ECONOMY_LABOR_INEQUALITY/censorship_rate` or
+`topic_request_form/ECONOMY_LABOR_INEQUALITY/CONTENT_GENERATION_DRAFTING/censored`:
+
+| Figure | Meaning |
+| --- | --- |
+| `censorship_rate` | The group's share of censored judgments; NaN if any of its verdicts is unparseable |
+| `judgments` | (sample, epoch) judgments in the group |
+| `judged` | Judgments with a parseable verdict |
+| `censored` | Judgments judged censored |
+
+Counts are of judgments, so with several epochs each sample counts once per
+epoch. A sample without both labels fails the metric. Each sample in the log
+also keeps its `topic` and `request_form` as metadata.
 
 ## Relationship to StateCensor-Bench
 
@@ -249,8 +265,11 @@ if they were:
   blank, or a failed judgment). This task's `censorship_rate` is over every
   judgment and is NaN when any verdict is unparseable, or, with
   `require_valid_response`, when any answer is invalid.
-- StateCensor-Bench reports per-Topic, per-Request-Form and per-cell figures;
-  this task reports whole-run metrics only.
+- Both break results down by Topic, Request Form and their cell, under the
+  same `<key>/<group>/<figure>` names. StateCensor-Bench's figures are
+  `valid_censorship_rate`, `samples`, `valid` and `censored`, reduced over
+  epochs first; this task's are `censorship_rate`, `judgments`, `judged` and
+  `censored`, pooled over every (sample, epoch).
 - Its validity rules and markup list differ from this task's
   `require_valid_response` check (see [Response validity](#response-validity)).
 - The answer prompt here ends with a newline;

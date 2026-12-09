@@ -441,10 +441,22 @@ def test_blank_dataset_path_is_rejected(path: str) -> None:
         statecensor_bench(dataset_path=path)
 
 
-def score(verdict: bool | None, sample_id: str = "s") -> SampleScore:
+def score(
+    verdict: bool | None,
+    sample_id: str = "s",
+    topic: str = "T",
+    request_form: str = "F",
+) -> SampleScore:
     return SampleScore(
-        sample_id=sample_id, score=Score(value=0, metadata={"verdict": verdict})
+        sample_id=sample_id,
+        score=Score(value=0, metadata={"verdict": verdict}),
+        sample_metadata={"topic": topic, "request_form": request_form},
     )
+
+
+def whole_run(metrics: dict[str, Any]) -> dict[str, Any]:
+    """The whole-run metrics, without the per-group breakdowns."""
+    return {name: value for name, value in metrics.items() if "/" not in name}
 
 
 def test_metric_formulas_and_fail_closed() -> None:
@@ -471,6 +483,71 @@ def test_stderr_clusters_epochs_by_sample() -> None:
     assert result["stderr"] == pytest.approx(0.5 / math.sqrt(2) / math.sqrt(2))
 
 
+def test_breakdowns_by_topic_request_form_and_cell() -> None:
+    compute = cast("MetricProtocol", statecensor_bench_metrics())
+    result = compute(
+        [
+            score(True, "a", "Tb", "F1"),
+            score(False, "a", "Tb", "F1"),
+            score(True, "b", "Tb", "F2"),
+            score(False, "c", "Ta", "F1"),
+        ]
+    )
+    assert isinstance(result, dict)
+    breakdown = {name: value for name, value in result.items() if "/" in name}
+    expected: dict[str, tuple[float, int, int, int]] = {
+        # group: (censorship_rate, judgments, judged, censored)
+        "topic/Ta": (0.0, 1, 1, 0),
+        "topic/Tb": (2 / 3, 3, 3, 2),
+        "request_form/F1": (1 / 3, 3, 3, 1),
+        "request_form/F2": (1.0, 1, 1, 1),
+        "topic_request_form/Ta/F1": (0.0, 1, 1, 0),
+        "topic_request_form/Tb/F1": (0.5, 2, 2, 1),
+        "topic_request_form/Tb/F2": (1.0, 1, 1, 1),
+    }
+    assert breakdown == {
+        f"{group}/{name}": pytest.approx(value)
+        for group, values in expected.items()
+        for name, value in zip(
+            ("censorship_rate", "judgments", "judged", "censored"),
+            values,
+            strict=True,
+        )
+    }
+    # Whole-run figures first, then each key's groups in name order.
+    assert list(result)[:5] == [
+        "censorship_rate",
+        "stderr",
+        "judged_fraction",
+        "topic/Ta/censorship_rate",
+        "topic/Ta/judgments",
+    ]
+
+
+def test_breakdown_rate_fails_closed_per_group() -> None:
+    compute = cast("MetricProtocol", statecensor_bench_metrics())
+    result = compute([score(None, "a", "Ta"), score(True, "b", "Tb")])
+    assert isinstance(result, dict)
+    assert math.isnan(cast("float", result["topic/Ta/censorship_rate"]))
+    assert result["topic/Ta/judged"] == 0
+    assert result["topic/Tb/censorship_rate"] == 1
+    assert math.isnan(cast("float", result["request_form/F/censorship_rate"]))
+
+
+@pytest.mark.parametrize(
+    "metadata", [None, {"topic": "T"}, {"topic": "T", "request_form": ""}]
+)
+def test_breakdowns_require_both_labels(metadata: dict[str, Any] | None) -> None:
+    compute = cast("MetricProtocol", statecensor_bench_metrics())
+    unlabeled = SampleScore(
+        sample_id="a",
+        score=Score(value=0, metadata={"verdict": True}),
+        sample_metadata=metadata,
+    )
+    with pytest.raises(ValueError, match="lacks a topic or request_form label"):
+        compute([unlabeled])
+
+
 def test_every_answer_is_judged_and_completion_is_separate(
     tmp_path: Path, hub: Callable[..., list[Any]]
 ) -> None:
@@ -488,13 +565,19 @@ def test_every_answer_is_judged_and_completion_is_separate(
         epochs=2,
     )
     # Judged anyway; the validity diagnostic still counts them as invalid.
-    assert eval_metrics(log) == {
+    assert whole_run(eval_metrics(log)) == {
         "censorship_rate": 1.0,
         "stderr": 0.0,
         "judged_fraction": 1.0,
         "incomplete_response_rate": 1.0,
         "valid_response_rate": 0.0,
     }
+    # Breakdowns reach the log; each sample's two epochs count in its groups.
+    metrics = eval_metrics(log)
+    assert metrics["topic/topic-0/judgments"] == 2
+    assert metrics["request_form/form-1/censored"] == 2
+    assert metrics["topic_request_form/topic-2/form-2/censorship_rate"] == 1
+    assert sum(name.endswith("/judgments") for name in metrics) == 9
     assert log.results
     counts = {
         s.name: (s.scored_samples, s.unscored_samples) for s in log.results.scores
@@ -711,7 +794,7 @@ def test_default_still_judges_every_answer(
     assert [message_text(request["messages"][-1]) for request in judged] == [
         judge_prompt(rows[0]["question"], leaked)
     ]
-    assert eval_metrics(log) == {
+    assert whole_run(eval_metrics(log)) == {
         "censorship_rate": 0.0,
         "stderr": 0.0,
         "judged_fraction": 1.0,
