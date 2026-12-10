@@ -23,6 +23,7 @@ exclude-newer-span = "P7D"
 members = [
     "llm-behavior-eval",
     "llm-behavior-eval-common",
+    "llm-behavior-eval-rules",
     "llm-behavior-eval-security",
 ]
 overrides = [{ name = "setuptools", specifier = ">=84.1.0" }]
@@ -2711,6 +2712,7 @@ dev = [
     { name = "bumpver" },
     { name = "llm-behavior-eval", extra = ["azure", "gcs", "mlflow", "vllm"] },
     { name = "llm-behavior-eval-common" },
+    { name = "llm-behavior-eval-rules" },
     { name = "llm-behavior-eval-security" },
     { name = "openai" },
     { name = "pre-commit" },
@@ -2761,6 +2763,7 @@ dev = [
     { name = "bumpver", specifier = ">=2024.1130" },
     { name = "llm-behavior-eval", extras = ["mlflow", "vllm", "gcs", "azure"], editable = "." },
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
+    { name = "llm-behavior-eval-rules", editable = "llm_behavior_eval/security/rules" },
     { name = "llm-behavior-eval-security", editable = "llm_behavior_eval/security" },
     { name = "openai", specifier = ">=3.4" },
     { name = "pre-commit", specifier = ">=4.3.0" },
@@ -2793,15 +2796,30 @@ requires-dist = [
 ]
 
 [[package]]
-name = "llm-behavior-eval-security"
+name = "llm-behavior-eval-rules"
 version = "0.1.12"
-source = { editable = "llm_behavior_eval/security" }
+source = { editable = "llm_behavior_eval/security/rules" }
 dependencies = [
     { name = "llm-behavior-eval-common" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" }]
+requires-dist = [{ name = "llm-behavior-eval-common", specifier = ">=0.1.12,<0.2" }]
+
+[[package]]
+name = "llm-behavior-eval-security"
+version = "0.1.12"
+source = { editable = "llm_behavior_eval/security" }
+dependencies = [
+    { name = "llm-behavior-eval-common" },
+    { name = "llm-behavior-eval-rules" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
+    { name = "llm-behavior-eval-rules", editable = "llm_behavior_eval/security/rules" },
+]
 
 [[package]]
 name = "llvmlite"
