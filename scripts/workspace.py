@@ -14,9 +14,10 @@ import tomllib
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+import typer
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMESPACE = "llm_behavior_eval"
@@ -104,10 +105,35 @@ class UvWorkspace(_Table):
     members: list[str] = Field(default_factory=list)
 
 
+class ConflictItem(_Table):
+    """One item of a ``[tool.uv] conflicts`` set: a package, extra or group."""
+
+    package: str | None = None
+
+
 class Uv(_Table):
     """The ``[tool.uv]`` fields this module reads."""
 
     workspace: UvWorkspace | None = None
+    conflicts: list[list[ConflictItem]] = Field(default_factory=list)
+
+
+class Settings(_Table):
+    """``[tool.llm-behavior-eval]``: this repository's own settings."""
+
+    unpublished: str | None = Field(default=None, pattern=r"\S")
+    """Why the distribution is never published (a non-blank reason)."""
+    standalone: str | None = Field(default=None, pattern=r"\S")
+    """Why the distribution is published on its own only (a non-blank reason)."""
+
+    @model_validator(mode="after")
+    def _published_or_not(self) -> "Settings":
+        if self.unpublished is not None and self.standalone is not None:
+            raise ValueError(
+                "unpublished and standalone exclude each other: an unpublished "
+                "distribution is not published at all"
+            )
+        return self
 
 
 class Tool(_Table):
@@ -115,6 +141,9 @@ class Tool(_Table):
 
     setuptools: Setuptools = Setuptools()
     uv: Uv = Uv()
+    llm_behavior_eval: Settings = Field(
+        default_factory=Settings, alias="llm-behavior-eval"
+    )
 
 
 class PyProject(_Table):
@@ -265,6 +294,35 @@ class Distribution:
         raise ValueError(f"{self.relative}: no package-dir entry for {package}")
 
     @property
+    def unpublished(self) -> str | None:
+        """Why the distribution is never published to PyPI, if it is not.
+
+        ``[tool.llm-behavior-eval] unpublished = "<reason>"``, for example a
+        direct Git dependency, which PyPI rejects. No other distribution may
+        depend on it (see ``llm_behavior_eval/security/README.md``). An empty,
+        blank or non-string value fails validation (see ``config``): it would
+        give no reason, or read as published.
+        """
+        return self.config.tool.llm_behavior_eval.unpublished
+
+    @property
+    def standalone(self) -> str | None:
+        """Why the distribution is published only on its own, if it is.
+
+        ``[tool.llm-behavior-eval] standalone = "<reason>"``, for example a
+        copyleft license the MIT distributions must not pull in: it is
+        published to PyPI, but, as for an unpublished one, no other
+        distribution (the root, a group) may depend on it. It cannot also be
+        ``unpublished``.
+        """
+        return self.config.tool.llm_behavior_eval.standalone
+
+    @property
+    def installed_alone(self) -> bool:
+        """Whether nothing may depend on it: unpublished, or standalone."""
+        return self.unpublished is not None or self.standalone is not None
+
+    @property
     def requirements(self) -> list[str]:
         return list(self.project.dependencies)
 
@@ -303,6 +361,59 @@ def members() -> list[Distribution]:
     return [Distribution(ROOT / member) for member in workspace.members]
 
 
+def benchmark_dependencies(
+    group: Distribution, workspace: list[Distribution]
+) -> list[Distribution]:
+    """The benchmarks in ``workspace`` that ``group`` depends on, in its order.
+
+    Other requirements (``llm-behavior-eval-common``, third-party packages)
+    are left out.
+    """
+    by_name = {member.name: member for member in workspace}
+    return [
+        by_name[name]
+        for name in map(requirement_name, group.requirements)
+        if name in by_name and by_name[name].is_benchmark
+    ]
+
+
+def conflicting_packages(uv: Uv) -> set[str]:
+    """The distributions a ``[tool.uv] conflicts`` entry names, normalized.
+
+    A workspace member declared there conflicts with another (two forks of
+    one distribution, say), so the two cannot share an environment: such a
+    member may stay out of the dev group (see
+    ``llm_behavior_eval/security/README.md``).
+
+    Args:
+        uv: The root ``pyproject.toml``'s ``[tool.uv]`` (``root().config.tool.uv``).
+
+    Returns:
+        The ``package`` of every item of every conflict set (items naming an
+        ``extra`` or a ``group`` instead are left out).
+    """
+    return {
+        normalize(item.package)
+        for conflict in uv.conflicts
+        for item in conflict
+        if item.package is not None
+    }
+
+
+def root_is_editable() -> bool:
+    """Whether ``llm-behavior-eval`` is installed editable here (``uv sync``)."""
+    import json
+    from importlib.metadata import PackageNotFoundError, distribution
+
+    try:
+        direct_url = distribution("llm-behavior-eval").read_text("direct_url.json")
+    except PackageNotFoundError:
+        return False
+    return bool(direct_url) and json.loads(direct_url).get("dir_info", {}).get(
+        "editable", False
+    )
+
+
 def benchmark_test_files(distribution: Distribution) -> list[Path]:
     """The test modules that cover a distribution, by naming convention.
 
@@ -318,3 +429,29 @@ def benchmark_test_files(distribution: Distribution) -> list[Path]:
     """
     leaves = [package.rsplit(".", 1)[-1] for package in distribution.top_packages]
     return [ROOT / "tests" / f"test_inspect_{leaf}.py" for leaf in leaves]
+
+
+def main(
+    unpublished: Annotated[
+        bool,
+        typer.Option(
+            "--unpublished",
+            help="List the names of the members never published instead.",
+        ),
+    ] = False,
+) -> None:
+    """List the workspace members' directories, one per line.
+
+    Args:
+        unpublished: Print the names of the members never published (the
+            ones deploy_to_pypi.yaml leaves out) instead.
+    """
+    for member in members():
+        if not unpublished:
+            print(member.path)
+        elif member.unpublished:
+            print(member.name)
+
+
+if __name__ == "__main__":
+    typer.run(main)
