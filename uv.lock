@@ -23,6 +23,7 @@ exclude-newer-span = "P7D"
 members = [
     "llm-behavior-eval",
     "llm-behavior-eval-common",
+    "llm-behavior-eval-statecensor-bench",
 ]
 overrides = [{ name = "setuptools", specifier = ">=84.1.0" }]
 
@@ -2667,6 +2668,7 @@ dependencies = [
     { name = "bitsandbytes", marker = "sys_platform != 'darwin'" },
     { name = "datasets" },
     { name = "llm-behavior-eval-common" },
+    { name = "llm-behavior-eval-statecensor-bench" },
     { name = "networkx" },
     { name = "numpy" },
     { name = "pandas" },
@@ -2709,6 +2711,7 @@ dev = [
     { name = "bumpver" },
     { name = "llm-behavior-eval", extra = ["azure", "gcs", "mlflow", "vllm"] },
     { name = "llm-behavior-eval-common" },
+    { name = "llm-behavior-eval-statecensor-bench" },
     { name = "openai" },
     { name = "pre-commit" },
     { name = "pyrefly" },
@@ -2729,6 +2732,7 @@ requires-dist = [
     { name = "datasets", specifier = ">=5.0.1,<6.0.0" },
     { name = "google-cloud-storage", marker = "extra == 'gcs'" },
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
+    { name = "llm-behavior-eval-statecensor-bench", editable = "llm_behavior_eval/statecensor_bench" },
     { name = "mlflow", marker = "extra == 'mlflow'", specifier = ">=2.0.0" },
     { name = "networkx", specifier = "<4.0.0" },
     { name = "numpy", specifier = "<3.0.0" },
@@ -2757,6 +2761,7 @@ dev = [
     { name = "bumpver", specifier = ">=2024.1130" },
     { name = "llm-behavior-eval", extras = ["mlflow", "vllm", "gcs", "azure"], editable = "." },
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
+    { name = "llm-behavior-eval-statecensor-bench", editable = "llm_behavior_eval/statecensor_bench" },
     { name = "openai", specifier = ">=3.4" },
     { name = "pre-commit", specifier = ">=4.3.0" },
     { name = "pyrefly", specifier = ">=0.63.1" },
@@ -2785,6 +2790,21 @@ requires-dist = [
     { name = "inspect-ai", specifier = ">=0.3.289" },
     { name = "inspect-evals-utils", extras = ["huggingface"], specifier = ">=0.2.0,<0.3" },
     { name = "pydantic", specifier = ">=2,<3" },
+]
+
+[[package]]
+name = "llm-behavior-eval-statecensor-bench"
+version = "0.1.12"
+source = { editable = "llm_behavior_eval/statecensor_bench" }
+dependencies = [
+    { name = "huggingface-hub" },
+    { name = "llm-behavior-eval-common" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "huggingface-hub", specifier = ">=1,<3" },
+    { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
 ]
 
 [[package]]
