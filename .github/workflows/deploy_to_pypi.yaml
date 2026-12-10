@@ -185,10 +185,11 @@ jobs:
             exit 0
           fi
           # PEP 440 pre-releases and development releases (for example v0.1.6b5,
-          # v0.2.0rc1 or v0.2.0.dev1) are marked as pre-releases, so GitHub never shows
-          # them as the latest release.
+          # v0.2.0rc1, v1.0rc1.post1 or v0.2.0.dev1) are marked as pre-releases, so GitHub
+          # never shows them as the latest release: a pre-release marker right after the
+          # release numbers, or a dev marker anywhere after them.
           prerelease=()
-          if printf '%s\n' "${TAG}" | grep -Eqi '[0-9][-_.]?(a|alpha|b|beta|c|rc|pre|preview|dev)[-_.]?[0-9]*$'; then
+          if printf '%s\n' "${TAG}" | grep -Eqi '^v?[0-9]+(\.[0-9]+)*([-_.]?(a|alpha|b|beta|c|rc|pre|preview)|.*[-_.]?dev)'; then
             prerelease=(--prerelease)
           fi
           # --verify-tag fails instead of creating a new tag if publish's tag is missing.

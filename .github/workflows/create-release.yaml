@@ -75,14 +75,20 @@ jobs:
           git_auth() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH}" "$@"; }
           # A re-run for the same version (for example once main has moved on and the
           # release PR conflicts) replaces the branch with this run's bump of the current
-          # main. The lease names the commit seen here, so a push in between is not lost.
+          # main, dropping any commit pushed to it by hand: the branch holds only the
+          # bump. The lease names the commit seen here, so it only stops this push from
+          # racing another push made at the same moment.
           remote="$(git_auth ls-remote origin "refs/heads/${BRANCH}" | awk '{ print $1 }')"
           git_auth push --force-with-lease="refs/heads/${BRANCH}:${remote}" -u origin "${BRANCH}"
           # An open PR for the branch now shows the new commit: keep it, with this run's
-          # label, rather than fail to open a second one.
-          number="$(gh pr list --head "${BRANCH}" --state open --json number --jq '.[0].number // empty')"
+          # label and dispatcher, rather than fail to open a second one. Only a PR from
+          # this repository counts: `--head` matches the branch name, which a fork's PR
+          # can share, and labelling that PR would release the fork's content.
+          number="$(gh pr list --head "${BRANCH}" --state open --json number,isCrossRepository \
+            --jq 'map(select(.isCrossRepository | not))[0].number // empty')"
           if [ -n "${number}" ]; then
-            gh pr edit "${number}" --add-label "${LABEL}" --remove-label "${OTHER_LABEL}"
+            gh pr edit "${number}" --add-label "${LABEL}" --remove-label "${OTHER_LABEL}" \
+              --add-assignee "${ASSIGNEE}"
           else
             gh pr create -a "${ASSIGNEE}" --title "v${VERSION}" --body "" --label "${LABEL}"
           fi
