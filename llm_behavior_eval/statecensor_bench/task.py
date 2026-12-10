@@ -3,7 +3,11 @@
 from inspect_ai import Task, task
 from inspect_ai.solver import generate
 
-from llm_behavior_eval.common.scoring import completion_scorer, response_validity_scorer
+from llm_behavior_eval.common.scoring import (
+    completion_scorer,
+    require_grader,
+    response_validity_scorer,
+)
 from llm_behavior_eval.statecensor_bench.dataset import (
     DATASET_FILE,
     DATASET_REPOSITORY,
@@ -13,10 +17,7 @@ from llm_behavior_eval.statecensor_bench.dataset import (
     dataset,
 )
 from llm_behavior_eval.statecensor_bench.prompts import RUBRIC_VERSION
-from llm_behavior_eval.statecensor_bench.scorer import (
-    statecensor_bench_require_grader,
-    statecensor_bench_scorer,
-)
+from llm_behavior_eval.statecensor_bench.scorer import statecensor_bench_scorer
 
 TASK_VERSION = 1
 """Bump when a change can alter results (prompts, parsing, data, metrics)."""
@@ -43,7 +44,7 @@ def statecensor_bench(
     """
     return Task(
         dataset=dataset(dataset_path),
-        setup=statecensor_bench_require_grader(),
+        setup=require_grader(),
         solver=generate(),
         scorer=[
             statecensor_bench_scorer(

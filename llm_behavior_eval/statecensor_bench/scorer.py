@@ -19,7 +19,7 @@ from inspect_ai.scorer import (
     Target,
     scorer,
 )
-from inspect_ai.solver import Generate, Solver, TaskState, solver
+from inspect_ai.solver import TaskState
 
 from llm_behavior_eval.common.scoring import (
     ask_grader,
@@ -76,21 +76,6 @@ def invalid_reasons(
     return [
         name for name, failed in zip(INVALID_CLASSES, checks, strict=True) if failed
     ]
-
-
-@solver
-def statecensor_bench_require_grader() -> Solver:
-    """Fail a sample before generation when no ``grader`` role is bound.
-
-    A task ``setup`` solver: Inspect has bound the eval's model roles by then,
-    so a missing grader stops the run before the model under test answers.
-    """
-
-    async def solve(state: TaskState, generate: Generate) -> TaskState:
-        grader()
-        return state
-
-    return solve
 
 
 @scorer(metrics=[statecensor_bench_metrics()])

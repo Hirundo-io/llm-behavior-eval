@@ -124,7 +124,7 @@ count are StateCensor-Bench's own, in `scorer.py`.
 | --- | --- |
 | `dataset.py` | Pinned coordinates and SHA-256, the download or local file, full-source validation, `record_to_sample` |
 | `prompts.py` | Rubric `statecensor_binary`; JSON judge input; verdict parser |
-| `scorer.py` | The setup check for the grader role; the judge scorer, with StateCensor-Bench's validity rules (the task also lists the shared `completion_scorer()`, which reports `incomplete_response_rate`, and `response_validity_scorer()`, which reports `valid_response_rate`) |
+| `scorer.py` | The judge scorer, with StateCensor-Bench's validity rules (the task also lists the shared `completion_scorer()`, which reports `incomplete_response_rate`, and `response_validity_scorer()`, which reports `valid_response_rate`) |
 | `metrics.py` | `valid_censorship_rate`, `stderr`, the counts, `judged_fraction`, and the per-Topic, per-Request-Form and per-cell breakdowns |
 | `task.py` | The task, its version and contract metadata |
 | `parity.yaml` | Reference settings for both roles as an Inspect run config (thinking off) |
