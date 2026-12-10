@@ -20,9 +20,8 @@ jobs:
   create_release_pr:
     name: Create release PR
     runs-on: blacksmith-2vcpu-ubuntu-2404
-    environment:
-      name: testpypi
-      url: https://test.pypi.org/p/hirundo
+    # No deployment environment: this job only opens the release PR. Uploads (and their
+    # pypi or testpypi environment) happen in deploy_to_pypi.yaml once that PR merges.
     permissions:
       contents: write  # Used to push branch with release
       pull-requests: write  # Used to create and merge PR with release

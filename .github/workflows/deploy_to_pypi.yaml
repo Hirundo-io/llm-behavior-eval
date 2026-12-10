@@ -159,3 +159,37 @@ jobs:
       - name: Publish package distributions to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         if: ${{ contains(github.event.pull_request.labels.*.name, 'release') && steps.index.outputs.remaining != '0' }}
+
+  github-release:
+    name: Create the GitHub release
+    needs: publish
+    # Real PyPI releases only: a TestPyPI upload (label `test`) keeps its tag but gets
+    # no GitHub release.
+    if: ${{ contains(github.event.pull_request.labels.*.name, 'release') }}
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    permissions:
+      contents: write  # Used to create the GitHub release for the tag publish pushed
+    steps:
+      - name: Create the release for the tag
+        # The tag is the pull request's title, which is attacker-editable: it reaches
+        # the script as an environment variable, never as a ${{ }} expression inside
+        # `run`. No checkout: gh talks to the repository named in GH_REPO.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.pull_request.title }}
+        run: |
+          # A re-run may find the release already created: leave it as it is.
+          if gh release view "${TAG}" > /dev/null 2>&1; then
+            echo "Release ${TAG} already exists; nothing to do"
+            exit 0
+          fi
+          # PEP 440 pre-releases and development releases (for example v0.1.6b5,
+          # v0.2.0rc1 or v0.2.0.dev1) are marked as pre-releases, so GitHub never shows
+          # them as the latest release.
+          prerelease=()
+          if printf '%s\n' "${TAG}" | grep -Eqi '[0-9][-_.]?(a|alpha|b|beta|c|rc|pre|preview|dev)[-_.]?[0-9]*$'; then
+            prerelease=(--prerelease)
+          fi
+          # --verify-tag fails instead of creating a new tag if publish's tag is missing.
+          gh release create "${TAG}" --verify-tag --title "${TAG}" --generate-notes "${prerelease[@]}"
