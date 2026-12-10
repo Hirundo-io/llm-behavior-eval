@@ -2660,7 +2660,7 @@ wheels = [
 
 [[package]]
 name = "llm-behavior-eval"
-version = "0.1.13b1"
+version = "0.1.13"
 source = { editable = "." }
 default-groups = ["ci", "dev"]
 dependencies = [
@@ -2771,7 +2771,7 @@ dev = [
 
 [[package]]
 name = "llm-behavior-eval-common"
-version = "0.1.13b1"
+version = "0.1.13"
 source = { editable = "llm_behavior_eval/common" }
 dependencies = [
     { name = "datasets" },
