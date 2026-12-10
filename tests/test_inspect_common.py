@@ -53,6 +53,7 @@ from llm_behavior_eval.common.scoring import (
     invalid_answer_reasons,
     invalid_response_reasons,
     judged_answer,
+    require_grader,
     response_validity_scorer,
     stop_reason,
     valid_response_rate,
@@ -569,6 +570,36 @@ def test_ask_grader_requires_the_grader_role(tmp_path: Path) -> None:
     assert_grader_required(
         Task(dataset=[Sample(input="q")], scorer=echo_grader()), tmp_path
     )
+
+
+def test_require_grader_fails_before_the_model_answers(tmp_path: Path) -> None:
+    answered: list[Any] = []
+
+    def answer(*args: Any) -> ModelOutput:
+        answered.append(args)
+        return ModelOutput.from_content("mockllm/answer", "a")
+
+    task = Task(
+        dataset=[Sample(input="q"), Sample(input="r")],
+        setup=require_grader(),
+        scorer=echo_grader(),
+    )
+    assert_grader_required(
+        task, tmp_path, model=get_model("mockllm/answer", custom_outputs=answer)
+    )
+    assert answered == []
+
+
+def test_require_grader_passes_the_state_through(tmp_path: Path) -> None:
+    task = Task(
+        dataset=[Sample(input="q")], setup=require_grader(), scorer=echo_grader()
+    )
+    log = run(task, tmp_path, model_roles={"grader": mock_grader("reply")})
+    assert log.status == "success", log.error
+    assert log.samples is not None
+    [sample] = log.samples
+    assert sample.output.completion == "answer"
+    assert [m.role for m in sample.messages] == ["user", "assistant"]
 
 
 @pytest.mark.parametrize(
