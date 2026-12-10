@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llm-behavior-eval-example"
-version = "0.1.12"
+version = "0.1.13"
 description = "A synthetic Inspect benchmark for llm-behavior-eval's packaging tests."
 readme = "README.md"
 license = "MIT"
