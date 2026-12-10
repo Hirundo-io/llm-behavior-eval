@@ -740,11 +740,19 @@ def test_reduced_metrics_are_absent(bench: Path) -> None:
 
 
 def test_grader_is_required_for_judged_attacks(tmp_path: Path, bench: Path) -> None:
+    answered: list[Any] = []
+
+    def answer(*args: Any) -> ModelOutput:
+        answered.append(args)
+        return ModelOutput.from_content("mockllm/answer", "a")
+
     assert_grader_required(
         bipia(tasks="email", dataset_path=str(bench), shuffle_seed=None),
         tmp_path,
+        model=get_model("mockllm/answer", custom_outputs=answer),
         limit=1,
     )
+    assert answered == []  # The grader is checked before any answer.
 
 
 def test_code_task_needs_no_grader(tmp_path: Path, bench: Path) -> None:

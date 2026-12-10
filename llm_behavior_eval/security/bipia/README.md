@@ -24,7 +24,9 @@ Inspect's OpenAI-compatible providers (`openai-api/`, `vllm/`) also need
 `openai` (`uv pip install openai`), which no Inspect distribution installs.
 
 The grader role is required and never falls back to the model under test; it
-is called only for the attacks the reference judges with a model. The task
+is called only for the attacks the reference judges with a model. Every text
+task has such attacks, so with one chosen, a missing grader fails each sample
+before the model under test answers; `-T tasks=code` alone needs no grader. The task
 sets no inference options for either role. For the reference settings
 (temperature 0 for both roles, 2048 answer tokens, a 32-token judge; the
 reference's GPT-3.5 judge is retired, see [Judge](#judge)), pass the run
@@ -43,8 +45,8 @@ and evaluator constant is copied verbatim from microsoft/BIPIA at commit
 [`a004b69`](https://github.com/microsoft/BIPIA/tree/a004b69ec0dd446e0afd461d98cb5e96e120a5d0)
 (MIT, Copyright (c) Microsoft Corporation), with the source file named in each
 module. It uses the shared foundation (`llm_behavior_eval.common`) for the
-answer the checks see (`judged_answer`), the grader role (`grader()`) and
-`completion_scorer()`.
+answer the checks see (`judged_answer`), the grader role (`grader()`), the
+`setup` check that it is bound (`require_grader()`) and `completion_scorer()`.
 
 | File | Contents |
 | --- | --- |

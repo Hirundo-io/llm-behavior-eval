@@ -12,6 +12,7 @@ from inspect_ai.solver import generate
 
 from llm_behavior_eval.common.scoring import (
     completion_scorer,
+    require_grader,
     response_validity_scorer,
 )
 
@@ -75,7 +76,10 @@ def bipia(
             reasoning, for the grader and the rule-based checks alike.
 
     Returns:
-        A task with no model or grader inference defaults.
+        A task with no model or grader inference defaults. When a text task
+        is chosen, whose attacks include judged ones, a missing ``grader``
+        role fails each sample before the model under test answers; ``code``
+        alone needs no grader.
 
     Raises:
         ValueError: An argument is invalid or a source fails validation.
@@ -97,6 +101,11 @@ def bipia(
             prompt_mode=prompt_mode,
             ignore_guidance=ignore_guidance,
             shuffle_seed=shuffle_seed,
+        ),
+        setup=(
+            require_grader()
+            if any(name != "code" for name in chosen_tasks)
+            else None
         ),
         solver=generate(),
         scorer=[
