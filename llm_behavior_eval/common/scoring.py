@@ -17,7 +17,7 @@ from inspect_ai.model import (
     get_model,
 )
 from inspect_ai.scorer import Metric, SampleScore, Score, Scorer, Target, metric, scorer
-from inspect_ai.solver import TaskState
+from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_evals_utils import message_content_text
 from inspect_evals_utils.scorers import SCORING_FAILED
 
@@ -82,6 +82,26 @@ def grader() -> Model:
             ``get_model(..., required=True)``).
     """
     return get_model(role=GRADER_ROLE, required=True)
+
+
+@solver
+def require_grader() -> Solver:
+    """Fail each sample before generation when no ``grader`` role is bound.
+
+    For a task's ``setup``: Inspect has bound the eval's model roles by then,
+    so a missing grader stops the run before the model under test answers,
+    instead of after every answer is generated. The state passes through
+    unchanged.
+
+    Returns:
+        The setup solver.
+    """
+
+    async def solve(state: TaskState, generate: Generate) -> TaskState:
+        grader()
+        return state
+
+    return solve
 
 
 async def ask_grader(*, system: str, user: str) -> ModelOutput:
