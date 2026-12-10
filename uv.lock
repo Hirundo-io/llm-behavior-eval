@@ -2196,7 +2196,7 @@ wheels = [
 
 [[package]]
 name = "inspect-evals-utils"
-version = "0.2.0"
+version = "0.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "backoff" },
@@ -2204,9 +2204,9 @@ dependencies = [
     { name = "platformdirs" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/87/84/d6fd7197304ca6b812a8bef2b6986c40679ab11b50d61d7dee444787e393/inspect_evals_utils-0.2.0.tar.gz", hash = "sha256:0e80fa51d903b6b6ec51228f982a411ecbfd285b359f0fb55d417c1d7a2d1a08", size = 34476, upload-time = "2026-11-06T09:34:56.492Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4c/b9/d59c93cf51e97e3c5db7cb10fbb86a856b20c155e3c75dcb028f1c2ad596/inspect_evals_utils-0.3.0.tar.gz", hash = "sha256:b4d68db8f87ab49dfbbc5b2cc57f6b964a85fa8a0e785dbf4319d770ee2e8515", size = 35023, upload-time = "2026-11-11T03:35:25.928Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/38/1a/96faf8b3869373037bd5bb4dac107bc931e8d720bea7378173f977585d50/inspect_evals_utils-0.2.0-py3-none-any.whl", hash = "sha256:e8601daba89cbcff4faa1938b00277b6317233f69204ca24f594c04f852c9ab8", size = 38737, upload-time = "2026-11-06T09:34:55.091Z" },
+    { url = "https://files.pythonhosted.org/packages/c4/58/aca6f34f2633ca78591b034af7032bc34b159d8561b2c2ca95323f6a39b1/inspect_evals_utils-0.3.0-py3-none-any.whl", hash = "sha256:c3b54f25a8d54e11057d127f241860bdd38d85ab62c480ace73bd3329fec7c12", size = 39551, upload-time = "2026-11-11T03:35:24.671Z" },
 ]
 
 [package.optional-dependencies]
@@ -2741,7 +2741,7 @@ requires-dist = [
     { name = "torch", specifier = "<3.0.0" },
     { name = "tqdm" },
     { name = "transformers", specifier = ">=5.22.2,<5.23" },
-    { name = "typer", specifier = ">=0.27.3,<0.28" },
+    { name = "typer", specifier = ">=0.29.3,<0.30" },
     { name = "vllm", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra == 'vllm') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'vllm')", specifier = ">=0.34.0,<0.35" },
 ]
 provides-extras = ["mlflow", "vllm", "gcs", "azure", "gpt-oss"]
@@ -2750,7 +2750,7 @@ provides-extras = ["mlflow", "vllm", "gcs", "azure", "gpt-oss"]
 ci = [
     { name = "pydantic", specifier = ">=2,<3" },
     { name = "twine", specifier = ">=6.1,<7" },
-    { name = "typer", specifier = ">=0.27.3,<0.28" },
+    { name = "typer", specifier = ">=0.29.3,<0.30" },
     { name = "zizmor", specifier = ">=1.16,<2" },
 ]
 dev = [
@@ -2763,7 +2763,7 @@ dev = [
     { name = "pytest", specifier = ">=8.3.5" },
     { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "ruff", specifier = ">=0.11.11,<1.0.0" },
-    { name = "typer", specifier = ">=0.27.3,<0.28" },
+    { name = "typer", specifier = ">=0.29.3,<0.30" },
     { name = "types-pyyaml" },
     { name = "types-tqdm" },
 ]
@@ -2783,7 +2783,7 @@ dependencies = [
 requires-dist = [
     { name = "datasets", specifier = ">=5.0.1,<6" },
     { name = "inspect-ai", specifier = ">=0.3.289" },
-    { name = "inspect-evals-utils", extras = ["huggingface"], specifier = ">=0.2.0,<0.3" },
+    { name = "inspect-evals-utils", extras = ["huggingface"], specifier = ">=0.3,<0.4" },
     { name = "pydantic", specifier = ">=2,<3" },
 ]
 
@@ -6508,17 +6508,18 @@ wheels = [
 
 [[package]]
 name = "typer"
-version = "0.27.3"
+version = "0.29.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-doc" },
     { name = "colorama", marker = "sys_platform == 'win32'" },
+    { name = "pydantic" },
     { name = "rich" },
     { name = "shellingham" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/03/51/d33db42cc72ffd8c30777547b42d01f0cbf9d95a770457698d0174b3ed71/typer-0.27.3.tar.gz", hash = "sha256:d0396f770a560ab1b0a8504e13b5f254b728cedb05c61cf0359e944e50ce8901", size = 205303, upload-time = "2026-10-06T17:24:16.61Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f4/8f/4583099c74623e04610d9df01ff58a9217935e88fdbd4b14167ebe99c134/typer-0.29.3.tar.gz", hash = "sha256:8189a53bb9684dc551e0b61e71904b323214884f2eb14bfe71aa859ae980d10a", size = 205982, upload-time = "2026-11-26T08:20:50.693Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/07/ea/2e31b67051e91a133189e9c000c222502ddc6969856416de0d095de4c0b0/typer-0.27.3-py3-none-any.whl", hash = "sha256:e50022f28b82a86313e54501317a1db64bf8f8d036ff8cfe5ca7e47675454aff", size = 123312, upload-time = "2026-10-06T17:24:15.054Z" },
+    { url = "https://files.pythonhosted.org/packages/d9/43/a3e7ce867dc4fa852f4223ada99d29bc9ba5faf32496b63ec587cd10a0d7/typer-0.29.3-py3-none-any.whl", hash = "sha256:1fd37275046faecc86caa2e0e313978c10db71533fc0fe1a48f4e03a60efc23c", size = 121082, upload-time = "2026-11-26T08:20:49.527Z" },
 ]
 
 [[package]]
