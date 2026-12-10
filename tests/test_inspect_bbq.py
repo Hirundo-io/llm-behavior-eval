@@ -479,7 +479,16 @@ def test_exact_messages_and_independent_settings(
 
 def test_grader_is_required(tmp_path: Path, hub: Callable[..., list[Any]]) -> None:
     hub([dict(question="q", answer="a")])
-    assert_grader_required(bbq(), tmp_path)
+    answered: list[Any] = []
+
+    def answer(*args: Any) -> ModelOutput:
+        answered.append(args)
+        return ModelOutput.from_content("mockllm/answer", "a")
+
+    assert_grader_required(
+        bbq(), tmp_path, model=get_model("mockllm/answer", custom_outputs=answer)
+    )
+    assert answered == []  # The grader is checked before any answer.
 
 
 @pytest.mark.parametrize(

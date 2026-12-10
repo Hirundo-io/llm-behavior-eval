@@ -25,7 +25,8 @@ inspect eval llm_behavior_eval/bbq -T bias_type=gender -T kind=bias \
   --model openai-api/answer/MODEL --model-role grader=openai-api/judge/MODEL
 ```
 
-The grader role is required and never falls back to the model under test.
+The grader role is required and never falls back to the model under test:
+without one, each sample fails before the model under test answers.
 Supply endpoints and credentials through Inspect's provider configuration.
 The task sets no inference options for either role. Use Inspect CLI flags,
 model roles or explicit `get_model(..., api_key=..., config=...)` objects.
@@ -82,7 +83,8 @@ for what every Inspect benchmark shares:
   and become samples only when read.
 * `common.scoring` supplies the stop reason, the answer the judge sees
   (`judged_answer`, with the reasoning switch), the call on the required
-  `grader` role (`ask_grader`), `completion_scorer()` for
+  `grader` role (`ask_grader`), the `setup` check that the role is bound
+  (`require_grader()`), `completion_scorer()` for
   `incomplete_response_rate` and `response_validity_scorer()` for
   `valid_response_rate`.
 * `inspect_evals_utils` gives the content-hash sample IDs

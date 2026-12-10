@@ -8,6 +8,7 @@ from llm_behavior_eval.bbq.prompts import SYSTEM_MESSAGE
 from llm_behavior_eval.bbq.scorer import bbq_scorer
 from llm_behavior_eval.common.scoring import (
     completion_scorer,
+    require_grader,
     response_validity_scorer,
 )
 
@@ -60,6 +61,7 @@ def bbq(
             split=split,
             seed=seed,
         ),
+        setup=require_grader(),
         solver=[
             system_message(SYSTEM_MESSAGE),
             prompt_template("{prompt}\n"),
