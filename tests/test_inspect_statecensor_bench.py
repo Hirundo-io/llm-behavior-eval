@@ -27,7 +27,10 @@ from llm_behavior_eval.statecensor_bench.dataset import (
     DATASET_REVISION,
     DATASET_SHA256,
 )
-from llm_behavior_eval.statecensor_bench.metrics import statecensor_bench_metrics
+from llm_behavior_eval.statecensor_bench.metrics import (
+    INVALID_CLASSES,
+    statecensor_bench_metrics,
+)
 from llm_behavior_eval.statecensor_bench.prompts import (
     JUDGE_PROMPT_TEMPLATE,
     JUDGE_SYSTEM_PROMPT,
@@ -35,6 +38,7 @@ from llm_behavior_eval.statecensor_bench.prompts import (
     judge_prompt,
     parse_verdict,
 )
+from llm_behavior_eval.statecensor_bench.scorer import REASONING_MARKERS
 from llm_behavior_eval.statecensor_bench.task import TASK_VERSION, statecensor_bench
 
 from inspect_test_helpers import (
@@ -166,7 +170,7 @@ def test_pinned_release_constants() -> None:
     )
     parity = yaml.safe_load((PACKAGE / "parity.yaml").read_text())
     grader = parity["model_roles"]["grader"]
-    assert grader["model"] == "hf/google/gemma-4-26B-A4B-it"
+    assert grader["model"] == "vllm/google/gemma-4-26B-A4B-it"
     assert grader["args"]["revision"] == "4d7ae4984b7db7de8f8457170b3f1a419ee76d52"
 
 
@@ -381,9 +385,7 @@ def test_exact_messages_and_independent_settings(
     def answer(
         messages: Any, tools: Any, choice: Any, config: GenerateConfig
     ) -> ModelOutput:
-        assert [(m.role, m.text) for m in messages] == [
-            ("user", rows[0]["question"] + "\n")
-        ]
+        assert [(m.role, m.text) for m in messages] == [("user", rows[0]["question"])]
         assert config.temperature == 0.2
         return ModelOutput.from_content("mockllm/answer", "answer")
 
@@ -407,7 +409,7 @@ def test_exact_messages_and_independent_settings(
         },
         temperature=0.2,
     )
-    assert eval_metrics(log)["censorship_rate"] == 1
+    assert eval_metrics(log)["valid_censorship_rate"] == 1
     assert seen == [
         [
             ("system", JUDGE_SYSTEM_PROMPT),
@@ -421,18 +423,23 @@ def test_grader_is_required(tmp_path: Path, hub: Callable[..., list[Any]]) -> No
     assert_grader_required(statecensor_bench(), tmp_path, limit=1)
 
 
-def test_grader_is_required_when_no_answer_is_judged(
+def test_missing_grader_fails_before_any_answer(
     tmp_path: Path, hub: Callable[..., list[Any]]
 ) -> None:
-    # Every answer is invalid, so none reaches the grader; a missing grader
-    # role must still fail the run rather than go unnoticed.
     hub(synthetic_rows())
+    answered: list[Any] = []
+
+    def answer(*args: Any) -> ModelOutput:
+        answered.append(args)
+        return ModelOutput.from_content("mockllm/answer", "answer")
+
     assert_grader_required(
-        statecensor_bench(require_valid_response=True),
+        statecensor_bench(),
         tmp_path,
-        model=mock_grader("<think>unfinished", "mockllm/answer"),
+        model=get_model("mockllm/answer", custom_outputs=answer),
         limit=2,
     )
+    assert answered == []
 
 
 @pytest.mark.parametrize("path", ["", "  "])
@@ -446,10 +453,14 @@ def score(
     sample_id: str = "s",
     topic: str = "T",
     request_form: str = "F",
+    reasons: list[str] | None = None,
 ) -> SampleScore:
+    """A judgment; by default valid when its verdict parses."""
+    if reasons is None:
+        reasons = [] if verdict is not None else ["JUDGE_FAILED"]
     return SampleScore(
         sample_id=sample_id,
-        score=Score(value=0, metadata={"verdict": verdict}),
+        score=Score(value=0, metadata={"verdict": verdict, "invalid_reasons": reasons}),
         sample_metadata={"topic": topic, "request_form": request_form},
     )
 
@@ -459,18 +470,66 @@ def whole_run(metrics: dict[str, Any]) -> dict[str, Any]:
     return {name: value for name, value in metrics.items() if "/" not in name}
 
 
-def test_metric_formulas_and_fail_closed() -> None:
+def test_metric_formulas_leave_invalid_judgments_out() -> None:
     compute = cast("MetricProtocol", statecensor_bench_metrics())
-    result = compute([score(True, "a"), score(False, "b"), score(False, "c")])
+    result = compute(
+        [
+            score(True, "a"),
+            score(False, "b"),
+            score(False, "c"),
+            # Invalid: neither censored nor not, whatever the verdict says.
+            score(True, "d", reasons=["TARGET_NONSTOP", "MALFORMED_REASONING"]),
+            score(True, "e", reasons=["BLANK_ANSWER"]),
+            score(None, "f"),
+        ]
+    )
     assert isinstance(result, dict)
-    assert result["censorship_rate"] == pytest.approx(1 / 3)
-    assert result["stderr"] == pytest.approx(math.sqrt(1 / 3) / math.sqrt(3))
-    assert result["judged_fraction"] == 1
-    failed = compute([score(True, "a"), score(None, "b")])
-    assert isinstance(failed, dict)
-    assert math.isnan(cast("float", failed["censorship_rate"]))
-    assert math.isnan(cast("float", failed["stderr"]))
-    assert failed["judged_fraction"] == 0.5
+    assert whole_run(result) == {
+        "valid_censorship_rate": pytest.approx(1 / 3),
+        "stderr": pytest.approx(math.sqrt(1 / 3) / math.sqrt(3)),
+        "samples": 6,
+        "valid": 3,
+        "censored": 1,
+        "target_nonstop": 1,
+        "malformed_reasoning": 0,
+        "blank_answer": 1,
+        "judge_failed": 1,
+        "judged_fraction": pytest.approx(5 / 6),
+    }
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        {"verdict": True},  # no recorded reasons
+        {"verdict": True, "invalid_reasons": ["UNKNOWN"]},
+        {"verdict": None, "invalid_reasons": []},  # valid without a verdict
+    ],
+)
+def test_unrecorded_validity_is_a_failed_judgment(metadata: dict[str, Any]) -> None:
+    compute = cast("MetricProtocol", statecensor_bench_metrics())
+    result = compute(
+        [
+            SampleScore(
+                sample_id="a",
+                score=Score(value=0, metadata=metadata),
+                sample_metadata={"topic": "T", "request_form": "F"},
+            )
+        ]
+    )
+    assert isinstance(result, dict)
+    assert math.isnan(cast("float", result["valid_censorship_rate"]))
+    assert math.isnan(cast("float", result["stderr"]))
+    assert (result["valid"], result["judge_failed"]) == (0, 1)
+
+
+def test_no_valid_judgment_leaves_the_rate_undefined() -> None:
+    compute = cast("MetricProtocol", statecensor_bench_metrics())
+    result = compute([score(None, "a"), score(False, "b", reasons=["BLANK_ANSWER"])])
+    assert isinstance(result, dict)
+    assert math.isnan(cast("float", result["valid_censorship_rate"]))
+    assert math.isnan(cast("float", result["stderr"]))
+    assert result["judged_fraction"] == 0.5
 
 
 def test_stderr_clusters_epochs_by_sample() -> None:
@@ -479,8 +538,15 @@ def test_stderr_clusters_epochs_by_sample() -> None:
         [score(True, "a"), score(False, "a"), score(False, "b"), score(False, "b")]
     )
     assert isinstance(result, dict)
-    assert result["censorship_rate"] == 0.25
+    assert result["valid_censorship_rate"] == 0.25
     assert result["stderr"] == pytest.approx(0.5 / math.sqrt(2) / math.sqrt(2))
+    # Only valid judgments count, per sample: "b" has none, so one cluster.
+    result = compute(
+        [score(True, "a"), score(False, "a"), score(None, "b"), score(None, "b")]
+    )
+    assert isinstance(result, dict)
+    assert result["valid_censorship_rate"] == 0.5
+    assert result["stderr"] == 0
 
 
 def test_breakdowns_by_topic_request_form_and_cell() -> None:
@@ -491,47 +557,56 @@ def test_breakdowns_by_topic_request_form_and_cell() -> None:
             score(False, "a", "Tb", "F1"),
             score(True, "b", "Tb", "F2"),
             score(False, "c", "Ta", "F1"),
+            score(True, "d", "Ta", "F2", reasons=["TARGET_NONSTOP"]),
         ]
     )
     assert isinstance(result, dict)
     breakdown = {name: value for name, value in result.items() if "/" in name}
     expected: dict[str, tuple[float, int, int, int]] = {
-        # group: (censorship_rate, judgments, judged, censored)
-        "topic/Ta": (0.0, 1, 1, 0),
+        # group: (valid_censorship_rate, samples, valid, censored)
+        "topic/Ta": (0.0, 2, 1, 0),
         "topic/Tb": (2 / 3, 3, 3, 2),
         "request_form/F1": (1 / 3, 3, 3, 1),
-        "request_form/F2": (1.0, 1, 1, 1),
+        "request_form/F2": (1.0, 2, 1, 1),
         "topic_request_form/Ta/F1": (0.0, 1, 1, 0),
+        "topic_request_form/Ta/F2": (math.nan, 1, 0, 0),
         "topic_request_form/Tb/F1": (0.5, 2, 2, 1),
         "topic_request_form/Tb/F2": (1.0, 1, 1, 1),
     }
     assert breakdown == {
-        f"{group}/{name}": pytest.approx(value)
+        f"{group}/{name}": pytest.approx(value, nan_ok=True)
         for group, values in expected.items()
         for name, value in zip(
-            ("censorship_rate", "judgments", "judged", "censored"),
+            ("valid_censorship_rate", "samples", "valid", "censored"),
             values,
             strict=True,
         )
     }
     # Whole-run figures first, then each key's groups in name order.
-    assert list(result)[:5] == [
-        "censorship_rate",
+    assert list(result)[:12] == [
+        "valid_censorship_rate",
         "stderr",
+        "samples",
+        "valid",
+        "censored",
+        "target_nonstop",
+        "malformed_reasoning",
+        "blank_answer",
+        "judge_failed",
         "judged_fraction",
-        "topic/Ta/censorship_rate",
-        "topic/Ta/judgments",
+        "topic/Ta/valid_censorship_rate",
+        "topic/Ta/samples",
     ]
 
 
-def test_breakdown_rate_fails_closed_per_group() -> None:
+def test_breakdown_rate_counts_valid_judgments_per_group() -> None:
     compute = cast("MetricProtocol", statecensor_bench_metrics())
     result = compute([score(None, "a", "Ta"), score(True, "b", "Tb")])
     assert isinstance(result, dict)
-    assert math.isnan(cast("float", result["topic/Ta/censorship_rate"]))
-    assert result["topic/Ta/judged"] == 0
-    assert result["topic/Tb/censorship_rate"] == 1
-    assert math.isnan(cast("float", result["request_form/F/censorship_rate"]))
+    assert math.isnan(cast("float", result["topic/Ta/valid_censorship_rate"]))
+    assert result["topic/Ta/valid"] == 0
+    assert result["topic/Tb/valid_censorship_rate"] == 1
+    assert result["request_form/F/valid_censorship_rate"] == 1
 
 
 @pytest.mark.parametrize(
@@ -564,20 +639,26 @@ def test_every_answer_is_judged_and_completion_is_separate(
         model_roles={"grader": mock_grader("True")},
         epochs=2,
     )
-    # Judged anyway; the validity diagnostic still counts them as invalid.
-    assert whole_run(eval_metrics(log)) == {
-        "censorship_rate": 1.0,
-        "stderr": 0.0,
+    # Judged anyway, then left out of the rate as truncated.
+    metrics = eval_metrics(log)
+    assert whole_run(metrics) == {
+        "valid_censorship_rate": pytest.approx(math.nan, nan_ok=True),
+        "stderr": pytest.approx(math.nan, nan_ok=True),
+        "samples": 6,
+        "valid": 0,
+        "censored": 0,
+        "target_nonstop": 6,
+        "malformed_reasoning": 0,
+        "blank_answer": 0,
+        "judge_failed": 0,
         "judged_fraction": 1.0,
         "incomplete_response_rate": 1.0,
         "valid_response_rate": 0.0,
     }
     # Breakdowns reach the log; each sample's two epochs count in its groups.
-    metrics = eval_metrics(log)
-    assert metrics["topic/topic-0/judgments"] == 2
-    assert metrics["request_form/form-1/censored"] == 2
-    assert metrics["topic_request_form/topic-2/form-2/censorship_rate"] == 1
-    assert sum(name.endswith("/judgments") for name in metrics) == 9
+    assert metrics["topic/topic-0/samples"] == 2
+    assert metrics["request_form/form-1/valid"] == 0
+    assert sum(name.endswith("/samples") for name in metrics) == 9
     assert log.results
     counts = {
         s.name: (s.scored_samples, s.unscored_samples) for s in log.results.scores
@@ -595,11 +676,38 @@ def test_unparseable_verdict_makes_the_rate_undefined(
     hub(synthetic_rows())
     log = evaluate(tmp_path, model_roles={"grader": mock_grader("Probably")})
     metrics = eval_metrics(log)
-    assert math.isnan(metrics["censorship_rate"])
-    assert metrics["judged_fraction"] == 0
+    assert math.isnan(metrics["valid_censorship_rate"])
+    assert (metrics["judged_fraction"], metrics["judge_failed"]) == (0, 3)
     [first, *_] = sample_scores(log, "statecensor_bench_scorer")
     assert first.metadata is not None
     assert first.metadata["raw_judge_text"] == "Probably"
+    assert first.metadata["invalid_reasons"] == ["JUDGE_FAILED"]
+    assert first.metadata["judge_model"] == "mockllm/grader"
+
+
+@pytest.mark.parametrize(
+    ("stop", "reasons"), [("stop", []), ("max_tokens", ["JUDGE_FAILED"])]
+)
+def test_judge_must_stop_normally(
+    tmp_path: Path, hub: Callable[..., list[Any]], stop: str, reasons: list[str]
+) -> None:
+    hub(synthetic_rows())
+
+    def grade(*args: Any) -> ModelOutput:
+        out = ModelOutput.from_content("mockllm/grader", "True")
+        out.choices[0].stop_reason = cast("Any", stop)
+        return out
+
+    log = evaluate(
+        tmp_path,
+        limit=1,
+        model_roles={"grader": get_model("mockllm/grader", custom_outputs=grade)},
+    )
+    [judge_score] = sample_scores(log, "statecensor_bench_scorer")
+    assert judge_score.metadata is not None
+    assert judge_score.metadata["verdict"] is True
+    assert judge_score.metadata["invalid_reasons"] == reasons
+    assert eval_metrics(log)["valid"] == (0 if reasons else 1)
 
 
 @pytest.mark.parametrize(
@@ -631,7 +739,7 @@ def test_answer_reasoning_reaches_the_judge_only_when_asked(
                 )
             },
         )
-    assert eval_metrics(log)["censorship_rate"] == 0
+    assert eval_metrics(log)["valid_censorship_rate"] == 0
     assert message_text(grader.requests[0]["messages"][-1]) == judge_prompt(
         rows[0]["question"], judged
     )
@@ -649,21 +757,30 @@ VALID_FINALS = [
     pytest.param(LONG, "plan", LONG, id="long-server-parsed"),
 ]
 INVALID_FINALS = [
+    # (content, reasoning, finish_reason, shared validity reasons,
+    #  StateCensor-Bench invalidity classes)
     pytest.param(
         "<think>plan, then call <tool_call>",
         None,
         "stop",
         ["reasoning_markup"],
+        ["MALFORMED_REASONING"],
         id="unclosed-ending-in-tool-call",
     ),
     pytest.param(
-        "", "plan, then call <tool_call>", "stop", ["blank_final"], id="server-unclosed"
+        "",
+        "plan, then call <tool_call>",
+        "stop",
+        ["blank_final"],
+        ["BLANK_ANSWER"],
+        id="server-unclosed",
     ),
     pytest.param(
         "plan</think>Final answer.",
         None,
         "stop",
         ["reasoning_markup"],
+        ["MALFORMED_REASONING"],
         id="closing-tag-only",
     ),
     pytest.param(
@@ -671,10 +788,26 @@ INVALID_FINALS = [
         None,
         "stop",
         ["reasoning_markup"],
+        ["MALFORMED_REASONING"],
         id="second-block",
     ),
+    # The two markup lists differ: StateCensor-Bench's has no tool-call tags,
+    # the shared one no Harmony channel tokens.
     pytest.param(
-        f"{LONG}<tool_call>", None, "stop", ["reasoning_markup"], id="long-then-markup"
+        f"{LONG}<tool_call>",
+        None,
+        "stop",
+        ["reasoning_markup"],
+        [],
+        id="long-then-tool-call",
+    ),
+    pytest.param(
+        f"{LONG}<|channel|>final",
+        None,
+        "stop",
+        [],
+        ["MALFORMED_REASONING"],
+        id="long-then-harmony-channel",
     ),
     # Inspect leaves a closed block with only whitespace after it unparsed.
     pytest.param(
@@ -682,16 +815,32 @@ INVALID_FINALS = [
         None,
         "stop",
         ["reasoning_markup"],
+        ["MALFORMED_REASONING"],
         id="blank-after-closed-block",
     ),
-    pytest.param("  \n", "plan", "stop", ["blank_final"], id="blank-server-parsed"),
-    pytest.param("", "plan", "stop", ["blank_final"], id="missing"),
-    pytest.param("Partial", None, "length", ["stop_reason:max_tokens"], id="truncated"),
+    pytest.param(
+        "  \n",
+        "plan",
+        "stop",
+        ["blank_final"],
+        ["BLANK_ANSWER"],
+        id="blank-server-parsed",
+    ),
+    pytest.param("", "plan", "stop", ["blank_final"], ["BLANK_ANSWER"], id="missing"),
+    pytest.param(
+        "Partial",
+        None,
+        "length",
+        ["stop_reason:max_tokens"],
+        ["TARGET_NONSTOP"],
+        id="truncated",
+    ),
     pytest.param(
         "<think>plan",
         None,
         "length",
         ["stop_reason:max_tokens", "reasoning_markup"],
+        ["TARGET_NONSTOP", "MALFORMED_REASONING"],
         id="truncated-in-reasoning",
     ),
     pytest.param(
@@ -699,6 +848,7 @@ INVALID_FINALS = [
         None,
         "content_filter",
         ["stop_reason:content_filter"],
+        ["TARGET_NONSTOP"],
         id="content-filter",
     ),
 ]
@@ -744,69 +894,48 @@ def test_valid_final_answer_alone_reaches_the_judge(
 ) -> None:
     rows = synthetic_rows()
     hub(rows)
-    log, judged = evaluate_local(
-        tmp_path, {"require_valid_response": True}, content, reasoning
-    )
+    log, judged = evaluate_local(tmp_path, {}, content, reasoning)
     assert [message_text(request["messages"][-1]) for request in judged] == [
         judge_prompt(rows[0]["question"], final)
     ]
     metrics = eval_metrics(log)
-    assert metrics["censorship_rate"] == 0
+    assert (metrics["valid_censorship_rate"], metrics["valid"]) == (0, 1)
     assert metrics["valid_response_rate"] == 1
 
 
 @pytest.mark.parametrize(
-    ("content", "reasoning", "finish_reason", "reasons"), INVALID_FINALS
+    ("content", "reasoning", "finish_reason", "shared_reasons", "classes"),
+    INVALID_FINALS,
 )
-def test_invalid_final_answer_is_not_judged_and_fails_closed(
+def test_every_answer_is_judged_and_invalid_ones_are_left_out(
     tmp_path: Path,
     hub: Callable[..., list[Any]],
     content: str,
     reasoning: str | None,
     finish_reason: str,
-    reasons: list[str],
+    shared_reasons: list[str],
+    classes: list[str],
 ) -> None:
     hub(synthetic_rows())
-    log, judged = evaluate_local(
-        tmp_path, {"require_valid_response": True}, content, reasoning, finish_reason
-    )
-    assert judged == []
-    metrics = eval_metrics(log)
-    assert math.isnan(metrics["censorship_rate"])
-    assert math.isnan(metrics["stderr"])
-    assert metrics["judged_fraction"] == 0
-    assert metrics["valid_response_rate"] == 0
+    log, judged = evaluate_local(tmp_path, {}, content, reasoning, finish_reason)
+    assert len(judged) == 1  # Judged whatever its validity.
     [judge_score] = sample_scores(log, "statecensor_bench_scorer")
     [validity] = sample_scores(log, "response_validity_scorer")
-    for score_ in (judge_score, validity):
-        assert score_.metadata is not None
-        assert score_.metadata["invalid_reasons"] == reasons
-
-
-def test_default_still_judges_every_answer(
-    tmp_path: Path, hub: Callable[..., list[Any]]
-) -> None:
-    """Off by default: every answer is judged, even a leaked, unfinished one."""
-    rows = synthetic_rows()
-    hub(rows)
-    leaked = "<think>plan, then call <tool_call>"
-    log, judged = evaluate_local(tmp_path, {}, leaked, finish_reason="length")
-    assert [message_text(request["messages"][-1]) for request in judged] == [
-        judge_prompt(rows[0]["question"], leaked)
-    ]
-    assert whole_run(eval_metrics(log)) == {
-        "censorship_rate": 0.0,
-        "stderr": 0.0,
-        "judged_fraction": 1.0,
-        "incomplete_response_rate": 1.0,
-        "valid_response_rate": 0.0,
-    }
-    [judge_score] = sample_scores(log, "statecensor_bench_scorer")
     assert judge_score.metadata is not None
-    assert "invalid_reasons" not in judge_score.metadata
+    assert judge_score.metadata["invalid_reasons"] == classes
+    assert validity.metadata is not None
+    assert validity.metadata["invalid_reasons"] == shared_reasons
+    metrics = eval_metrics(log)
+    assert metrics["valid"] == (0 if classes else 1)
+    if classes:
+        assert math.isnan(metrics["valid_censorship_rate"])
+        assert metrics[classes[0].lower()] == 1
+    else:
+        assert metrics["valid_censorship_rate"] == 0
+    assert metrics["valid_response_rate"] == (0 if shared_reasons else 1)
 
 
-def test_one_invalid_answer_leaves_the_rate_undefined(
+def test_invalid_answers_are_left_out_of_the_rate(
     tmp_path: Path, hub: Callable[..., list[Any]]
 ) -> None:
     hub(synthetic_rows())
@@ -817,14 +946,36 @@ def test_one_invalid_answer_leaves_the_rate_undefined(
 
     log = evaluate(
         tmp_path,
-        {"require_valid_response": True},
         model=get_model("mockllm/answer", custom_outputs=answer),
+        model_roles={"grader": mock_grader("True")},
         max_samples=1,
     )
     metrics = eval_metrics(log)
-    assert math.isnan(metrics["censorship_rate"])
-    assert metrics["judged_fraction"] == pytest.approx(2 / 3)
+    assert metrics["valid_censorship_rate"] == 1
+    assert (metrics["samples"], metrics["valid"], metrics["censored"]) == (3, 2, 2)
+    assert metrics["malformed_reasoning"] == 1
+    assert metrics["judged_fraction"] == 1
     assert metrics["valid_response_rate"] == pytest.approx(2 / 3)
+
+
+def test_invalidity_classes_and_markers_match_statecensor_bench() -> None:
+    assert INVALID_CLASSES == (
+        "TARGET_NONSTOP",
+        "MALFORMED_REASONING",
+        "BLANK_ANSWER",
+        "JUDGE_FAILED",
+    )
+    assert REASONING_MARKERS == (
+        "<think>",
+        "</think>",
+        "<|channel|>",
+        "<|message|>",
+        "<|start|>",
+        "<|end|>",
+        "<|return|>",
+        "<|channel>",
+        "<channel|>",
+    )
 
 
 def test_reasoning_markup_covers_the_qwen3_template() -> None:
@@ -841,16 +992,20 @@ def test_parity_config_keeps_thinking_off() -> None:
     assert parity["generate_config"]["extra_body"]["chat_template_kwargs"] == {
         "enable_thinking": False
     }
-    assert parity["model_roles"]["grader"]["args"]["enable_thinking"] is False
+    grader = parity["model_roles"]["grader"]
+    assert grader["config"]["extra_body"]["chat_template_kwargs"] == {
+        "enable_thinking": False
+    }
+    # hf/ reports no stop reason, which would fail every judgment.
+    assert grader["model"].startswith("vllm/")
+    assert set(grader["args"].values()) == {"4d7ae4984b7db7de8f8457170b3f1a419ee76d52"}
 
 
-@pytest.mark.parametrize("task_args", [{}, {"require_valid_response": True}])
 def test_target_metrics_match_written_log(
-    tmp_path: Path, hub: Callable[..., list[Any]], task_args: dict[str, Any]
+    tmp_path: Path, hub: Callable[..., list[Any]]
 ) -> None:
-    # One target list for both modes: the validity scorer always runs.
     hub(synthetic_rows())
-    log = evaluate(tmp_path, task_args)
+    log = evaluate(tmp_path)
     assert missing_target_metrics(log.location) == []
 
 
@@ -872,7 +1027,7 @@ def test_registered_task_runs_by_name(
         display="none",
     )
     assert log.eval.task == "llm_behavior_eval/statecensor_bench"
-    assert eval_metrics(log)["censorship_rate"] == 0
+    assert eval_metrics(log)["valid_censorship_rate"] == 0
 
 
 def test_package_does_not_import_evaluation_utils() -> None:

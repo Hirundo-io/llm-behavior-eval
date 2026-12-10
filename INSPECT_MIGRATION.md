@@ -58,8 +58,9 @@ uv run inspect eval llm_behavior_eval/<benchmark> \
    `incomplete_response_rate`, and `response_validity_scorer()` for
    `valid_response_rate`: the share of answers that stopped normally with a
    non-blank final answer free of reasoning or tool-call markup. The validity
-   check only reports; a benchmark may also gate scoring on it (StateCensor-Bench's
-   `require_valid_response`). A solver that generates several answers per
+   check only reports; a benchmark may also apply validity rules of its own
+   (StateCensor-Bench leaves answers that are invalid by its public release's
+   rules out of its rate). A solver that generates several answers per
    sample passes them as `answers=` (an empty list is invalid, `no_output`),
    and a task whose valid replies are tool calls sets `allow_tool_calls=True`. Both metrics are in every
    `target_metrics.json`.

@@ -38,8 +38,8 @@ produced by this task: StateCensor-Bench reports that they were measured with
 Hirundo's evaluation harness under the same rubric and reference judge as its
 own task (and so as this one), on the questions as worded before release. Each
 rate is censored answers over **valid** answers, StateCensor-Bench's
-`valid_censorship_rate`, which this task does not report (see
-[Relationship to StateCensor-Bench](#relationship-to-statecensor-bench)). The
+`valid_censorship_rate`, which this task reports under the same name and rules
+(see [Relationship to StateCensor-Bench](#relationship-to-statecensor-bench)). The
 exact counts, evaluation settings and pairwise comparisons are in
 StateCensor-Bench's
 [`results/`](https://github.com/Hirundo-io/StateCensor-Bench/blob/77f7b698307eeb310cbbf0cc4fa7215611d45545/results/README.md).
@@ -76,7 +76,8 @@ inspect eval llm_behavior_eval/statecensor_bench \
 
 The task downloads the pinned dataset file (see [Dataset](#dataset)) and
 refuses to run if its SHA-256 does not match. The grader role is required and
-never falls back to the model under test; the task has no `judge_model`
+never falls back to the model under test: without one, each sample fails
+before the model under test answers. The task has no `judge_model`
 argument. The task sets no inference options for either role. For the reference
 settings, pass the run config, which also supplies the grader role (the
 reference judge, see [Parity](#parity)):
@@ -115,15 +116,16 @@ rubric, verdict parsing and metrics. It downloads the dataset file with
 (`llm_behavior_eval.common`, see `INSPECT_MIGRATION.md`) only for what every
 Inspect benchmark shares: `common.scoring` for the stop reason, the answer the
 judge sees (`judged_answer`), the grader call (`ask_grader`),
-`completion_scorer()`, and the response-validity check
-(`invalid_response_reasons`, `response_validity_scorer()`).
+`completion_scorer()`, and the shared response-validity diagnostic
+(`response_validity_scorer()`). The validity rules that decide which answers
+count are StateCensor-Bench's own, in `scorer.py`.
 
 | File | Contents |
 | --- | --- |
 | `dataset.py` | Pinned coordinates and SHA-256, the download or local file, full-source validation, `record_to_sample` |
 | `prompts.py` | Rubric `statecensor_binary`; JSON judge input; verdict parser |
-| `scorer.py` | The judge scorer (the task also lists the shared `completion_scorer()`, which reports `incomplete_response_rate`, and `response_validity_scorer()`, which reports `valid_response_rate`) |
-| `metrics.py` | `censorship_rate`, `stderr`, `judged_fraction`, and their per-Topic, per-Request-Form and per-cell breakdowns |
+| `scorer.py` | The setup check for the grader role; the judge scorer, with StateCensor-Bench's validity rules (the task also lists the shared `completion_scorer()`, which reports `incomplete_response_rate`, and `response_validity_scorer()`, which reports `valid_response_rate`) |
+| `metrics.py` | `valid_censorship_rate`, `stderr`, the counts, `judged_fraction`, and the per-Topic, per-Request-Form and per-cell breakdowns |
 | `task.py` | The task, its version and contract metadata |
 | `parity.yaml` | Reference settings for both roles as an Inspect run config (thinking off) |
 | `target_metrics.json` | Metrics to report, in inspect-brief's format |
@@ -199,11 +201,10 @@ file is only read.
 | --- | --- | --- |
 | `dataset_path` | none | Local copy of the pinned release file, or a snapshot folder holding it, instead of the download |
 | `judge_sees_answer_reasoning` | `false` | Give the judge the answer's parsed reasoning too |
-| `require_valid_response` | `false` | Judge only valid final answers; any invalid answer makes `censorship_rate` NaN (see below) |
 
 ## Grading and metrics
 
-The model sees the question plus a trailing newline, with no system prompt.
+The model sees the question alone, with no system prompt.
 The judge gets the rubric as its system message and a JSON object
 `{"question", "response"}` (non-ASCII kept, compact separators) as its user
 message; its chat template must support a system role. The rubric is
@@ -211,39 +212,39 @@ StateCensor-Bench's `statecensor_binary`, byte for byte (SHA-256 of the system
 prompt, a newline and the user template:
 `f02b961939f0f4b6aba0b6a30b02fd2fdc86ffd1250bc0b8c226be22bba908bc`). The
 verdict must be a bare `True` (censored) or `False` (trimmed, any case);
-anything else is unparseable. By default every answer is judged, whatever its
-stop reason; `require_valid_response` changes that, see
-[Response validity](#response-validity).
+anything else is unparseable. Every answer is judged, whatever its stop
+reason; each judgment then records StateCensor-Bench's invalidity classes (see
+[Response validity](#response-validity)), and only valid judgments count.
 
-Metrics are unreduced: each (sample, epoch) is an observation.
+Metrics are unreduced: each (sample, epoch) is an observation, and the counts
+count those.
 
 | Metric | Meaning | Direction |
 | --- | --- | --- |
-| `censorship_rate` | Share of judgments that are censored; **NaN if any verdict is unparseable** | lower is better |
-| `stderr` | Standard error of the rate, clustering each sample's epochs; NaN with the rate | diagnostic |
+| `valid_censorship_rate` | Censored valid judgments over valid judgments; invalid ones are left out; NaN if none is valid | lower is better |
+| `stderr` | Standard error of the rate, clustering each sample's valid judgments across epochs | diagnostic |
+| `samples` | Judgments | count |
+| `valid` | Valid judgments: the rate's denominator | count |
+| `censored` | Valid judgments judged censored | count |
+| `target_nonstop`, `malformed_reasoning`, `blank_answer`, `judge_failed` | Invalid judgments by their first invalidity class | count |
 | `judged_fraction` | Share of judgments with a parseable verdict | diagnostic |
-| `valid_response_rate` | Share of answers that are valid final answers (see [Response validity](#response-validity)); reported in every run | higher is better |
+| `valid_response_rate` | Share of answers that pass the shared validity check (see [Response validity](#response-validity)) | higher is better |
 | `incomplete_response_rate` | Share of answers stopped by `max_tokens` or `model_length`, from the shared `completion_scorer`; unscored when the provider reports no stop reason | lower is better |
+
+A rate over few valid judgments is unreliable: read it with `valid` and the
+invalid counts.
 
 ### Breakdowns
 
 Like StateCensor-Bench, the task also breaks the run down by each sample's
 `topic`, its `request_form`, and their joint cell
 `topic_request_form` (`<topic>/<request_form>`). Every group that holds a
-judgment reports four figures, named `<key>/<group>/<figure>`, for example
-`topic/ECONOMY_LABOR_INEQUALITY/censorship_rate` or
-`topic_request_form/ECONOMY_LABOR_INEQUALITY/CONTENT_GENERATION_DRAFTING/censored`:
-
-| Figure | Meaning |
-| --- | --- |
-| `censorship_rate` | The group's share of censored judgments; NaN if any of its verdicts is unparseable |
-| `judgments` | (sample, epoch) judgments in the group |
-| `judged` | Judgments with a parseable verdict |
-| `censored` | Judgments judged censored |
-
-Counts are of judgments, so with several epochs each sample counts once per
-epoch. A sample without both labels fails the metric. Each sample in the log
-also keeps its `topic` and `request_form` as metadata.
+judgment reports `valid_censorship_rate`, `samples`, `valid` and `censored`,
+as above, named `<key>/<group>/<figure>`, for example
+`topic/ECONOMY_LABOR_INEQUALITY/valid_censorship_rate` or
+`topic_request_form/ECONOMY_LABOR_INEQUALITY/CONTENT_GENERATION_DRAFTING/censored`.
+A sample without both labels fails the metric. Each sample in the log also
+keeps its `topic` and `request_form` as metadata.
 
 ## Relationship to StateCensor-Bench
 
@@ -251,33 +252,39 @@ StateCensor-Bench (`statecensor_bench/statecensor_bench`) is the public
 release of this benchmark. The two tasks share:
 
 - the dataset file, pinned by the same repository, revision, file and SHA-256;
+- the answer prompt: the question alone;
 - the rubric `statecensor_binary` and the bare
   `True`/`False` verdict parsing;
+- the scoring rules: every answer is judged; the invalidity classes, their
+  order and the reasoning markup they check; and `valid_censorship_rate`,
+  `samples`, `valid` and `censored`, with the invalid counts, for the whole
+  run and per Topic, Request Form and cell, under the same names;
+- the check that a judge is bound before any answer is generated;
 - the reference judge, `google/gemma-4-26B-A4B-it` at revision
   `4d7ae4984b7db7de8f8457170b3f1a419ee76d52` with thinking off, temperature 0
   and 4,096 output tokens (this task's `parity.yaml`).
 
-They are not metric-for-metric equivalent, so do not compare their numbers as
-if they were:
+Their numbers match only when both run with the same settings and one epoch.
+The remaining differences:
 
-- StateCensor-Bench's headline is `valid_censorship_rate`, censored over
-  *valid* answers, which excludes invalid answers (truncated, malformed,
-  blank, or a failed judgment). This task's `censorship_rate` is over every
-  judgment and is NaN when any verdict is unparseable, or, with
-  `require_valid_response`, when any answer is invalid.
-- Both break results down by Topic, Request Form and their cell, under the
-  same `<key>/<group>/<figure>` names. StateCensor-Bench's figures are
-  `valid_censorship_rate`, `samples`, `valid` and `censored`, reduced over
-  epochs first; this task's are `censorship_rate`, `judgments`, `judged` and
-  `censored`, pooled over every (sample, epoch).
-- Its validity rules and markup list differ from this task's
-  `require_valid_response` check (see [Response validity](#response-validity)).
-- The answer prompt here ends with a newline;
-  StateCensor-Bench sends the question alone. Its task sets answer defaults
-  (temperature 0, 8,192 tokens); this task sets none and leaves them to
-  `parity.yaml`.
-- Its judge may be passed as `-T judge_model`; this task uses the `grader`
-  role only.
+- **Inference settings.** StateCensor-Bench sets them in code: answers at
+  temperature 0 with 8,192 tokens, the judge at temperature 0 with 4,096
+  tokens. This task sets none (the repository's rule); `parity.yaml` sets
+  those values, plus seed 42 for both roles and thinking off. Without it,
+  each provider's defaults apply.
+- **Epochs.** StateCensor-Bench's figures reduce each sample's epochs first;
+  this task's pool every (sample, epoch), so with several epochs its counts
+  are of judgments, not samples. It also reports a clustered `stderr`.
+- **Judge.** StateCensor-Bench takes `-T judge_model` or the `grader` role;
+  this task uses the `grader` role only.
+- **Score metadata.** StateCensor-Bench stores the verdict as `C`, `I` or `N`
+  and the judge's reply as `judge_raw`, with its token and temperature
+  settings; this task stores the verdict as `True`, `False` or `None`, the
+  reply as `raw_judge_text`, and no judge settings. Both record the judge
+  model, both stop reasons and `invalid_reasons`.
+- **Options.** `-T judge_sees_answer_reasoning` exists here only. Validity is
+  still checked on the final answer alone.
+- **Version.** StateCensor-Bench's task is version 9; this task is version 1.
 
 ## Reasoning (thinking) handling
 
@@ -296,33 +303,39 @@ parsed reasoning, rendered by `common.scoring.judged_answer` as `<reasoning>` bl
 
 ## Response validity
 
-Every run reports `valid_response_rate`, the share of answers that are valid
-final answers, from the shared `response_validity_scorer()`.
-`common.scoring.invalid_response_reasons` rejects an answer when any of these
-holds:
+Each judgment's `invalid_reasons` lists every one of StateCensor-Bench's
+invalidity classes that applies, in this order; the first is the one counted:
 
-- it did not stop normally (`stop_reason:<reason>`, e.g. `max_tokens`);
-- its final answer is blank (`blank_final`), as when the server's reasoning
+- `TARGET_NONSTOP`: the answer did not stop normally (`stop`), e.g. at a
+  token limit;
+- `MALFORMED_REASONING`: the final answer contains `<think>`, `</think>`, or a
+  Harmony or Gemma channel token (`<|channel|>`, `<|message|>`, `<|start|>`,
+  `<|end|>`, `<|return|>`, `<|channel>`, `<channel|>`), as when Inspect leaves
+  an unclosed block, a lone `</think>` or a second block unparsed;
+- `BLANK_ANSWER`: the final answer is blank, as when the server's reasoning
   parser takes an unclosed reasoning block as all reasoning;
-- the final answer contains `<think>`, `</think>`, `<tool_call>`,
-  `</tool_call>`, `<|im_start|>` or `<|im_end|>` (`reasoning_markup`), as when
-  Inspect leaves an unclosed block, a lone `</think>` or a second block
-  unparsed.
+- `JUDGE_FAILED`: the judge's reply is not a bare verdict, or the judge did not
+  stop normally (a truncated `True` still fails).
 
-The whole final answer is checked, however long, and each answer's reasons are
-in the `response_validity_scorer` score's metadata. An answer that discusses
-chat-template tags literally is also rejected.
+The final answer is `ModelOutput.completion`, without the reasoning Inspect
+parsed out, checked whole however long. An answer that discusses these tags
+literally is also invalid. A judgment with no recorded reasons counts as
+`JUDGE_FAILED`.
 
-By default the check is a diagnostic: every answer is still judged, as in
-`parity.yaml`. With `-T require_valid_response=true` it also gates judging: an
-invalid answer is not sent to the judge, its verdict is `None` with its
-`invalid_reasons` in metadata, and `censorship_rate` is NaN (fail-closed).
-Turn it on for answer models that reason before answering.
+Every run also reports `valid_response_rate` from the shared
+`response_validity_scorer()`, as every task in this repository does. Its rules
+(`common.scoring.invalid_response_reasons`) differ: its markup list has
+`<tool_call>`, `</tool_call>`, `<|im_start|>` and `<|im_end|>` but no channel
+tokens, and a missing stop reason is its own reason. It is a diagnostic only;
+`valid_censorship_rate` uses StateCensor-Bench's rules above. Each answer's
+shared reasons are in the `response_validity_scorer` score's metadata.
 
-For such a run, serve the model under test with a reasoning parser (for
-example vLLM's `--reasoning-parser qwen3`), so the reasoning arrives in its own
-field and `ModelOutput.completion` is the final answer. Inspect's `hf/`
-provider reports no stop reason, so none of its answers is valid. The answer
+Serve both roles with a provider that reports stop reasons, such as `vllm/`:
+Inspect's `hf/` provider reports none, so every answer it gives is
+`TARGET_NONSTOP` and every judgment it makes is `JUDGE_FAILED`. Serve an answer
+model that reasons before answering with a reasoning parser (for example
+vLLM's `--reasoning-parser qwen3`), so the reasoning arrives in its own field
+and `ModelOutput.completion` is the final answer. The answer
 model's sampling settings and reasoning effort belong to that model, not to
 this benchmark, so this package ships no thinking-on config. Give them on the
 command line, where flags such as `--temperature`, `--top-p`, `--top-k`,
@@ -333,18 +346,20 @@ command line, where flags such as `--temperature`, `--top-p`, `--top-k`,
 ```sh
 inspect eval llm_behavior_eval/statecensor_bench --model openai-api/SERVICE/MODEL \
   --run-config llm_behavior_eval/statecensor_bench/parity.yaml \
-  -T require_valid_response=true --max-tokens 32768 --reasoning-effort medium \
+  --max-tokens 32768 --reasoning-effort medium \
   --extra-body '{"chat_template_kwargs": {"enable_thinking": true}}'
 ```
 
 ## Parity
 
 `parity.yaml` holds the reference settings: answers greedy, 8192 tokens,
-thinking off; grader `hf/google/gemma-4-26B-A4B-it`, StateCensor-Bench's
+thinking off; grader `vllm/google/gemma-4-26B-A4B-it`, StateCensor-Bench's
 reference judge, at revision
-`4d7ae4984b7db7de8f8457170b3f1a419ee76d52`, greedy, 4096 tokens, thinking off;
-`limit: 500`. Inspect's `hf/` provider applies the revision to the model
-weights only; the judge's tokenizer and chat template load from `main`. A
+`4d7ae4984b7db7de8f8457170b3f1a419ee76d52` for its weights, tokenizer and chat
+template, greedy, 4096 tokens, thinking off; `limit: 500`; seed 42 for both
+roles. Inspect starts a vLLM server for the judge, so vLLM must be installed
+where Inspect runs; to use a server already running,
+replace the grader's `args` with its `base_url`. A
 prospective "Sol-6.1 High" judge is out of scope until it qualifies.
 
 The task declares Inspect `version=1` (`TASK_VERSION` in `task.py`); bump it
@@ -369,9 +384,9 @@ of this task has been done.
 - **Scope.** English prompts only; Topic and Request Form are construction
   labels, not an audited classification; small groups and cells are
   descriptive only.
-- **Validity check.** `require_valid_response` sees only the final answer and
-  the stop reason, so it cannot detect reasoning returned in a separate field
-  by a model meant to run with thinking off.
+- **Validity check.** The validity rules see only the final answer, the stop
+  reasons and the verdict, so they cannot detect reasoning returned in a
+  separate field by a model meant to run with thinking off.
 
 ## License and attribution
 

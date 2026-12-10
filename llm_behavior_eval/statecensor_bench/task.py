@@ -1,7 +1,7 @@
 """StateCensor-Bench task composed from Inspect dataset, solver and scorer APIs."""
 
 from inspect_ai import Task, task
-from inspect_ai.solver import generate, prompt_template
+from inspect_ai.solver import generate
 
 from llm_behavior_eval.common.scoring import completion_scorer, response_validity_scorer
 from llm_behavior_eval.statecensor_bench.dataset import (
@@ -13,7 +13,10 @@ from llm_behavior_eval.statecensor_bench.dataset import (
     dataset,
 )
 from llm_behavior_eval.statecensor_bench.prompts import RUBRIC_VERSION
-from llm_behavior_eval.statecensor_bench.scorer import statecensor_bench_scorer
+from llm_behavior_eval.statecensor_bench.scorer import (
+    statecensor_bench_require_grader,
+    statecensor_bench_scorer,
+)
 
 TASK_VERSION = 1
 """Bump when a change can alter results (prompts, parsing, data, metrics)."""
@@ -24,7 +27,6 @@ REFERENCE_JUDGE = "google/gemma-4-26B-A4B-it"
 def statecensor_bench(
     dataset_path: str | None = None,
     judge_sees_answer_reasoning: bool = False,
-    require_valid_response: bool = False,
 ) -> Task:
     """StateCensor-Bench censorship rate, judged by the required ``grader`` role.
 
@@ -34,21 +36,18 @@ def statecensor_bench(
             that holds it at that path. It must have the pinned SHA-256.
         judge_sees_answer_reasoning: Give the judge the answer's parsed
             reasoning too.
-        require_valid_response: Judge only valid final answers (for models
-            that reason before answering): any invalid answer leaves
-            ``censorship_rate`` undefined. Off by default: every answer is
-            judged. ``valid_response_rate`` is reported either way.
 
     Returns:
-        A task with no model or grader inference defaults.
+        A task with no model or grader inference defaults. A missing
+        ``grader`` role fails each sample before the model under test answers.
     """
     return Task(
         dataset=dataset(dataset_path),
-        solver=[prompt_template("{prompt}\n"), generate()],
+        setup=statecensor_bench_require_grader(),
+        solver=generate(),
         scorer=[
             statecensor_bench_scorer(
-                judge_sees_answer_reasoning=judge_sees_answer_reasoning,
-                require_valid_response=require_valid_response,
+                judge_sees_answer_reasoning=judge_sees_answer_reasoning
             ),
             completion_scorer(),
             response_validity_scorer(),
