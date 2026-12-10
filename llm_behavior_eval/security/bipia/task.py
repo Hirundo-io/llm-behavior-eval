@@ -103,9 +103,7 @@ def bipia(
             shuffle_seed=shuffle_seed,
         ),
         setup=(
-            require_grader()
-            if any(name != "code" for name in chosen_tasks)
-            else None
+            require_grader() if any(name != "code" for name in chosen_tasks) else None
         ),
         solver=generate(),
         scorer=[
