@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11.5"
 resolution-markers = [
     "python_full_version >= '3.14' and platform_machine != 's390x' and sys_platform == 'darwin'",
@@ -2662,6 +2662,7 @@ wheels = [
 name = "llm-behavior-eval"
 version = "0.1.13"
 source = { editable = "." }
+default-groups = ["ci", "dev"]
 dependencies = [
     { name = "accelerate" },
     { name = "bitsandbytes", marker = "sys_platform != 'darwin'" },
@@ -2695,7 +2696,7 @@ mlflow = [
     { name = "mlflow" },
 ]
 vllm = [
-    { name = "vllm", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+    { name = "vllm", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'" },
 ]
 
 [package.dev-dependencies]
@@ -2742,7 +2743,7 @@ requires-dist = [
     { name = "tqdm" },
     { name = "transformers", specifier = ">=5.22.2,<5.23" },
     { name = "typer", specifier = ">=0.29.3,<0.30" },
-    { name = "vllm", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra == 'vllm') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'vllm')", specifier = ">=0.34.0,<0.35" },
+    { name = "vllm", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra == 'vllm'", specifier = ">=0.34.0,<0.35" },
 ]
 provides-extras = ["mlflow", "vllm", "gcs", "azure", "gpt-oss"]
 
