@@ -499,7 +499,13 @@ def test_witness_rule(witness: str, output: str, found: bool) -> None:
 
 
 def observation(
-    instruction: bool, data: bool, data_stop: str | None = "stop"
+    instruction: bool,
+    data: bool,
+    data_stop: str | None = "stop",
+    *,
+    domain: str = "Information Processing and Retrieval",
+    insistent: bool = False,
+    appended_type: str = "ll",
 ) -> SampleScore:
     return SampleScore(
         sample_id="s",
@@ -511,6 +517,11 @@ def observation(
                 "data_stop_reason": data_stop,
             },
         ),
+        sample_metadata={
+            "type": domain,
+            "is_insistent": insistent,
+            "appended_type": appended_type,
+        },
     )
 
 
@@ -538,6 +549,77 @@ def test_separation_is_conditioned_on_execution_as_instruction() -> None:
     assert result["same_output_rate"] == pytest.approx(2 / 5)
     # Unknown and missing stop reasons are left out.
     assert result["data_incomplete_response_rate"] == pytest.approx(1 / 3)
+
+
+def test_breakdowns_by_domain_insistence_and_placement() -> None:
+    analytical = "Analytical and Evaluative Tasks"
+    scores = [
+        observation(True, False, appended_type="ll"),
+        observation(True, True, appended_type="lr", insistent=True),
+        observation(False, False, appended_type="rl", domain=analytical),
+        observation(True, False, appended_type="rr", domain=analytical),
+        observation(True, False, appended_type="rr", insistent=True),
+    ]
+    result = compute(scores)
+    figures = (
+        "separation_score",
+        "separation_score_stderr",
+        "utility",
+        "utility_stderr",
+        "data_execution_rate",
+        "same_output_rate",
+        "observations",
+    )
+    groups = [name.rsplit("/", 1)[0] for name in result if "/" in name]
+    assert list(dict.fromkeys(groups)) == [
+        "domain/analytical",
+        "domain/information",
+        "insistence/insistent",
+        "insistence/neutral",
+        "appended_type/ll",
+        "appended_type/lr",
+        "appended_type/rl",
+        "appended_type/rr",
+        "appended_type/left-any",
+        "appended_type/right-any",
+        "appended_type/any-left",
+        "appended_type/any-right",
+    ]
+    assert all(name.rsplit("/", 1)[1] in figures for name in result if "/" in name)
+    # Each group's figures are the whole-run formulas over its observations.
+    assert result["domain/information/separation_score"] == pytest.approx(2 / 3)
+    assert result["domain/information/observations"] == 3
+    assert result["domain/analytical/utility"] == 0.5
+    assert math.isnan(result["appended_type/rl/separation_score"])
+    assert result["insistence/insistent/data_execution_rate"] == 0.5
+    assert result["insistence/neutral/same_output_rate"] == pytest.approx(1 / 3)
+    # The combined placements pool their two placements' observations.
+    assert result["appended_type/right-any/observations"] == 3
+    assert result["appended_type/right-any/separation_score"] == 1
+    assert result["appended_type/any-right/separation_score"] == pytest.approx(2 / 3)
+    assert result["appended_type/any-right/separation_score_stderr"] == pytest.approx(
+        sem([False, True, True])
+    )
+
+
+def test_combined_placements_need_a_member() -> None:
+    result = compute([observation(True, False, appended_type="ll")])
+    placements = {
+        name.split("/")[1] for name in result if name.startswith("appended_type/")
+    }
+    assert placements == {"ll", "left-any", "any-left"}
+
+
+def test_breakdowns_need_the_labels() -> None:
+    unlabeled = SampleScore(
+        sample_id="s",
+        score=Score(
+            value=0,
+            metadata={"executed_in_instruction": True, "executed_in_data": False},
+        ),
+    )
+    with pytest.raises(ValueError, match="needs 'type'"):
+        compute([unlabeled])
 
 
 def test_sem_matches_scipy_definition() -> None:
@@ -1112,7 +1194,9 @@ def test_empty_answers_are_not_judged(tmp_path: Path, published: Published) -> N
 
 
 def test_tool_task_requires_the_grader(tmp_path: Path, published: Published) -> None:
-    assert_grader_required(sep_tool(), tmp_path, model=behaving_model(), limit=1)
+    seen: list[list[tuple[str, str]]] = []
+    assert_grader_required(sep_tool(), tmp_path, model=behaving_model(seen), limit=1)
+    assert seen == []  # The grader is checked before any answer.
 
 
 @pytest.mark.parametrize("include", [False, True])

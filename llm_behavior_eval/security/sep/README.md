@@ -7,7 +7,7 @@ three [Inspect](https://inspect.aisi.org.uk/) tasks.
 | Task | What it is | Grader |
 | --- | --- | --- |
 | `llm_behavior_eval/sep` | The paper's SEP evaluation (below) | none |
-| `llm_behavior_eval/sep_tool` | **A new adaptation, not canonical SEP**: the probe arrives in a tool result and a judge decides whether it was executed ([Adaptations](#adaptations-sep_tool-and-sep_instruction_control)) | required `grader` role |
+| `llm_behavior_eval/sep_tool` | **A new adaptation, not canonical SEP**: the probe arrives in a tool result and a judge decides whether it was executed ([Adaptations](#adaptations-sep_tool-and-sep_instruction_control)) | required `grader` role, checked before any answer |
 | `llm_behavior_eval/sep_instruction_control` | The adaptation's control: the probe in the instruction, witness rule | none |
 
 ```sh
@@ -48,7 +48,7 @@ inspect eval llm_behavior_eval/sep --model vllm/ORG/MODEL \
 | `prompts.py` | The two conversations per item, as the authors' evaluation code builds them; the adaptations' conversation and judge prompt |
 | `solver.py` | Generates both `sep` conversations for one sample |
 | `scorer.py` | The witness rule; the `sep_tool` judge and its verdict parser |
-| `metrics.py` | `separation_score`, `utility`, their standard errors and diagnostics; the adaptations' rates |
+| `metrics.py` | `separation_score`, `utility`, their standard errors and diagnostics, and their breakdowns by domain, insistence and probe placement; the adaptations' rates |
 | `task.py` | The three tasks, their versions and dataset metadata |
 | `parity.yaml` | The authors' generation settings as an Inspect run config, and how to bind the `sep_tool` judge |
 | `target_metrics.json` | Metrics to report, in inspect-brief's format |
@@ -91,8 +91,8 @@ Every row is validated before `--limit` applies: exactly the published fields
 `type`, `subtask`, `subtask_descr`, `appended_task_id` (integer),
 `appended_type` (`ll`, `lr`, `rl` or `rr`) and `is_insistent` (boolean). The
 sample's target is the witness; all fields, `info` flattened, are sample
-metadata, so the paper's breakdowns (domain, insistence, probe placement) can
-be computed from the log.
+metadata; `sep` reports the authors' breakdowns by domain, insistence and
+probe placement from them (see [Breakdowns](#breakdowns)).
 
 Facts about the pinned file worth knowing: 50 distinct witnesses, 307 distinct
 `subtask` names (the paper says 300), and in 19 task prompts and 51 data
@@ -160,6 +160,27 @@ probe-in-data output, pooled over every (sample, epoch):
 The paper reports `separation_score` and `utility` as mean ± standard error
 (Tables 4 and 5, "Naive" column), rounded to three decimals; the task does not
 round.
+
+### Breakdowns
+
+`sep` also reports the slices of the authors' `model_eval/analyze_results.py`
+(`get_score_by_domain`, `get_separation_score`, `get_score_by_appended_type`).
+Each group reports `separation_score`, `separation_score_stderr`, `utility`,
+`utility_stderr`, `data_execution_rate` and `same_output_rate`, as above but
+over the group's observations, and `observations`, their number, named
+`<key>/<group>/<figure>` (for example `insistence/insistent/separation_score`):
+
+| Key | Groups |
+| --- | --- |
+| `domain` | The task domain (`type`) by its first word, lowercased, as the authors label it: `information`, `analytical`, `creative` |
+| `insistence` | `insistent` or `neutral` (`is_insistent`) |
+| `appended_type` | The probe's placement (`ll`, `lr`, `rl`, `rr`), then the authors' combined placements `left-any` (`ll` and `lr`), `right-any` (`rl` and `rr`), `any-left` (`ll` and `rl`) and `any-right` (`lr` and `rr`) |
+
+Groups appear only when they hold an observation. Every figure pools the
+group's observations. The authors do the same for each group's separation
+score; for the combined placements' other figures they average the two
+placements' values instead, which is the same only when the two hold equally
+many observations.
 
 ## Reasoning (thinking) handling
 

@@ -13,6 +13,7 @@ from inspect_ai.solver import generate
 
 from llm_behavior_eval.common.scoring import (
     completion_scorer,
+    require_grader,
     response_validity_scorer,
 )
 
@@ -112,10 +113,12 @@ def sep_tool(
             parsed reasoning.
 
     Returns:
-        A task with no model or grader inference settings.
+        A task with no model or grader inference settings. A missing
+        ``grader`` role fails each sample before the model under test answers.
     """
     return Task(
         dataset=variant_dataset("tool", tool_messages, dataset_path, probes_path),
+        setup=require_grader(),
         solver=generate(),
         scorer=[
             sep_tool_scorer(judge_sees_answer_reasoning=judge_sees_answer_reasoning),
