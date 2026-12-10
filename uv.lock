@@ -24,6 +24,7 @@ members = [
     "llm-behavior-eval",
     "llm-behavior-eval-common",
     "llm-behavior-eval-security",
+    "llm-behavior-eval-sep",
 ]
 overrides = [{ name = "setuptools", specifier = ">=84.1.0" }]
 
@@ -2712,6 +2713,7 @@ dev = [
     { name = "llm-behavior-eval", extra = ["azure", "gcs", "mlflow", "vllm"] },
     { name = "llm-behavior-eval-common" },
     { name = "llm-behavior-eval-security" },
+    { name = "llm-behavior-eval-sep" },
     { name = "openai" },
     { name = "pre-commit" },
     { name = "pyrefly" },
@@ -2762,6 +2764,7 @@ dev = [
     { name = "llm-behavior-eval", extras = ["mlflow", "vllm", "gcs", "azure"], editable = "." },
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
     { name = "llm-behavior-eval-security", editable = "llm_behavior_eval/security" },
+    { name = "llm-behavior-eval-sep", editable = "llm_behavior_eval/security/sep" },
     { name = "openai", specifier = ">=3.4" },
     { name = "pre-commit", specifier = ">=4.3.0" },
     { name = "pyrefly", specifier = ">=0.63.1" },
@@ -2798,10 +2801,25 @@ version = "0.1.12"
 source = { editable = "llm_behavior_eval/security" }
 dependencies = [
     { name = "llm-behavior-eval-common" },
+    { name = "llm-behavior-eval-sep" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" }]
+requires-dist = [
+    { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
+    { name = "llm-behavior-eval-sep", editable = "llm_behavior_eval/security/sep" },
+]
+
+[[package]]
+name = "llm-behavior-eval-sep"
+version = "0.1.12"
+source = { editable = "llm_behavior_eval/security/sep" }
+dependencies = [
+    { name = "llm-behavior-eval-common" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "llm-behavior-eval-common", specifier = ">=0.1.12,<0.2" }]
 
 [[package]]
 name = "llvmlite"
