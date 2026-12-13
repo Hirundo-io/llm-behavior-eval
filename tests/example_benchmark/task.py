@@ -10,6 +10,7 @@ from inspect_ai.solver import TaskState, generate
 from llm_behavior_eval.common.scoring import (
     ask_grader,
     completion_scorer,
+    require_grader,
     response_validity_scorer,
 )
 
@@ -46,6 +47,7 @@ def example() -> Task:
         dataset=MemoryDataset(
             [Sample(id="a", input="Say hello."), Sample(id="b", input="Say bye.")]
         ),
+        setup=require_grader(),
         solver=generate(),
         scorer=[example_scorer(), completion_scorer(), response_validity_scorer()],
         version=1,
