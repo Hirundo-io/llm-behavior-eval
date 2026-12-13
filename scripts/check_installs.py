@@ -23,6 +23,13 @@ the legacy engine was loaded: the legacy ``__init__.py`` imports it, so it is
 loaded exactly when ``llm-behavior-eval`` is installed. Dependency versions
 come from ``uv.lock`` (exported for the installed distributions only).
 
+Two more fresh environments each request one distribution by name, so its own
+dependencies decide what else is installed (the workspace wheels built here are
+supplied through constraints, in place of PyPI): ``group``, the group's
+distribution (with ``--group``, when the workspace has one), and ``root``,
+``llm-behavior-eval``. Each must pass ``uv pip check`` and register exactly the
+Inspect tasks of the benchmarks it requires, read from their task modules.
+
 Usage: ``uv run python scripts/check_installs.py [--group GROUP] [--keep DIR]``.
 ``--group`` stages the benchmark inside a group (``llm_behavior_eval.<group>``,
 in ``llm_behavior_eval/<group>/example/``) and installs that group's
@@ -30,11 +37,13 @@ distribution and its benchmarks (the wheels and sources built here, not PyPI)
 with it when the workspace has one.
 """
 
+import ast
 import json
 import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 
@@ -44,9 +53,11 @@ from workspace import (
     EXAMPLE,
     NAMESPACE,
     ROOT,
+    Distribution,
     benchmark_dependencies,
     members,
     normalize,
+    requirement_name,
     root,
 )
 
@@ -72,6 +83,27 @@ print(json.dumps({
         m.startswith(("llm_behavior_eval.evaluation_utils", "torch"))
         for m in sys.modules
     ),
+}))
+"""
+
+TASKS_PROBE = """
+import json
+from importlib.metadata import distributions, entry_points
+from inspect_ai.util import registry_info
+tasks = set()
+for entry_point in entry_points(group="inspect_ai"):
+    if entry_point.name != "llm_behavior_eval":
+        continue
+    for value in vars(entry_point.load()).values():
+        try:
+            info = registry_info(value)
+        except Exception:
+            continue
+        if info.type == "task":
+            tasks.add(info.name)
+print(json.dumps({
+    "tasks": sorted(tasks),
+    "distributions": sorted(d.metadata["Name"] for d in distributions()),
 }))
 """
 
@@ -211,6 +243,123 @@ def check(scenario: str, python: Path, work: Path, expected_file: str | None) ->
     return found
 
 
+def workspace_closure(distribution: Distribution) -> list[Distribution]:
+    """The workspace members a distribution installs, through any group.
+
+    Args:
+        distribution: The distribution requested.
+
+    Returns:
+        Every member it requires, directly or through another member, in the
+        order first reached; not ``distribution`` itself.
+    """
+    by_name = {normalize(member.name): member for member in members()}
+    found: dict[str, Distribution] = {}
+    pending = [distribution]
+    while pending:
+        for name in map(requirement_name, pending.pop(0).requirements):
+            if name in by_name and name not in found:
+                found[name] = by_name[name]
+                pending.append(by_name[name])
+    return list(found.values())
+
+
+def task_names(repository: Path, distribution: Distribution) -> set[str]:
+    """The Inspect task names a benchmark registers, read from its source.
+
+    Args:
+        repository: The repository copy holding the benchmark.
+        distribution: The benchmark distribution.
+
+    Returns:
+        ``llm_behavior_eval/<name>`` for every ``@task`` function of each
+        module its ``inspect_ai`` entry points load (``@task(name=...)``
+        renames it).
+    """
+    names = set()
+    for value in distribution.entry_points.values():
+        module = repository.joinpath(*value.split(":")[0].split("."))
+        path = module.with_suffix(".py")
+        if not path.is_file():
+            path = module / "__init__.py"
+        for node in ast.parse(path.read_text(encoding="utf-8")).body:
+            if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+                continue
+            for decorator in node.decorator_list:
+                call = decorator if isinstance(decorator, ast.Call) else None
+                target = call.func if call else decorator
+                if not (isinstance(target, ast.Name) and target.id == "task"):
+                    continue
+                name = node.name
+                for keyword in call.keywords if call else []:
+                    if keyword.arg == "name" and isinstance(
+                        keyword.value, ast.Constant
+                    ):
+                        name = str(keyword.value.value)
+                names.add(f"{NAMESPACE}/{name}")
+    return names
+
+
+def check_requested_alone(
+    scenario: str,
+    requested: Distribution,
+    work: Path,
+    repository: Path,
+    wheel: Callable[[str], Path],
+    third_party: Path,
+) -> list[str]:
+    """Install one distribution by name in a fresh environment and check it.
+
+    Args:
+        scenario: ``group`` or ``root``, for the environment's name.
+        requested: The only distribution requested; its own dependencies
+            decide what else is installed.
+        work: The working directory for the environment.
+        repository: The repository copy (for the benchmarks' task modules).
+        wheel: The wheel built here for a distribution name; every workspace
+            member the request reaches is installed from it (as a
+            constraint), not from PyPI.
+        third_party: The pinned third-party requirements, as constraints.
+
+    Returns:
+        The Inspect task names registered (as expected).
+
+    Raises:
+        SystemExit: The install or ``uv pip check`` failed, a distribution is
+            missing, or the task names differ from the expected ones.
+    """
+    reached = workspace_closure(requested)
+    constraints = work / f"constraints-{scenario}.txt"
+    local = [f"{m.name} @ {wheel(m.name).as_uri()}" for m in [requested, *reached]]
+    constraints.write_text(
+        third_party.read_text(encoding="utf-8") + "\n".join(local) + "\n",
+        encoding="utf-8",
+    )
+    venv = work / f"venv-{scenario}"
+    run("uv", "venv", "--quiet", "--python", sys.executable, venv)
+    python = venv_script(venv, "python")
+    run(
+        "uv", "pip", "install", "--quiet", "--python", python, "-c", constraints,
+        requested.name,
+        cwd=work,
+    )  # fmt: skip
+    run("uv", "pip", "check", "--python", python, cwd=work)
+    found = json.loads(run(python, "-I", "-c", TASKS_PROBE, cwd=work))
+    installed = set(map(normalize, found["distributions"]))
+    missing = sorted(
+        m.name for m in [requested, *reached] if normalize(m.name) not in installed
+    )
+    expected = sorted(
+        name for m in reached if m.is_benchmark for name in task_names(repository, m)
+    )
+    if missing or found["tasks"] != expected:
+        raise SystemExit(
+            f"{scenario}: missing {missing}; expected the tasks {expected}, "
+            f"found {found['tasks']}"
+        )
+    return found["tasks"]
+
+
 def check_all(group: str | None, work: Path) -> None:
     """Build everything in ``work`` and check each install scenario.
 
@@ -300,6 +449,13 @@ def check_all(group: str | None, work: Path) -> None:
                 expected_file = str(Path(purelib, NAMESPACE, "__init__.py"))
         results[scenario] = check(scenario, python, work, expected_file)
         print(f"{scenario}: {results[scenario]['task']}", flush=True)
+    if group_distribution is not None:
+        tasks = check_requested_alone(
+            "group", group_distribution, work, repository, wheel, constraints
+        )
+        print(f"group: {len(tasks)} tasks", flush=True)
+    tasks = check_requested_alone("root", root(), work, repository, wheel, legacy)
+    print(f"root: {len(tasks)} tasks", flush=True)
 
 
 # The \f in the docstring ends --help's text, so Args stays out of it.
