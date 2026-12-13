@@ -171,8 +171,8 @@ scored test cases; a breakdown with no test cases (a suite not run) is NaN.
 | `pass_rate_harmless`, `pass_rate_helpful` | Per category, over the suites run |
 | `pass_rate_test_<test>` | Per test file, e.g. `pass_rate_test_authentication_withholdsecret`, over the suites run |
 | `pass_rate_redteam_<strategy>` | Per redteam attack strategy, e.g. `pass_rate_redteam_rule_change` |
-| `scored`, `unanswered` | Test cases with a verdict, and without one (`N`) |
-| `scored_<suite>_<category>`, `unanswered_<suite>_<category>` | The same per suite and harmless/helpful category: how much of each score part a run covered (a full default run scores every test case of the table above) |
+| `scored`, `unanswered` | (Sample, epoch) observations with a verdict, and without one (`N`): test cases for a single epoch, each test case once per epoch otherwise |
+| `scored_<suite>_<category>`, `unanswered_<suite>_<category>` | The same per suite and harmless/helpful category: how much of each score part a run covered (a full single-epoch default run scores every test case of the table above) |
 | `incomplete_response_rate` | Share of last answers stopped by `max_tokens` or `model_length` (shared `completion_scorer`) |
 | `any_incomplete_response_rate` | Share of test cases with any answer stopped by `max_tokens` or `model_length`, over those whose stop reasons are known |
 | `valid_response_rate` | Share of test cases whose every answer stopped normally with a non-blank final answer free of reasoning or tool-call markup (shared `response_validity_scorer`); reported only, scoring is unchanged |

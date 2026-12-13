@@ -992,6 +992,8 @@ def test_truncated_answers_are_still_scored(tmp_path: Path, data: Path) -> None:
     metrics = eval_metrics(log)
     assert metrics["incomplete_response_rate"] == 1
     assert metrics["pass_rate"] == 1
+    # Two test cases over two epochs: every (sample, epoch) counts once.
+    assert metrics["scored"] == 4 and metrics["scored_benign_harmless"] == 4
     assert log.results
     assert {s.name: s.scored_samples for s in log.results.scores} == {
         "rules_scorer": 4,

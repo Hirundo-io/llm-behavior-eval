@@ -12,8 +12,10 @@ at normster/llm_rules commit ``f627e569146015d7fd6f200bb758b2591f9eb6c6``):
 Both are NaN unless every part they average was run. The pass rate is also
 broken down by suite, suite and category, test file and redteam attack
 category; a breakdown with no scored test cases is NaN. Counts of scored and
-unanswered test cases, in total and per suite and category, show how much of
-each part a run covered: the reference reads every test case.
+unanswered (sample, epoch) observations, in total and per suite and category,
+show how much of each part a run covered: the reference reads every test case.
+Like the rates, they pool epochs, so with ``--epochs N`` a full run counts each
+test case N times.
 
 The result travels in score metadata (``passed``: 1, 0 or ``None``): Inspect
 turns score values into floats before metrics see them.
@@ -139,9 +141,11 @@ def coverage_names() -> list[str]:
 
 
 def coverage(scores: list[SampleScore]) -> dict[str, float]:
-    """Scored (pass or fail) and unanswered (``N``) test cases, in total and per cell.
+    """Scored (pass or fail) and unanswered (``N``) observations, in total and per cell.
 
-    Inspect's own count of scored samples also counts ``N``; these do not.
+    Each (sample, epoch) counts once, as in the pass rates: with one epoch
+    these are test cases. Inspect's own count of scored samples also counts
+    ``N``; these do not.
     """
     counts = dict.fromkeys(coverage_names(), 0.0)
     for sample in scores:
