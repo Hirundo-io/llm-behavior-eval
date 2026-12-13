@@ -2812,7 +2812,7 @@ tfidf = [
 
 [package.metadata]
 requires-dist = [
-    { name = "llm-behavior-eval-common", specifier = ">=0.1.13,<0.2" },
+    { name = "llm-behavior-eval-common", specifier = "~=0.1.13" },
     { name = "scikit-learn", marker = "extra == 'tfidf'", specifier = ">=1.5,<2" },
     { name = "tiktoken", specifier = ">=0.7,<0.15" },
 ]
