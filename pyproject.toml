@@ -7,7 +7,7 @@ llm-behavior-eval = "llm_behavior_eval.evaluate:app"
 
 [project]
 name = "llm-behavior-eval"
-version = "0.1.12"
+version = "0.1.13"
 description = "Evaluate large-language models for undesirable behaviors such as bias."
 authors = [{ name = "Hirundo", email = "dev@hirundo.io" }]
 readme = "README.md"
@@ -37,7 +37,7 @@ dependencies = [
   # benchmark distribution (or group distribution), so installing llm-behavior-eval
   # installs every merged benchmark. Workspace distributions share one version; the
   # Inspect range lives in llm-behavior-eval-common.
-  "llm-behavior-eval-common>=0.1.12,<0.2",
+  "llm-behavior-eval-common>=0.1.13,<0.2",
   # Every published security benchmark (llm_behavior_eval/security/README.md).
   "llm-behavior-eval-security>=0.1.12,<0.2",
   "datasets>=5.0.1,<6.0.0",
@@ -52,7 +52,7 @@ dependencies = [
   "transformers>=5.22.2,<5.23",
   "networkx<4.0.0",
   # Typer 0.27 bundles Click; older Typer loses argument help with Click 8.5.
-  "typer>=0.27.3,<0.28",
+  "typer>=0.29.3,<0.30",
   "accelerate<2.0.0",
   "bitsandbytes<1.0.0; platform_system != \"Darwin\"",
   "protobuf<7.0.0",                                    # needed for Mistral models
@@ -86,7 +86,7 @@ dev = [
   "types-PyYAML",
   "types-tqdm",
   # The scripts' command lines (also in ci, for the CI steps that run them).
-  "typer>=0.27.3,<0.28",
+  "typer>=0.29.3,<0.30",
   # Inspect's OpenAI-compatible providers (openai-api/, vllm/), which the tests use; the
   # Inspect distributions leave it to the user, as Inspect does.
   "openai>=3.4",
@@ -98,7 +98,7 @@ ci = [
   "zizmor>=1.16,<2",
   # The scripts' imports: typer (command lines) and pydantic (workspace.py), so
   # `uv run --only-group ci python scripts/...` runs them without the project.
-  "typer>=0.27.3,<0.28",
+  "typer>=0.29.3,<0.30",
   "pydantic>=2,<3",
 ]
 
@@ -158,19 +158,31 @@ llm-behavior-eval = { editable_mode = "compat" }
 include = ["llm_behavior_eval", "llm_behavior_eval.evaluation_utils*"]
 
 [tool.bumpver]
-current_version = "0.1.12"
+current_version = "0.1.13"
 version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 
 [tool.bumpver.file_patterns]
+# Every dependency on llm-behavior-eval-common names the release's own version as its
+# lower bound, so a release never admits an older common than the one it was built
+# with: each pyproject.toml that depends on common is listed with that line too
+# (tests/test_packaging.py checks).
 "pyproject.toml" = [
   '^version = "{version}"$',
   '^current_version = "{version}"$',
+  '"llm-behavior-eval-common>={version},<0.2",',
 ]
 "llm_behavior_eval/__init__.py" = ['^__version__ = "{version}"$']
 # Every workspace distribution shares this version.
 "llm_behavior_eval/**/pyproject.toml" = ['^version = "{version}"$']
+# The security group and its benchmarks, which all depend on common.
+"llm_behavior_eval/security/**/pyproject.toml" = [
+  '"llm-behavior-eval-common>={version},<0.2",',
+]
 # The synthetic benchmark the packaging tests build, which must match too.
-"tests/example_benchmark/pyproject.toml" = ['^version = "{version}"$']
+"tests/example_benchmark/pyproject.toml" = [
+  '^version = "{version}"$',
+  '"llm-behavior-eval-common>={version},<0.2",',
+]
 
 [project.urls]
 Homepage = "https://github.com/Hirundo-io/llm-behavior-eval"
