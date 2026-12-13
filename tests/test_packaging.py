@@ -109,12 +109,20 @@ def test_native_distribution_dependencies(distribution: Distribution) -> None:
     assert not {requirement_name(text) for text in every} & HEAVY
     version = Version(root().version)
     cap = f"<{version.major}.{version.minor + 1}"
+    next_minor = Version(f"{version.major}.{version.minor + 1}")
     for requirement in workspace_requirements(distribution):
         # A workspace dependency admits the shared version, from a lower bound
-        # up to the next minor (the cap policy for a 0.x package).
-        assert requirement.specifier.contains(version), requirement
-        assert cap in {str(spec) for spec in requirement.specifier}, requirement
-        assert any(spec.operator == ">=" for spec in requirement.specifier)
+        # up to the next minor (the cap policy for a 0.x package): either
+        # >=X,<next minor, or ~=X with three components (common's form).
+        assert requirement.specifier.contains(version, prereleases=True), requirement
+        specs = {(spec.operator, spec.version) for spec in requirement.specifier}
+        if any(operator == "~=" for operator, _ in specs):
+            [(_, bound)] = specs
+            assert len(Version(bound).release) == 3, requirement
+            assert not requirement.specifier.contains(next_minor), requirement
+        else:
+            assert cap in {str(spec) for spec in requirement.specifier}, requirement
+            assert any(spec.operator == ">=" for spec in requirement.specifier)
 
 
 @pytest.mark.parametrize("distribution", NATIVE, ids=ids)
@@ -291,18 +299,17 @@ ON_COMMON = [
 
 
 @pytest.mark.parametrize("distribution", ON_COMMON, ids=ids)
-def test_common_lower_bound_is_the_release(distribution: Distribution) -> None:
+def test_common_requirement_follows_the_release(distribution: Distribution) -> None:
     # A release must not admit an older common than the one it was tested with
-    # (a benchmark may use something new in it), so the lower bound is the
-    # release's own version, and bumpver raises it with every release.
-    version = Version(root().version)
-    cap = f"<{version.major}.{version.minor + 1}"
+    # (a benchmark may use something new in it): the requirement is the
+    # compatible release of the release's own version, which bumpver rewrites
+    # with every release (a minor release moves its cap too).
     lines = [
         text for text in distribution.requirements if requirement_name(text) == COMMON
     ]
-    assert lines == [f"{COMMON}>={version},{cap}"]
+    assert lines == [f"{COMMON}~={root().version}"]
     patterns = bumpver_patterns().get(distribution.path / "pyproject.toml", [])
-    assert f'"{COMMON}>={{version}},{cap}",' in patterns
+    assert f'"{COMMON}~={{version}}",' in patterns
 
 
 # Namespace
