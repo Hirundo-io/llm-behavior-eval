@@ -454,13 +454,49 @@ def test_bumpver_updates_every_distribution() -> None:
     assert patterns[f"{NAMESPACE}/__init__.py"] == ['^__version__ = "{version}"$']
     assert patterns[f"{NAMESPACE}/**/pyproject.toml"] == ['^version = "{version}"$']
     example = EXAMPLE.relative_to(ROOT) / "pyproject.toml"
-    assert patterns[example.as_posix()] == ['^version = "{version}"$']
+    assert '^version = "{version}"$' in patterns[example.as_posix()]
     found = {
         path.parent
         for path in ROOT.glob(f"{NAMESPACE}/**/pyproject.toml")
         if not is_build_output(path.relative_to(ROOT))
     }
     assert found == {m.path for m in members()}
+
+
+def bumpver_patterns() -> dict[Path, list[str]]:
+    """Each file ``bumpver`` rewrites, with all its patterns (globs expanded)."""
+    found: dict[Path, list[str]] = {}
+    configured = root().pyproject["tool"]["bumpver"]["file_patterns"]
+    for glob, patterns in configured.items():
+        for path in ROOT.glob(glob):
+            if not is_build_output(path.relative_to(ROOT)):
+                found.setdefault(path, []).extend(
+                    [patterns] if isinstance(patterns, str) else patterns
+                )
+    return found
+
+
+COMMON = "llm-behavior-eval-common"
+ON_COMMON = [
+    distribution
+    for distribution in [root(), *members(), Distribution(EXAMPLE)]
+    if COMMON in map(requirement_name, distribution.requirements)
+]
+
+
+@pytest.mark.parametrize("distribution", ON_COMMON, ids=ids)
+def test_common_lower_bound_is_the_release(distribution: Distribution) -> None:
+    # A release must not admit an older common than the one it was tested with
+    # (a benchmark may use something new in it), so the lower bound is the
+    # release's own version, and bumpver raises it with every release.
+    version = Version(root().version)
+    cap = f"<{version.major}.{version.minor + 1}"
+    lines = [
+        text for text in distribution.requirements if requirement_name(text) == COMMON
+    ]
+    assert lines == [f"{COMMON}>={version},{cap}"]
+    patterns = bumpver_patterns().get(distribution.path / "pyproject.toml", [])
+    assert f'"{COMMON}>={{version}},{cap}",' in patterns
 
 
 # Namespace

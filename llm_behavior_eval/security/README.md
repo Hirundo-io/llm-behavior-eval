@@ -56,7 +56,10 @@ Follow "Add or migrate a benchmark" in `INSPECT_MIGRATION.md` with
    `package-dir = { "llm_behavior_eval.security.<benchmark>" = "." }`,
    `include-package-data = false`, `readme = "README.md"` and the entry point
    `llm_behavior_eval = "llm_behavior_eval.security.<benchmark>.task"`.
-   Code and tests import `llm_behavior_eval.security.<benchmark>`.
+   Code and tests import `llm_behavior_eval.security.<benchmark>`. It depends
+   on `"llm-behavior-eval-common>=<the root version>,<0.2",`, which `bumpver`
+   raises with each release (`[tool.bumpver.file_patterns]` already lists every
+   `pyproject.toml` in this directory).
 2. Register it in the root `pyproject.toml` (workspace member
    `"llm_behavior_eval/security/<benchmark>"`, source, dev group), but **not**
    in the root's `[project] dependencies`: add
