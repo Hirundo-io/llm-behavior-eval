@@ -18,7 +18,7 @@ dependencies = [
   # the download cache. Never the llm-behavior-eval distribution: it carries the legacy
   # engine (torch, transformers). SEP needs nothing else: the authors' files are JSON
   # and the witness rule is a substring test.
-  "llm-behavior-eval-common>=0.1.13,<0.2",
+  "llm-behavior-eval-common~=0.1.13",
 ]
 
 [project.urls]
