@@ -107,14 +107,6 @@ def test_native_distribution_dependencies(distribution: Distribution) -> None:
         text for texts in distribution.optional_requirements.values() for text in texts
     ]
     assert not {requirement_name(text) for text in every} & HEAVY
-    version = Version(root().version)
-    cap = f"<{version.major}.{version.minor + 1}"
-    for requirement in workspace_requirements(distribution):
-        # A workspace dependency admits the shared version, from a lower bound
-        # up to the next minor (the cap policy for a 0.x package).
-        assert requirement.specifier.contains(version), requirement
-        assert cap in {str(spec) for spec in requirement.specifier}, requirement
-        assert any(spec.operator == ">=" for spec in requirement.specifier)
 
 
 @pytest.mark.parametrize("distribution", NATIVE, ids=ids)
@@ -282,27 +274,31 @@ def bumpver_patterns() -> dict[Path, list[str]]:
     return found
 
 
-COMMON = "llm-behavior-eval-common"
-ON_COMMON = [
+WORKSPACE_DEPENDENT = [
     distribution
     for distribution in [root(), *members(), Distribution(EXAMPLE)]
-    if COMMON in map(requirement_name, distribution.requirements)
+    if workspace_requirements(distribution)
 ]
 
 
-@pytest.mark.parametrize("distribution", ON_COMMON, ids=ids)
-def test_common_lower_bound_is_the_release(distribution: Distribution) -> None:
-    # A release must not admit an older common than the one it was tested with
-    # (a benchmark may use something new in it), so the lower bound is the
-    # release's own version, and bumpver raises it with every release.
-    version = Version(root().version)
-    cap = f"<{version.major}.{version.minor + 1}"
-    lines = [
-        text for text in distribution.requirements if requirement_name(text) == COMMON
-    ]
-    assert lines == [f"{COMMON}>={version},{cap}"]
+@pytest.mark.parametrize("distribution", WORKSPACE_DEPENDENT, ids=ids)
+def test_workspace_requirements_follow_the_release(distribution: Distribution) -> None:
+    # A release must not admit an older workspace distribution than the one it
+    # was tested with (a benchmark may use something new in common): each
+    # workspace requirement is the compatible release of the release's own
+    # version, ~=X (at least X, below the next minor), and bumpver rewrites it
+    # with every release, so a minor release moves the cap too.
+    version = root().version
     patterns = bumpver_patterns().get(distribution.path / "pyproject.toml", [])
-    assert f'"{COMMON}>={{version}},{cap}",' in patterns
+    for requirement in workspace_requirements(distribution):
+        assert str(requirement.specifier) == f"~={version}", requirement
+        assert len(Version(version).release) == 3
+        [text] = [
+            line
+            for line in distribution.requirements
+            if requirement_name(line) == normalize(requirement.name)
+        ]
+        assert f'"{text.replace(version, "{version}")}",' in patterns, text
 
 
 # Namespace

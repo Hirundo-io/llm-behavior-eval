@@ -17,7 +17,7 @@ dependencies = [
   # The shared code, Inspect (inspect-ai>=0.3.289,<0.4) and inspect-evals-utils
   # (create_stable_id, filter_duplicate_ids). Never the llm-behavior-eval
   # distribution: it carries the legacy engine (torch, transformers).
-  "llm-behavior-eval-common>=0.1.13,<0.2",
+  "llm-behavior-eval-common~=0.1.13",
 ]
 
 [project.urls]
