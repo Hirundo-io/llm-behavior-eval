@@ -25,6 +25,7 @@ from typer.testing import CliRunner
 
 import check_installs
 import run_package_tests
+import workspace
 from check_artifact_licenses import check_artifact, check_directory
 from workspace import (
     EXAMPLE,
@@ -237,11 +238,23 @@ def test_only_conflicting_members_may_stay_out_of_dev() -> None:
                 "conflicts": [
                     [{"package": "B_Fork"}, {"package": "c"}],
                     [{"extra": "d"}, {"extra": "e"}],
+                    # Only an extra or a group of each: f and g can be installed
+                    # together, so neither may stay out of dev.
+                    [
+                        {"package": "f", "extra": "small"},
+                        {"package": "g", "extra": "large"},
+                    ],
+                    [{"package": "h", "group": "x"}, {"package": "c"}],
                 ]
             }
         },
     }
-    assert missing_from_dev(conflicting, ["a", "b-fork", "c", "d"]) == {"d"}
+    assert missing_from_dev(conflicting, ["a", "b-fork", "c", "d", "f", "g", "h"]) == {
+        "d",
+        "f",
+        "g",
+        "h",
+    }
     plain = {"dependency-groups": {"dev": ["a>=1"]}, "tool": {"uv": {}}}
     assert missing_from_dev(plain, ["a", "b-fork"]) == {"b-fork"}
 
@@ -286,6 +299,24 @@ def test_workspace_script_lists_members_and_rejects_unknown_flags() -> None:
     result = CliRunner().invoke(app, ["--unpublish"])
     assert result.exit_code == 2
     assert "No such option" in result.output
+
+
+def test_misspelled_setting_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Ignored, the misspelled key would leave the distribution published.
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "x"\nversion = "1"\n'
+        '[tool.llm-behavior-eval]\nunpublshed = "Git"\n'
+    )
+    with pytest.raises(ValueError, match="unpublshed"):
+        _ = Distribution(tmp_path).unpublished
+    monkeypatch.setattr(workspace, "members", lambda: [Distribution(tmp_path)])
+    app = typer.Typer()
+    app.command()(workspace_main)
+    result = CliRunner().invoke(app, ["--unpublished"])
+    assert result.exit_code != 0
+    assert "unpublshed" in str(result.exception)
 
 
 @pytest.mark.parametrize("value", ['""', '"  "', "true", "1", "[]"])
