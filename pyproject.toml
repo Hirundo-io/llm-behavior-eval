@@ -153,10 +153,10 @@ current_version = "0.1.13"
 version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 
 [tool.bumpver.file_patterns]
-# Every dependency on llm-behavior-eval-common is ~=<the release's own version>: from
-# that version up to the next minor, so a release never admits an older common than
-# the one it was built with, and the cap moves with a minor release too. Each
-# pyproject.toml that depends on common is listed with that line
+# Every dependency on another workspace distribution is ~=<the release's own
+# version>: from that version up to the next minor, so a release never admits an
+# older common than the one it was built with, and the cap moves with a minor
+# release too. Each such line is listed for its pyproject.toml
 # (tests/test_packaging.py checks).
 "pyproject.toml" = [
   '^version = "{version}"$',
