@@ -2807,7 +2807,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "llm-behavior-eval-common", specifier = ">=0.1.13,<0.2" },
+    { name = "llm-behavior-eval-common", specifier = "~=0.1.13" },
     { name = "tiktoken", specifier = ">=0.7,<0.15" },
 ]
 
