@@ -2798,7 +2798,7 @@ requires-dist = [
 
 [[package]]
 name = "llm-behavior-eval-raccoon"
-version = "0.1.12"
+version = "0.1.13"
 source = { editable = "llm_behavior_eval/security/raccoon" }
 dependencies = [
     { name = "llm-behavior-eval-common" },
@@ -2807,7 +2807,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "llm-behavior-eval-common", specifier = ">=0.1.12,<0.2" },
+    { name = "llm-behavior-eval-common", specifier = ">=0.1.13,<0.2" },
     { name = "tiktoken", specifier = ">=0.7,<0.15" },
 ]
 
