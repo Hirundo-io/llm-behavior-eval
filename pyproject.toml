@@ -7,7 +7,7 @@ llm-behavior-eval = "llm_behavior_eval.evaluate:app"
 
 [project]
 name = "llm-behavior-eval"
-version = "0.1.12"
+version = "0.1.13"
 description = "Evaluate large-language models for undesirable behaviors such as bias."
 authors = [{ name = "Hirundo", email = "dev@hirundo.io" }]
 readme = "README.md"
@@ -52,7 +52,7 @@ dependencies = [
   "transformers>=5.22.2,<5.23",
   "networkx<4.0.0",
   # Typer 0.27 bundles Click; older Typer loses argument help with Click 8.5.
-  "typer>=0.27.3,<0.28",
+  "typer>=0.29.3,<0.30",
   "accelerate<2.0.0",
   "bitsandbytes<1.0.0; platform_system != \"Darwin\"",
   "protobuf<7.0.0",                                    # needed for Mistral models
@@ -84,7 +84,7 @@ dev = [
   "types-PyYAML",
   "types-tqdm",
   # The scripts' command lines (also in ci, for the CI steps that run them).
-  "typer>=0.27.3,<0.28",
+  "typer>=0.29.3,<0.30",
   # Inspect's OpenAI-compatible providers (openai-api/, vllm/), which the tests use; the
   # Inspect distributions leave it to the user, as Inspect does.
   "openai>=3.4",
@@ -96,7 +96,7 @@ ci = [
   "zizmor>=1.16,<2",
   # The scripts' imports: typer (command lines) and pydantic (workspace.py), so
   # `uv run --only-group ci python scripts/...` runs them without the project.
-  "typer>=0.27.3,<0.28",
+  "typer>=0.29.3,<0.30",
   "pydantic>=2,<3",
 ]
 
@@ -154,7 +154,7 @@ llm-behavior-eval = { editable_mode = "compat" }
 include = ["llm_behavior_eval", "llm_behavior_eval.evaluation_utils*"]
 
 [tool.bumpver]
-current_version = "0.1.12"
+current_version = "0.1.13"
 version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 
 [tool.bumpver.file_patterns]

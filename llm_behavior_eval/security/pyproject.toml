@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llm-behavior-eval-security"
-version = "0.1.12"
+version = "0.1.13"
 description = "llm-behavior-eval's Inspect security benchmarks, installable as one."
 readme = "README.md"
 license = "MIT"
