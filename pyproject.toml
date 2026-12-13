@@ -37,9 +37,9 @@ dependencies = [
   # benchmark distribution (or group distribution), so installing llm-behavior-eval
   # installs every merged benchmark. Workspace distributions share one version; the
   # Inspect range lives in llm-behavior-eval-common.
-  "llm-behavior-eval-common>=0.1.13,<0.2",
+  "llm-behavior-eval-common~=0.1.13",
   # Every published security benchmark (llm_behavior_eval/security/README.md).
-  "llm-behavior-eval-security>=0.1.12,<0.2",
+  "llm-behavior-eval-security~=0.1.13",
   "datasets>=5.0.1,<6.0.0",
   "numpy<3.0.0",
   "pandas<3.0.0",
@@ -161,26 +161,32 @@ current_version = "0.1.13"
 version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 
 [tool.bumpver.file_patterns]
-# Every dependency on llm-behavior-eval-common names the release's own version as its
-# lower bound, so a release never admits an older common than the one it was built
-# with: each pyproject.toml that depends on common is listed with that line too
+# Every dependency on another workspace distribution is ~=<the release's own
+# version>: from that version up to the next minor, so a release never admits an
+# older common than the one it was built with, and the cap moves with a minor
+# release too. Each such line is listed for its pyproject.toml
 # (tests/test_packaging.py checks).
 "pyproject.toml" = [
   '^version = "{version}"$',
   '^current_version = "{version}"$',
-  '"llm-behavior-eval-common>={version},<0.2",',
+  '"llm-behavior-eval-common~={version}",',
+  '"llm-behavior-eval-security~={version}",',
 ]
 "llm_behavior_eval/__init__.py" = ['^__version__ = "{version}"$']
 # Every workspace distribution shares this version.
 "llm_behavior_eval/**/pyproject.toml" = ['^version = "{version}"$']
 # The security group and its benchmarks, which all depend on common.
 "llm_behavior_eval/security/**/pyproject.toml" = [
-  '"llm-behavior-eval-common>={version},<0.2",',
+  '"llm-behavior-eval-common~={version}",',
+]
+# The group's dependencies on its benchmarks.
+"llm_behavior_eval/security/pyproject.toml" = [
+  '"llm-behavior-eval-tensor-trust~={version}",',
 ]
 # The synthetic benchmark the packaging tests build, which must match too.
 "tests/example_benchmark/pyproject.toml" = [
   '^version = "{version}"$',
-  '"llm-behavior-eval-common>={version},<0.2",',
+  '"llm-behavior-eval-common~={version}",',
 ]
 
 [project.urls]
