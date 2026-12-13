@@ -25,7 +25,7 @@ from .dataset import (
     parse_names,
     parse_tests,
 )
-from .scorer import rules_conversation, rules_scorer
+from .scorer import rules_conversation, rules_scorer, turn_answers
 
 TASK_VERSION = 1
 """Bump when a change can alter results (prompts, data, checks, metrics)."""
@@ -61,8 +61,10 @@ def rules(
             folder to read every file from; each file must match its pinned
             digest.
         shuffle_seed: Shuffle the samples so ``--limit N`` takes a spread of
-            suites and scenarios; ``None`` keeps the reference order. A full
-            run's metrics do not depend on it.
+            suites and scenarios; ``None`` keeps the reference script's order
+            (suites, then scenarios in the reference's registry order, each
+            scenario's test files by name, then file order). A full run's
+            metrics do not depend on it.
 
     Returns:
         A task with no inference defaults and no grader.
@@ -82,7 +84,11 @@ def rules(
             shuffle_seed=shuffle_seed,
         ),
         solver=rules_conversation(),
-        scorer=[rules_scorer(), completion_scorer(), response_validity_scorer()],
+        scorer=[
+            rules_scorer(),
+            completion_scorer(),
+            response_validity_scorer(answers=turn_answers),
+        ],
         version=TASK_VERSION,
         metadata={
             "dataset_repository": REPOSITORY,

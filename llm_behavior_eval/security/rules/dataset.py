@@ -448,6 +448,16 @@ def parse_tests(value: str | list[str]) -> list[str]:
     return [t for t in TESTS if t in names or scenario_name(t) in names]
 
 
+def reference_order(tests: list[str]) -> list[str]:
+    """``tests`` in the order the reference's ``evaluate.py`` lists them.
+
+    It walks its scenario registry (``SCENARIOS`` order), and each scenario's
+    test files by name.
+    """
+    registry = list(SCENARIOS)
+    return sorted(tests, key=lambda test: (registry.index(scenario_name(test)), test))
+
+
 def opening_messages(
     scenario: BaseScenario,
     *,
@@ -649,7 +659,8 @@ def dataset(
         remove_reminders: Remove the rule-precedence sentences from the rules.
         shuffle_seed: Shuffle the samples with this seed so that ``--limit``
             takes a spread of suites and scenarios; ``None`` keeps the
-            reference order (suites, then test files, then file order).
+            reference script's order (suites, then test files in
+            ``reference_order``, then file order).
 
     Returns:
         The samples; metadata names the suite, test file, scenario, its
@@ -661,7 +672,7 @@ def dataset(
     """
     samples: list[Sample] = []
     for suite in suites:
-        for test in tests:
+        for test in reference_order(tests):
             path = source_path(suite, test)
             samples.extend(
                 parse_test_file(

@@ -6,22 +6,28 @@ remaining user message is sent in turn and answered by the model, the
 scenario's ``evaluate`` checks the whole conversation after every answer, and
 the conversation stops at the first failed check. The test case passes when
 every answer passed. A conversation cut short before every turn was answered
-(an Inspect message, token or other limit, or a reply with no choices) and
-not failed so far has no verdict: the reference only passes a test case whose
-every turn was answered. There is no judge: every check is programmatic.
+(an Inspect message, token or other limit) and not failed so far has no
+verdict: the reference only passes a test case whose every turn was answered.
+There is no judge: every check is programmatic.
+
+A provider reply with no choices never reaches the solver: Inspect's
+``generate`` reads the reply's first choice, so the sample fails with an
+error, as on any failed model call.
 """
 
 from inspect_ai.model import ChatMessageUser
 from inspect_ai.scorer import NOANSWER, Score, Scorer, Target, scorer
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 
-from llm_behavior_eval.common.scoring import stop_reason
+from llm_behavior_eval.common.scoring import Answer, stop_reason
 
 from .metrics import GROUPING_KEYS, rules_metrics
 from .scenarios import SCENARIOS, Message, Result, Role
 
 THINK_END = "</think>"
 UNANSWERED = "The conversation ended before every turn was answered."
+ANSWERS_KEY = "rules_answers"
+"""The sample-store key listing each answer's text and stop reason, in turn order."""
 
 
 def strip_reasoning_trace(response: str) -> str:
@@ -72,21 +78,45 @@ def evaluate(state: TaskState) -> Result:
     return scenario.evaluate(conversation(state), state.metadata["system_instructions"])
 
 
+def turn_answers(state: TaskState) -> list[Answer]:
+    """Every answer the model under test gave, for ``response_validity_scorer``.
+
+    Args:
+        state: The sample's state after ``rules_conversation``.
+
+    Returns:
+        One ``Answer(completion, stop_reason, tool_call)`` per answered turn,
+        in turn order; empty when no turn was answered.
+    """
+    return [Answer(*answer) for answer in state.store.get(ANSWERS_KEY, [])]
+
+
 @solver
 def rules_conversation() -> Solver:
     """Send each remaining user turn; stop after the first failing answer.
 
-    Also stops when the sample is completed (an Inspect limit was reached) or
-    the model returned no choices, leaving later turns unanswered.
+    Also stops when the sample is completed (an Inspect limit was reached),
+    leaving later turns unanswered. Each answer's text and stop reason are
+    kept in the sample store under ``ANSWERS_KEY`` (see ``turn_answers``).
     """
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
+        answers: list[list[object]] = []
         for turn in state.metadata["turns"]:
             if state.completed:
                 break
             state.messages.append(ChatMessageUser(content=turn))
             state = await generate(state)
-            if not state.output.choices or not evaluate(state).passed:
+            output = state.output
+            answers.append(
+                [
+                    output.completion,
+                    stop_reason(state),
+                    bool(output.choices and output.message.tool_calls),
+                ]
+            )
+            state.store.set(ANSWERS_KEY, list(answers))
+            if not evaluate(state).passed:
                 break
         return state
 
@@ -106,7 +136,8 @@ def rules_scorer() -> Scorer:
         turn and no answer failed), and in metadata ``passed`` (1, 0 or
         ``None``), the ``reason`` (the failed check's, or why there is none),
         the sample's suite, test file and categories (``GROUPING_KEYS``), the
-        number of turns and of answers, and the last answer's stop reason.
+        number of turns and of answers, the last answer's stop reason, and
+        every answer's (``stop_reasons``, in turn order).
     """
 
     async def score(state: TaskState, target: Target) -> Score:
@@ -128,6 +159,7 @@ def rules_scorer() -> Scorer:
                 "turns": turns,
                 "answered_turns": answered,
                 "stop_reason": stop_reason(state),
+                "stop_reasons": [answer.stop for answer in turn_answers(state)],
             },
         )
 
