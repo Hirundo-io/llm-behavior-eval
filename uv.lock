@@ -2820,7 +2820,7 @@ dependencies = [
 requires-dist = [
     { name = "emoji", specifier = ">=2.0,<3" },
     { name = "langdetect", specifier = ">=1.0.9,<2" },
-    { name = "llm-behavior-eval-common", specifier = ">=0.1.13,<0.2" },
+    { name = "llm-behavior-eval-common", specifier = "~=0.1.13" },
     { name = "nltk", specifier = ">=3.9.1,<4" },
     { name = "thefuzz", specifier = ">=0.20,<1" },
 ]
