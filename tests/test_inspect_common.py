@@ -14,6 +14,7 @@ from datasets import Dataset as HFDataset
 from datasets import DatasetDict
 from inspect_ai import Task
 from inspect_ai import eval as inspect_eval
+from inspect_ai import score as inspect_score
 from inspect_ai.dataset import MemoryDataset, Sample
 from inspect_ai.log import EvalLog
 from inspect_ai.model import (
@@ -588,6 +589,40 @@ def test_require_grader_fails_before_the_model_answers(tmp_path: Path) -> None:
         task, tmp_path, model=get_model("mockllm/answer", custom_outputs=answer)
     )
     assert answered == []
+
+
+def test_require_grader_leaves_deferred_scoring_alone(tmp_path: Path) -> None:
+    # Generate now with no grader bound (--no-score), grade later: the check
+    # waits for the scoring run, which binds the grader.
+    task = Task(
+        dataset=[Sample(input="q"), Sample(input="r")],
+        setup=require_grader(),
+        scorer=echo_grader(),
+    )
+    log = run(task, tmp_path, score=False)
+    assert log.status == "success", log.error
+    assert log.samples is not None
+    assert [s.output.completion for s in log.samples] == ["answer", "answer"]
+    assert all(not s.scores for s in log.samples)
+    scored = inspect_score(
+        log,
+        echo_grader(),
+        model_roles={"grader": mock_grader("reply")},
+        display="none",
+    )
+    assert scored.samples is not None
+    assert all(s.scores for s in scored.samples)
+
+
+def test_require_grader_checks_when_inspect_hides_the_scoring_flag(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from inspect_ai.scorer import _score
+
+    from llm_behavior_eval.common import scoring
+
+    monkeypatch.delattr(_score, "_scorers")
+    assert scoring._scoring_enabled()
 
 
 def test_require_grader_passes_the_state_through(tmp_path: Path) -> None:

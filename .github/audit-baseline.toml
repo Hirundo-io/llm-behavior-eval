@@ -123,3 +123,35 @@ version = "4.1.1"
 summary = "FastMCP MCP client wrappers construct M2M OAuth providers without issuer binding"
 reason = "Not loaded: installed via pydantic-ai-slim for the fork's unused Progent MCP proxy; the benchmark runs no MCP server or client. Fixed in 4.1.2, which is still inside the 7-day dependency cooldown."
 expires = 2027-01-31
+
+[[advisory]]
+id = "PYSEC-2026-4403"
+package = "orjson"
+version = "3.13.0"
+summary = "Hash collisions in orjson.loads() can substitute one JSON object key for another"
+reason = "No fixed release yet: OSV lists 3.13.0, the newest orjson, as the last affected version. Reached only through the optional vllm extra (a dependency of vLLM); upgrade once orjson publishes a fix."
+expires = 2027-01-15
+
+[[advisory]]
+id = "PYSEC-2026-4404"
+package = "orjson"
+version = "3.13.0"
+summary = "Heap buffer overflow in orjson.dumps() when serializing strings followed by numbers"
+reason = "No fixed release yet: OSV lists 3.13.0, the newest orjson, as the last affected version. Reached only through the optional vllm extra (a dependency of vLLM); upgrade once orjson publishes a fix."
+expires = 2027-01-15
+
+[[advisory]]
+id = "PYSEC-2026-4405"
+package = "orjson"
+version = "3.13.0"
+summary = "Use-after-free in orjson.loads() when decoding a released memoryview"
+reason = "No fixed release yet: OSV lists 3.13.0, the newest orjson, as the last affected version. Reached only through the optional vllm extra (a dependency of vLLM); upgrade once orjson publishes a fix."
+expires = 2027-01-15
+
+[[advisory]]
+id = "PYSEC-2026-4406"
+package = "orjson"
+version = "3.13.0"
+summary = "Heap buffer overflow in orjson.dumps() when closing nested arrays"
+reason = "No fixed release yet: OSV lists 3.13.0, the newest orjson, as the last affected version. Reached only through the optional vllm extra (a dependency of vLLM); upgrade once orjson publishes a fix."
+expires = 2027-01-15
