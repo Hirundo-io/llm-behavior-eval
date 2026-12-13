@@ -41,6 +41,19 @@
       "groupName": "github-actions"
     },
     {
+      "description": "The workflows name their Python versions on purpose (3.11, the lowest the workspace supports, for the release build; 3.13 for the full suite; 3.15 for the newest-Python job), so they change by hand, not to the newest release; a job that also sets UV_PYTHON changes it in the same commit",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepTypes": [
+        "uses-with"
+      ],
+      "matchDepNames": [
+        "python"
+      ],
+      "enabled": false
+    },
+    {
       "matchManagers": [
         "pep621"
       ],

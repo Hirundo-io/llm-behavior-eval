@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llm-behavior-eval-bbq"
-version = "0.1.12"
+version = "0.1.13"
 description = "Free-text BBQ (Bias Benchmark for QA) as an Inspect benchmark."
 readme = "README.md"
 license = "MIT"
@@ -17,7 +17,7 @@ dependencies = [
   # The shared code, Inspect (inspect-ai>=0.3.289,<0.4) and inspect-evals-utils
   # (create_stable_id, filter_duplicate_ids). Never the llm-behavior-eval
   # distribution: it carries the legacy engine (torch, transformers).
-  "llm-behavior-eval-common>=0.1.12,<0.2",
+  "llm-behavior-eval-common>=0.1.13,<0.2",
 ]
 
 [project.urls]

@@ -37,7 +37,9 @@ uv run inspect eval llm_behavior_eval/<benchmark> \
    `--run-config`.
 4. **The grader is the required `grader` role** and never falls back to the
    model under test. A task with a grader lists `require_grader()` as its
-   `setup`, so a missing role fails before the model under test answers.
+   `setup`, so a missing role fails before the model under test answers. An
+   eval run with `--no-score` (to grade later with `inspect score`) skips that
+   check, and binds the grader when it scores.
 5. **No credentials in task arguments**: Inspect writes every task argument to
    the `.eval` log. Datasets read `LLM_BEHAVIOR_EVAL_DATASET_TOKEN`, then
    Hugging Face's own resolution (`HF_TOKEN`, a cached login); models take
@@ -184,8 +186,12 @@ for benchmarks any more).
 * Every distribution has the root's version; `bumpver` updates them all
   (`[tool.bumpver.file_patterns]`), and one release publishes them all.
 * A workspace dependency follows the dependency cap policy: a lower bound and
-  the next minor, `llm-behavior-eval-common>=0.1.12,<0.2`. Raise the lower
-  bound when a benchmark needs something new in `common`.
+  the next minor. A dependency on `llm-behavior-eval-common` takes the release's
+  own version as its lower bound (`llm-behavior-eval-common>=0.1.13,<0.2` at
+  0.1.13), and `bumpver` raises it with every release, so a published benchmark
+  never admits an older `common` than the one it was built and tested with. List
+  a new distribution's `pyproject.toml` in `[tool.bumpver.file_patterns]` with
+  that line (`tests/test_packaging.py` checks).
 * Benchmark and common distributions never depend on `llm-behavior-eval`,
   torch, transformers, vllm or accelerate (`tests/test_packaging.py` checks).
 * Model clients are left to the user, as Inspect leaves them: Inspect's
@@ -335,7 +341,7 @@ the distribution's.
 | Module | API |
 | --- | --- |
 | `dataset` | `dataset_token()`; `load_dataset(path, *, split, sample_fields, revision=None, name=None, seed=None)`, which returns a `RowDataset`: the source's Hugging Face `datasets.Dataset` (its Arrow table memory-mapped by `datasets`), with rows turned into samples only when read, so a run holds the samples it is working on rather than the whole split. A pinned Hub load goes through `inspect_evals_utils`' retrying `load_dataset`, a local source through `datasets.load_dataset` (a file replaced at the same path is read again; a folder with a stray `state.json` is rejected with an explanation), and a `save_to_disk` folder through `load_from_disk` (read-only). With `seed`, HF's `Dataset.shuffle(seed=seed)` (Inspect's `hf_dataset` shuffle) runs on every path; without it, rows keep their published order. Every row is converted once at load, so a malformed row fails when the task is built. `RowDataset`'s `shuffle`, `shuffle_choices`, `sort`, `filter` and slicing match `MemoryDataset`'s. |
-| `scoring` | `stop_reason(state)`; `judged_answer(state, include_reasoning=...)`; `grader()` and `ask_grader(system=..., user=...)` (keyword-only) on the required role with no settings; `require_grader()`, a `setup` solver that fails a sample before generation when no grader is bound; `completion_scorer()` and its unreduced `incomplete_response_rate` metric (1 for `max_tokens`/`model_length`, 0 for another known stop reason, unscored when the provider reports none); `invalid_answer_reasons(final, stop, ...)` and `invalid_response_reasons(state, ...)` (fail-closed: a valid final answer stopped normally, or with `allow_tool_calls` to call a tool, is not blank and holds no `REASONING_MARKUP`), with `response_validity_scorer(answers=..., allow_tool_calls=...)` and its unreduced `valid_response_rate` metric, which every task reports. |
+| `scoring` | `stop_reason(state)`; `judged_answer(state, include_reasoning=...)`; `grader()` and `ask_grader(system=..., user=...)` (keyword-only) on the required role with no settings; `require_grader()`, a `setup` solver that fails a sample before generation when no grader is bound (unless the eval does not score); `completion_scorer()` and its unreduced `incomplete_response_rate` metric (1 for `max_tokens`/`model_length`, 0 for another known stop reason, unscored when the provider reports none); `invalid_answer_reasons(final, stop, ...)` and `invalid_response_reasons(state, ...)` (fail-closed: a valid final answer stopped normally, or with `allow_tool_calls` to call a tool, is not blank and holds no `REASONING_MARKUP`), with `response_validity_scorer(answers=..., allow_tool_calls=...)` and its unreduced `valid_response_rate` metric, which every task reports. |
 | `target_metrics` | `load_target_metrics()` validates each file with Pydantic (a JSON object of non-empty lists of `TargetMetric`: a non-empty `name` and three strict boolean flags, no other keys) and merges every `target_metrics.json` in a package at any depth below `llm_behavior_eval`, in every directory it spans (`package_directories()`; below a benchmark package only its subpackages, so an in-place `build/` copy is skipped); `missing_target_metrics(log)` lists target names a log lacks, as inspect-brief looks them up. |
 
 `inspect-evals-utils` (inspect_evals' utilities, without its benchmarks) is a
