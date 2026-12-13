@@ -186,8 +186,12 @@ for benchmarks any more).
 * Every distribution has the root's version; `bumpver` updates them all
   (`[tool.bumpver.file_patterns]`), and one release publishes them all.
 * A workspace dependency follows the dependency cap policy: a lower bound and
-  the next minor, `llm-behavior-eval-common>=0.1.12,<0.2`. Raise the lower
-  bound when a benchmark needs something new in `common`.
+  the next minor. A dependency on `llm-behavior-eval-common` takes the release's
+  own version as its lower bound (`llm-behavior-eval-common>=0.1.13,<0.2` at
+  0.1.13), and `bumpver` raises it with every release, so a published benchmark
+  never admits an older `common` than the one it was built and tested with. List
+  a new distribution's `pyproject.toml` in `[tool.bumpver.file_patterns]` with
+  that line (`tests/test_packaging.py` checks).
 * Benchmark and common distributions never depend on `llm-behavior-eval`,
   torch, transformers, vllm or accelerate (`tests/test_packaging.py` checks).
 * Model clients are left to the user, as Inspect leaves them: Inspect's
