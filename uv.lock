@@ -2805,7 +2805,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "llm-behavior-eval-common", specifier = ">=0.1.13,<0.2" }]
+requires-dist = [{ name = "llm-behavior-eval-common", specifier = "~=0.1.13" }]
 
 [[package]]
 name = "llm-behavior-eval-security"
