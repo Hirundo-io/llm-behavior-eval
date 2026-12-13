@@ -106,9 +106,16 @@ class UvWorkspace(_Table):
 
 
 class ConflictItem(_Table):
-    """One item of a ``[tool.uv] conflicts`` set: a package, extra or group."""
+    """One item of a ``[tool.uv] conflicts`` set: a package, extra or group.
+
+    ``package`` alone names a whole distribution; with ``extra`` or ``group``
+    it names only that extra or group of the distribution (the base
+    distributions can then share an environment).
+    """
 
     package: str | None = None
+    extra: str | None = None
+    group: str | None = None
 
 
 class Uv(_Table):
@@ -119,7 +126,13 @@ class Uv(_Table):
 
 
 class Settings(_Table):
-    """``[tool.llm-behavior-eval]``: this repository's own settings."""
+    """``[tool.llm-behavior-eval]``: this repository's own settings.
+
+    Unknown keys are rejected: a misspelled ``unpublished`` would otherwise be
+    ignored, and the distribution published.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
     unpublished: str | None = Field(default=None, pattern=r"\S")
     """Why the distribution is never published (a non-blank reason)."""
@@ -389,14 +402,15 @@ def conflicting_packages(uv: Uv) -> set[str]:
         uv: The root ``pyproject.toml``'s ``[tool.uv]`` (``root().config.tool.uv``).
 
     Returns:
-        The ``package`` of every item of every conflict set (items naming an
-        ``extra`` or a ``group`` instead are left out).
+        The ``package`` of every item of every conflict set that names a whole
+        distribution (items naming an ``extra`` or a ``group``, of a package
+        or of the root, are left out: the base distributions do not conflict).
     """
     return {
         normalize(item.package)
         for conflict in uv.conflicts
         for item in conflict
-        if item.package is not None
+        if item.package is not None and item.extra is None and item.group is None
     }
 
 
