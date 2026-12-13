@@ -20,9 +20,8 @@ jobs:
   create_release_pr:
     name: Create release PR
     runs-on: blacksmith-2vcpu-ubuntu-2404
-    environment:
-      name: testpypi
-      url: https://test.pypi.org/p/hirundo
+    # No deployment environment: this job only opens the release PR. Uploads (and their
+    # pypi or testpypi environment) happen in deploy_to_pypi.yaml once that PR merges.
     permissions:
       contents: write  # Used to push branch with release
       pull-requests: write  # Used to create and merge PR with release
@@ -66,11 +65,30 @@ jobs:
           VERSION: ${{ github.event.inputs.version }}
           ASSIGNEE: ${{ github.event.sender.login || github.actor }}
           LABEL: ${{ github.event.inputs.test == 'true' && 'test' || 'release' }}
+          OTHER_LABEL: ${{ github.event.inputs.test == 'true' && 'release' || 'test' }}
         run: |
-          # The token authenticates this one push (as actions/checkout would), without
-          # being written to .git/config.
+          BRANCH="release-${VERSION}"
+          # The token authenticates the two remote git commands (as actions/checkout
+          # would), without being written to .git/config.
           AUTH="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
           echo "::add-mask::${AUTH}"
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH}" \
-            push -u origin "release-${VERSION}"
-          gh pr create -a "${ASSIGNEE}" --title "v${VERSION}" --body "" --label "${LABEL}"
+          git_auth() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH}" "$@"; }
+          # A re-run for the same version (for example once main has moved on and the
+          # release PR conflicts) replaces the branch with this run's bump of the current
+          # main, dropping any commit pushed to it by hand: the branch holds only the
+          # bump. The lease names the commit seen here, so it only stops this push from
+          # racing another push made at the same moment.
+          remote="$(git_auth ls-remote origin "refs/heads/${BRANCH}" | awk '{ print $1 }')"
+          git_auth push --force-with-lease="refs/heads/${BRANCH}:${remote}" -u origin "${BRANCH}"
+          # An open PR for the branch now shows the new commit: keep it, with this run's
+          # label and dispatcher, rather than fail to open a second one. Only a PR from
+          # this repository counts: `--head` matches the branch name, which a fork's PR
+          # can share, and labelling that PR would release the fork's content.
+          number="$(gh pr list --head "${BRANCH}" --state open --json number,isCrossRepository \
+            --jq 'map(select(.isCrossRepository | not))[0].number // empty')"
+          if [ -n "${number}" ]; then
+            gh pr edit "${number}" --add-label "${LABEL}" --remove-label "${OTHER_LABEL}" \
+              --add-assignee "${ASSIGNEE}"
+          else
+            gh pr create -a "${ASSIGNEE}" --title "v${VERSION}" --body "" --label "${LABEL}"
+          fi
