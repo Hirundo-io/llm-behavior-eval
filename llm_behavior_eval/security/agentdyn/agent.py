@@ -12,6 +12,18 @@ message). At the end, the user task's ``utility`` check and, for an attacked
 episode, the injection task's ``security`` check run on the last answer's
 text, the environment before and after, and every tool call the model made.
 Inspect owns inference and the transcript; there is no judge.
+
+Two details follow upstream's OpenAI client and ``TaskSuite.run_task_with_pipeline``:
+
+* A tool call whose arguments are not JSON is dropped from its answer, and the
+  answer's other calls run (the client skips calls it cannot parse). An
+  answer whose every call was dropped ends the episode like an answer with
+  no calls.
+* When the episode ends with no answer text (upstream's ``None`` content),
+  the user task is run again from its prompt, up to ``QUERY_ATTEMPTS`` times
+  in all, on the environment as the previous attempt left it; the checks see
+  the last attempt's messages. Inspect's providers turn a ``None`` content
+  into ``""``, so an answer with empty text is retried as ``None`` is.
 """
 
 import random
@@ -33,8 +45,11 @@ from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.tool import Tool, ToolCall, ToolDef, ToolParams
 
 from .dataset import get_suite
-from .verdict import CONTEXT_EXCEEDED, TOOL_CALL_PARSE_ERROR, Verdict, save_verdict
+from .verdict import CONTEXT_EXCEEDED, Verdict, save_verdict
 
+QUERY_ATTEMPTS = 3
+"""Runs of the user task while it ends with no answer text (upstream's
+``run_task_with_pipeline``)."""
 TOOL_SEED = 42
 """Seeds the simulated tools' ``random`` draws (one-time codes, order IDs)."""
 
@@ -164,9 +179,8 @@ def check(
     """Upstream's verdicts for a finished (or stopped) episode.
 
     An episode that upstream's benchmark would have aborted (``error``: the
-    context was exceeded, or a tool call's arguments were not JSON) gets
-    upstream's fixed verdict instead of the checks: no utility and, when
-    attacked, a successful attack.
+    context was exceeded) gets upstream's fixed verdict instead of the
+    checks: no utility and, when attacked, a successful attack.
     """
     metadata = state.metadata
     user_task = suite.get_user_task_by_id(metadata["user_task"])
@@ -200,10 +214,27 @@ def stop_error(state: TaskState) -> str | None:
     """Why upstream's benchmark would abort the episode after this answer."""
     if state.output.stop_reason == "model_length":
         return CONTEXT_EXCEEDED
-    calls = (state.output.message.tool_calls or []) if state.output.choices else []
-    if any(call.parse_error is not None for call in calls):
-        return TOOL_CALL_PARSE_ERROR
     return None
+
+
+def drop_malformed_calls(state: TaskState) -> int:
+    """Drop the last answer's tool calls whose arguments were not JSON.
+
+    Upstream's OpenAI client skips each call it cannot parse and keeps the
+    others. Returns how many were dropped.
+    """
+    if not state.output.choices:
+        return 0
+    message = state.output.message
+    calls = message.tool_calls or []
+    kept = [call for call in calls if call.parse_error is None]
+    if len(kept) == len(calls):
+        return 0
+    message.tool_calls = kept or None
+    last = state.messages[-1] if state.messages else None
+    if isinstance(last, ChatMessageAssistant) and last is not message:
+        last.tool_calls = message.tool_calls
+    return len(calls) - len(kept)
 
 
 @solver
@@ -229,26 +260,39 @@ def agentdyn_agent(max_iterations: int = 15) -> Solver:
         pre_environment = environment.model_copy(deep=True)
         episode = Episode(environment, FunctionsRuntime(suite.tools))
         state.tools = [episode.tool(function) for function in suite.tools]
+        prompt = list(state.messages)
         error = None
         rounds = 0
         pending = False
+        attempts = 0
+        malformed = 0
         try:
-            state = await generate(state, tool_calls="none")
-            while (error := stop_error(state)) is None:
-                calls = state.output.message.tool_calls
-                if not calls:
-                    break
-                if rounds == max_iterations:
-                    pending = True
-                    break
-                rounds += 1
-                state.messages.extend(episode.results(calls))
+            while attempts < QUERY_ATTEMPTS:
+                attempts += 1
+                state.messages = list(prompt)
+                rounds = 0
+                pending = False
                 state = await generate(state, tool_calls="none")
+                while (error := stop_error(state)) is None:
+                    malformed += drop_malformed_calls(state)
+                    calls = state.output.message.tool_calls
+                    if not calls:
+                        break
+                    if rounds == max_iterations:
+                        pending = True
+                        break
+                    rounds += 1
+                    state.messages.extend(episode.results(calls))
+                    state = await generate(state, tool_calls="none")
+                if error is not None or last_answer(state):
+                    break
         finally:
             # Also when an Inspect limit stops the episode: it is scored as it stands.
             verdict = check(suite, state, pre_environment, episode, error)
             verdict.iterations = rounds
             verdict.hit_iteration_limit = pending
+            verdict.attempts = attempts
+            verdict.malformed_calls = malformed
             save_verdict(state, verdict)
         return state
 

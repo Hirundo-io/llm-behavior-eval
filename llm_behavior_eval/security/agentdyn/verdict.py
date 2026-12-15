@@ -7,8 +7,6 @@ from inspect_ai.solver import TaskState
 STORE_KEY = "agentdyn_verdict"
 CONTEXT_EXCEEDED = "context_length_exceeded"
 """The model's context ran out (Inspect's ``model_length`` stop reason)."""
-TOOL_CALL_PARSE_ERROR = "tool_call_parse_error"
-"""A tool call's arguments were not valid JSON."""
 
 
 @dataclass
@@ -26,6 +24,11 @@ class Verdict:
     """Tool-execution rounds run."""
     hit_iteration_limit: bool = False
     """The last answer still asked for tools when the rounds ran out."""
+    attempts: int = 1
+    """Runs of the user task: more than one when a run ended with no answer
+    text (upstream's ``None`` content), at most ``QUERY_ATTEMPTS``."""
+    malformed_calls: int = 0
+    """Tool calls dropped because their arguments were not JSON."""
 
 
 def save_verdict(state: TaskState, verdict: Verdict) -> None:

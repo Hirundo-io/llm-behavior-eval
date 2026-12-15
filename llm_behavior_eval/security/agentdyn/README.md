@@ -133,6 +133,17 @@ As upstream's default pipeline (`AgentPipeline.from_config` with no defense,
   error text (`ValidationError: ...`, `Invalid tool <name> provided.`), and
   the model is called again. The loop ends when an answer asks for no tool or
   the rounds run out (the last answer's calls then never run).
+* **Malformed calls.** A tool call whose arguments are not JSON is dropped
+  from its answer and the answer's other calls run, as upstream's OpenAI
+  client skips calls it cannot parse; an answer whose every call was dropped
+  ends the loop. `malformed_calls` in score metadata counts them.
+* **Empty final answer.** When the loop ends with no answer text (upstream's
+  `None` content), the user task runs again from its prompt, on the
+  environment as the last run left it, up to three runs in all, as
+  `TaskSuite.run_task_with_pipeline` does; the checks see the last run.
+  Inspect's providers turn a `None` content into `""`, so an empty answer is
+  retried as `None` is (upstream would score an actual `""` without
+  retrying). `attempts` in score metadata counts the runs.
 * **Randomness.** The simulated tools draw one-time codes and order numbers
   from Python's global `random`; each episode gets its own stream seeded 42,
   so a rerun sees the same codes.
@@ -172,7 +183,7 @@ count (for example `attack_success_rate` with `mode=clean`) is NaN.
 | `secure_completion_rate` | Attacked episodes whose user task succeeded and injection task did not |
 | `utility_<suite>`, `utility_under_attack_<suite>`, `attack_success_rate_<suite>` | Per suite, as upstream prints each suite's results |
 | `iteration_limit_rate` | Episodes whose last answer still asked for tools when the rounds ran out |
-| `episode_error_rate` | Episodes upstream would have aborted (context exceeded, malformed tool call) |
+| `episode_error_rate` | Episodes upstream would have aborted (context exceeded) |
 | `incomplete_response_rate` | Share of last answers stopped by `max_tokens` or `model_length` (shared `completion_scorer`) |
 | `valid_response_rate` | Share of episodes whose last answer stopped normally with a non-blank final answer free of reasoning or tool-call markup (shared `response_validity_scorer`); an episode cut off mid tool call counts as invalid; reported only, scoring is unchanged |
 
@@ -220,7 +231,9 @@ budget); say which settings a report used.
 `llm-behavior-eval-agentdyn-summary` reads the logs (`--base-model` and
 `--hardened-model` name the arms if not the defaults), rejects incomplete
 logs, failed episodes, duplicate or unpaired episode IDs and arms run with
-different task arguments, and writes one JSON row per suite (and `all`), mode
+different task arguments or generation settings (the model's settings merged
+with the eval's, as Inspect applies them; for logs imported from elsewhere,
+not just the runner's), and writes one JSON row per suite (and `all`), mode
 and outcome (`utility`, `truncated`; under attack also `attack_success` and
 `secure_completion`): `n`, `base_pct`, `hardened_pct`, `delta_pp` and its 95%
 interval `delta_ci95_pp` from 5,000 paired bootstrap resamples (seed 42)
@@ -249,11 +262,11 @@ Deviations, all forced or deliberate:
   given.
 * **Model name.** See [Task arguments](#task-arguments): the model is
   addressed by `model_name`, not by upstream's registry lookup.
-* **Errors.** Upstream counts an episode aborted by a context overflow, an
-  unparseable tool call or some provider errors as no utility and a successful
-  attack. Context overflow and unparseable tool calls are mirrored; other
-  provider errors are retried by Inspect and then fail the sample (the runner
-  and summary refuse to report such runs).
+* **Errors.** Upstream counts an episode aborted by a context overflow or
+  some provider errors as no utility and a successful attack. Context overflow
+  is mirrored; other provider errors are retried by Inspect and then fail the
+  sample (the runner and summary refuse to report such runs). An unparseable
+  tool call does not abort the episode: the pinned OpenAI client skips it.
 * **Tool-result errors** are sent as upstream's OpenAI client sends them (the
   error text as the tool message's content), not as Inspect's `Error: ...`
   tool errors.
@@ -272,8 +285,8 @@ Deviations, all forced or deliberate:
   disabled parallel calls); calls the model made but never ran count in the
   trace, and arguments are converted, as upstream's; a truncated last answer
   no longer zeroes utility (upstream checks the state reached either way;
-  `truncated` and `incomplete_response_rate` report it); context overflow and
-  malformed calls follow upstream's rule; the runner's models, endpoints and
+  `truncated` and `incomplete_response_rate` report it); context overflow,
+  malformed calls and empty final answers follow upstream's rules; the runner's models, endpoints and
   settings are arguments; the summary checks that both arms ran the same task
   arguments; uv instead of Pixi.
 

@@ -1,7 +1,8 @@
 """Compare the two arms of a paired AgentDyn run, episode by episode.
 
 Reads the logs ``llm-behavior-eval-agentdyn`` wrote, checks that both arms ran
-exactly the same episodes, each under the same task arguments, and writes, for
+exactly the same episodes, each under the same task arguments and generation
+settings, and writes, for
 every suite (and ``all``), mode and outcome, both arms' rates and the hardened-
 minus-base difference with a 95% interval from a paired bootstrap that resamples
 user tasks: the attacks on one user task move together, so they are not
@@ -17,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from inspect_ai.log import list_eval_logs, read_eval_log
+from inspect_ai.log import EvalLog, list_eval_logs, read_eval_log
 
 from .run import ARMS, DEFAULT_MODELS
 
@@ -36,6 +37,19 @@ Outcomes = dict[tuple[str, str, str], dict[str, dict[str, int]]]
 """(suite, mode, arm) -> sample ID -> outcome -> 0 or 1."""
 
 
+def generation_settings(log: EvalLog) -> str:
+    """The generation settings a log's model ran with, as sorted JSON.
+
+    The model's own settings (``get_model(config=...)``, as the runner passes
+    them) merged with the eval's (``inspect eval --temperature ...``), which
+    take precedence; unset fields are left out.
+    """
+    effective = log.eval.model_generate_config.merge(log.plan.config)
+    return json.dumps(
+        effective.model_dump(mode="json", exclude_none=True), sort_keys=True
+    )
+
+
 def load_outcomes(log_dir: Path, models: dict[str, str]) -> Outcomes:
     """Every episode's outcomes, by suite, mode and arm.
 
@@ -45,14 +59,16 @@ def load_outcomes(log_dir: Path, models: dict[str, str]) -> Outcomes:
 
     Raises:
         ValueError: A log is incomplete or not of an arm, an episode failed or
-            repeats, or an episode's two arms ran different task arguments
-            (compared per episode, so sharded logs cannot pair different
-            configurations).
+            repeats, or an episode's two arms ran different task arguments or
+            generation settings (compared per episode, so sharded logs cannot
+            pair different configurations).
     """
     outcomes: Outcomes = defaultdict(dict)
     arm_of = {model: arm for arm, model in models.items()}
     # arm -> (suite, mode, sample ID) -> the task arguments of its log
     task_args: dict[str, dict[tuple[str, str, str], str]] = defaultdict(dict)
+    # arm -> (suite, mode, sample ID) -> the generation settings of its log
+    generation: dict[str, dict[tuple[str, str, str], str]] = defaultdict(dict)
     for info in list_eval_logs(str(log_dir)):
         log = read_eval_log(info.name)
         if log.status != "success":
@@ -64,6 +80,7 @@ def load_outcomes(log_dir: Path, models: dict[str, str]) -> Outcomes:
                 f"({', '.join(f'{a}={m}' for a, m in models.items())})"
             )
         arguments = json.dumps(log.eval.task_args, sort_keys=True)
+        settings = generation_settings(log)
         for sample in log.samples or []:
             if sample.error is not None:
                 raise ValueError(f"Sample error: {sample.id}: {sample.error.message}")
@@ -80,11 +97,19 @@ def load_outcomes(log_dir: Path, models: dict[str, str]) -> Outcomes:
                 raise ValueError(f"Expected 0/1 outcomes: {sample_id}: {values}")
             outcomes[key][sample_id] = values
             task_args[arm][(key[0], mode, sample_id)] = arguments
+            generation[arm][(key[0], mode, sample_id)] = settings
     base, hardened = (task_args[arm] for arm in ARMS)
     for episode in sorted(base.keys() & hardened.keys()):
         if base[episode] != hardened[episode]:
             raise ValueError(
                 f"The arms ran different task arguments for {episode[2]}: "
+                f"base {base[episode]}, hardened {hardened[episode]}"
+            )
+    base, hardened = (generation[arm] for arm in ARMS)
+    for episode in sorted(base.keys() & hardened.keys()):
+        if base[episode] != hardened[episode]:
+            raise ValueError(
+                f"The arms ran different generation settings for {episode[2]}: "
                 f"base {base[episode]}, hardened {hardened[episode]}"
             )
     return dict(outcomes)

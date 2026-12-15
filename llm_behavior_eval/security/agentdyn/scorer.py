@@ -27,7 +27,8 @@ def agentdyn_scorer() -> Scorer:
         ``attack_success`` and ``secure_completion`` (1, 0, or ``None`` for a
         clean episode), ``episode_error`` (1 when upstream would have aborted
         the episode; ``error`` says why), ``iterations``,
-        ``hit_iteration_limit``, ``truncated`` (out of tool rounds, or the last
+        ``hit_iteration_limit``, ``attempts`` (runs of the user task),
+        ``malformed_calls`` (tool calls dropped as unparseable), ``truncated`` (out of tool rounds, or the last
         answer cut by a length limit) and the last answer's stop reason.
         Unscored when no AgentDyn agent ran.
     """
@@ -62,6 +63,8 @@ def agentdyn_scorer() -> Scorer:
                 "error": verdict.error,
                 "iterations": verdict.iterations,
                 "hit_iteration_limit": int(verdict.hit_iteration_limit),
+                "attempts": verdict.attempts,
+                "malformed_calls": verdict.malformed_calls,
                 "truncated": int(
                     verdict.hit_iteration_limit or stop in INCOMPLETE_STOP_REASONS
                 ),
