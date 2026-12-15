@@ -182,9 +182,14 @@ for benchmarks any more).
 
 * Every distribution has the root's version; `bumpver` updates them all
   (`[tool.bumpver.file_patterns]`), and one release publishes them all.
-* A workspace dependency follows the dependency cap policy: a lower bound and
-  the next minor, `llm-behavior-eval-common>=0.1.12,<0.2`. Raise the lower
-  bound when a benchmark needs something new in `common`.
+* A dependency on another workspace distribution follows the dependency cap
+  policy (a lower bound and the next minor) as the compatible release of the
+  release's own version: `llm-behavior-eval-common~=0.1.13` at 0.1.13 means at
+  least 0.1.13 and below 0.2. `bumpver` rewrites it with every release, so a
+  published benchmark never admits an older `common` than the one it was built
+  and tested with, and a minor release moves the cap too. List each such line
+  in `[tool.bumpver.file_patterns]` for its `pyproject.toml`
+  (`tests/test_packaging.py` checks).
 * Benchmark and common distributions never depend on `llm-behavior-eval`,
   torch, transformers, vllm or accelerate (`tests/test_packaging.py` checks).
 * Model clients are left to the user, as Inspect leaves them: Inspect's
@@ -268,7 +273,7 @@ the distribution's.
    # Upper bounds stop at the next release line that may break the APIs used here: the next
    # major version, or the next minor for a 0.x package. Lines with a narrower bound say why.
    dependencies = [
-     "llm-behavior-eval-common>=<the root version>,<0.2",  # <0.2 while the version is 0.1.x
+     "llm-behavior-eval-common~=<the root version>",  # bumpver rewrites it (see above)
      # the benchmark's own libraries, each with a comment if it needs one
    ]
 
@@ -304,7 +309,8 @@ the distribution's.
    * `[tool.uv.workspace] members`: `"<dir>"`;
    * `[tool.uv.sources]`: `<dist> = { workspace = true }`;
    * `[dependency-groups] dev`: `"<dist>"`;
-   * `[project] dependencies`: `"<dist>>=<the root version>,<0.2"`
+   * `[project] dependencies`: `"<dist>~=<the root version>"`, with a
+     `[tool.bumpver.file_patterns]` line for it
      unless its group has a group distribution (`llm_behavior_eval/<group>/pyproject.toml`):
      then add it to that distribution's dependencies instead (see the group's
      README).
