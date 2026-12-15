@@ -19,6 +19,8 @@ import random
 import immutabledict
 import nltk
 
+from llm_behavior_eval.ifbench import nltk_models
+
 LANGUAGE_CODES = immutabledict.immutabledict(
     {
         "en": "English",
@@ -1592,7 +1594,7 @@ def split_into_sentences(text):
     Returns:
       A list of strings where each string is a sentence.
     """
-    return nltk.sent_tokenize(text)
+    return nltk_models.sent_tokenize(text)
 
 
 def count_words(text):
@@ -1606,7 +1608,7 @@ def count_words(text):
 def count_stopwords(text):
     """Counts the number of stopwords."""
     """Counts the number of stopwords."""
-    stopwords = nltk.corpus.stopwords.words("english")
+    stopwords = nltk_models.english_stopwords()
     tokenizer = nltk.tokenize.RegexpTokenizer(r"\w+")
     tokens = tokenizer.tokenize(text)
     num_stopwords = len([t for t in tokens if t.lower() in stopwords])

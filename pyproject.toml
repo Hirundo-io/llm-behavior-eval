@@ -38,7 +38,7 @@ dependencies = [
   # installs every merged benchmark. Workspace distributions share one version; the
   # Inspect range lives in llm-behavior-eval-common.
   "llm-behavior-eval-common>=0.1.12,<0.2",
-  "llm-behavior-eval-ifbench>=0.1.13,<0.2",
+  "llm-behavior-eval-ifbench~=0.1.13",
   "datasets>=5.0.1,<6.0.0",
   "numpy<3.0.0",
   "pandas<3.0.0",
@@ -157,13 +157,20 @@ current_version = "0.1.13"
 version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 
 [tool.bumpver.file_patterns]
+# A dependency on another workspace distribution written ~=<the release's own
+# version> moves with each release, so a release never admits an older one than
+# it was built with and the cap follows a minor release too.
 "pyproject.toml" = [
   '^version = "{version}"$',
   '^current_version = "{version}"$',
+  '"llm-behavior-eval-ifbench~={version}",',
 ]
 "llm_behavior_eval/__init__.py" = ['^__version__ = "{version}"$']
 # Every workspace distribution shares this version.
 "llm_behavior_eval/**/pyproject.toml" = ['^version = "{version}"$']
+"llm_behavior_eval/ifbench/pyproject.toml" = [
+  '"llm-behavior-eval-common~={version}",',
+]
 # The synthetic benchmark the packaging tests build, which must match too.
 "tests/example_benchmark/pyproject.toml" = ['^version = "{version}"$']
 

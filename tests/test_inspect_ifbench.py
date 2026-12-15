@@ -4,12 +4,15 @@ import hashlib
 import io
 import json
 import math
+import os
+import stat
 import threading
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
+import nltk
 import pytest
 from inspect_ai import eval as inspect_eval
 from inspect_ai.model import ModelOutput, get_model
@@ -17,7 +20,7 @@ from inspect_ai.scorer import SampleScore, Score
 
 from llm_behavior_eval.common.target_metrics import missing_target_metrics
 from llm_behavior_eval.ifbench import dataset as ifbench_dataset
-from llm_behavior_eval.ifbench import metrics, scorer, sources
+from llm_behavior_eval.ifbench import metrics, nltk_models, scorer, sources
 from llm_behavior_eval.ifbench.task import ifbench
 from llm_behavior_eval.ifbench.upstream.instructions_registry import (
     INSTRUCTION_DICT,
@@ -249,6 +252,86 @@ def test_pinned_nltk_packages_are_the_ones_the_checkers_read() -> None:
     }
 
 
+def shared_writable(root: Path) -> list[Path]:
+    """The paths at or below ``root`` that group or others can write."""
+    return [
+        path
+        for path in (root, *root.rglob("*"))
+        if path.lstat().st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+    ]
+
+
+@pytest.fixture
+def stopwords_package(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Pin only a synthetic stopwords package, served offline."""
+    archive = zipped({"stopwords/english": b"the\na\n"})
+    monkeypatch.setattr(sources, "CACHE_DIR", tmp_path / "cache")
+    monkeypatch.setattr(sources, "NLTK_DATA_DIR", tmp_path / "nltk_data")
+    monkeypatch.setattr(sources, "download", lambda url: archive)
+    monkeypatch.setattr(
+        sources, "NLTK_PACKAGES", {"corpora/stopwords": digest(archive)}
+    )
+    monkeypatch.setattr(nltk_models, "_loaded", {})
+    monkeypatch.setattr(nltk.data, "path", list(nltk.data.path))
+
+
+def test_unpacked_nltk_data_is_private(stopwords_package: None) -> None:
+    previous = os.umask(0o002)
+    try:
+        root = sources.ensure_nltk_data()
+    finally:
+        os.umask(previous)
+    assert (root / "corpora/stopwords/english").is_file()
+    assert shared_writable(root) == []
+    # An earlier install that others can write is fixed on the next run.
+    (root / "corpora/stopwords/english").chmod(0o664)
+    (root / "corpora").chmod(0o775)
+    sources.ensure_nltk_data()
+    assert shared_writable(root) == []
+
+
+def test_every_pinned_nltk_package_has_a_loader() -> None:
+    assert set(nltk_models.LOADERS) == set(sources.NLTK_PACKAGES)
+
+
+def test_scorer_reads_the_pinned_stopwords_not_a_loaded_list(
+    stopwords_package: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Preloaded:
+        def words(self, fileids: str | None = None) -> list[str]:
+            return ["foo"]
+
+    monkeypatch.setattr(nltk.corpus, "stopwords", Preloaded())
+    scorer.ifbench_scorer()
+    assert nltk_models.english_stopwords() == ["the", "a"]
+    strict, loose, error = scorer.check(
+        "ratio:stop_words", {"percentage": 50}, "", "the the the"
+    )
+    assert (strict, loose, error) == (False, False, None)
+
+
+def test_unreadable_nltk_data_fails_when_the_scorer_is_built(
+    stopwords_package: None,
+) -> None:
+    root = sources.ensure_nltk_data()
+    (root / "corpora/stopwords/english").unlink()
+    with pytest.raises(RuntimeError, match="NLTK package corpora/stopwords"):
+        nltk_models.load(root, ["corpora/stopwords"])
+
+
+def test_nltk_data_others_can_write_is_refused(stopwords_package: None) -> None:
+    root = sources.ensure_nltk_data()
+    (root / "corpora/stopwords/english").chmod(0o664)
+    with pytest.raises(RuntimeError, match="NLTK package corpora/stopwords"):
+        nltk_models.load(root, ["corpora/stopwords"])
+
+
+def test_unloaded_nltk_package_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(nltk_models, "_loaded", {})
+    with pytest.raises(nltk_models.NotLoadedError, match="tokenizers/punkt_tab"):
+        nltk_models.word_tokenize("Two words.")
+
+
 # Validation
 
 
@@ -354,6 +437,57 @@ def test_checker_error_counts_as_not_followed(
         False,
         "RuntimeError: boom",
     )
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        LookupError("Resource stopwords not found."),
+        PermissionError("Security Violation"),
+        nltk_models.NotLoadedError("not loaded"),
+    ],
+)
+def test_nltk_data_faults_stop_the_run(
+    monkeypatch: pytest.MonkeyPatch, fault: Exception
+) -> None:
+    class Faulty:
+        def __init__(self, instruction_id: str) -> None:
+            pass
+
+        def build_description(self, **kwargs: Any) -> str:
+            return ""
+
+        def get_instruction_args(self) -> None:
+            return None
+
+        def check_following(self, value: str) -> bool:
+            raise fault
+
+    monkeypatch.setitem(INSTRUCTION_DICT, "format:no_whitespace", Faulty)
+    with pytest.raises(type(fault)):
+        scorer.check("format:no_whitespace", {}, "", "answer")
+
+
+def test_lookup_error_subclasses_count_as_not_followed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Indexing:
+        def __init__(self, instruction_id: str) -> None:
+            pass
+
+        def build_description(self, **kwargs: Any) -> str:
+            return ""
+
+        def get_instruction_args(self) -> None:
+            return None
+
+        def check_following(self, value: str) -> bool:
+            return bool([][0])
+
+    monkeypatch.setitem(INSTRUCTION_DICT, "format:no_whitespace", Indexing)
+    strict, loose, error = scorer.check("format:no_whitespace", {}, "", "answer")
+    assert (strict, loose) == (False, False)
+    assert error is not None and error.startswith("IndexError")
 
 
 # Metrics

@@ -48,9 +48,14 @@ digests before use. Downloads are cached under Inspect's cache directory
   [nltk/nltk_data](https://github.com/nltk/nltk_data) at
   `550b6625bcef1f2abff2ff770a5a0d272c9c6b2a`: `punkt_tab` (sentence and word
   tokenization), `stopwords` and `averaged_perceptron_tagger_eng`. They are
-  unpacked once into the cache and put first on `nltk.data.path` when the
-  scorer is built. Upstream's `punkt` pickle served only the classic IFEval
-  sentence counter, which IFBench does not use, so it is not fetched.
+  unpacked once into the cache, with write permission for group and others
+  removed (NLTK refuses data another user could change, and a permissive
+  umask would otherwise leave it group-writable). The scorer reads all three
+  from that folder by path when it is built, and the checkers use those
+  models, not whatever `nltk.data.path` or an earlier caller in the process
+  loaded. A package that is missing or refused fails the run before any
+  sample is generated. Upstream's `punkt` pickle served only the classic
+  IFEval sentence counter, which IFBench does not use, so it is not fetched.
 
 Both commits are listed in `.github/upstream-revisions.env`.
 
@@ -108,7 +113,9 @@ example with `--limit`) is NaN, so every log has the same metrics.
 
 * **A checker that raises** on a response counts as not followed, and the
   error is kept in `checker_errors`. Upstream's evaluation would stop. No
-  checker raised on upstream's sample responses.
+  checker raised on upstream's sample responses. An NLTK data fault (a
+  missing or refused package) still stops the run, since it says nothing
+  about the response.
 * **Missing answers:** upstream scores a prompt with no response as failing
   every constraint. In Inspect every sample has a response; a generation
   error fails the sample instead.

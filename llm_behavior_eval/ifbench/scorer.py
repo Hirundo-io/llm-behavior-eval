@@ -16,16 +16,18 @@ out reasoning the provider parsed out of the reply (the paper scores answers
 with reasoning chains removed).
 
 A checker that raises on a response counts as not followed, and the error is
-kept in the score's metadata; the reference evaluation would stop.
+kept in the score's metadata; the reference evaluation would stop. NLTK data
+faults are the exception: they stop the run, since they are not a verdict on
+the response. The scorer reads the pinned NLTK packages when it is built (see
+``nltk_models``), so those surface before any sample is generated.
 """
 
 from typing import Any
 
-import nltk
 from inspect_ai.scorer import Score, Scorer, Target, scorer
 from inspect_ai.solver import TaskState
 
-from . import sources
+from . import nltk_models, sources
 from .metrics import ifbench_metrics
 from .upstream.instructions_registry import INSTRUCTION_DICT
 
@@ -66,6 +68,13 @@ def check(
     Returns:
         ``(strict, loose, error)``: ``error`` describes the exception a checker
         raised, which counts as not followed for that variant.
+
+    Raises:
+        LookupError: NLTK could not find a data package (a setup fault, not a
+            checker's verdict; ``KeyError`` and ``IndexError`` still count as
+            not followed).
+        PermissionError: NLTK refused a data package.
+        nltk_models.NotLoadedError: The IFBench NLTK packages are not loaded.
     """
     checker = build_checker(instruction_id, kwargs, prompt)
     error = None
@@ -76,7 +85,11 @@ def check(
             return False
         try:
             return bool(checker.check_following(text))
+        except (PermissionError, nltk_models.NotLoadedError):
+            raise
         except Exception as raised:  # noqa: BLE001 (a checker bug must not stop the run)
+            if type(raised) is LookupError:
+                raise
             error = error or f"{type(raised).__name__}: {raised}"
             return False
 
@@ -91,10 +104,11 @@ def ifbench_scorer() -> Scorer:
 
     The score's metadata holds each constraint's strict and loose result, from
     which ``ifbench_metrics`` computes prompt- and instruction-level accuracy.
+
+    Raises:
+        RuntimeError: A pinned NLTK package could not be read.
     """
-    data = str(sources.ensure_nltk_data())
-    if data not in nltk.data.path:
-        nltk.data.path.insert(0, data)
+    nltk_models.load(sources.ensure_nltk_data(), list(sources.NLTK_PACKAGES))
 
     async def score(state: TaskState, target: Target) -> Score:
         response = state.output.completion

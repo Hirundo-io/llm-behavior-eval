@@ -22,6 +22,7 @@ import hashlib
 import io
 import os
 import shutil
+import stat
 import tempfile
 import time
 import urllib.error
@@ -58,7 +59,8 @@ NLTK_PACKAGES: dict[str, str] = {
 RAW_URL = "https://raw.githubusercontent.com/{repository}/{commit}/{path}"
 CACHE_DIR = INSPECT_EVALS_CACHE_PATH / "llm_behavior_eval_ifbench"
 NLTK_DATA_DIR = CACHE_DIR / "nltk_data" / NLTK_DATA_COMMIT
-"""The NLTK data folder the scorer puts first on ``nltk.data.path``."""
+"""The NLTK data folder the scorer reads the pinned packages from."""
+SHARED_WRITE = stat.S_IWGRP | stat.S_IWOTH
 
 DOWNLOAD_ATTEMPTS = 4
 TRANSIENT_HTTP_CODES = frozenset({408, 429, 500, 502, 503, 504})
@@ -192,11 +194,14 @@ def ensure_nltk_data(root: Path | None = None) -> Path:
     replaces a package another run (another eval in this process, or another
     process) installed and may be reading.
 
+    ``root`` and everything below it are then made private (see
+    ``make_private``), including what an earlier run installed.
+
     Args:
         root: The NLTK data folder; ``NLTK_DATA_DIR`` by default.
 
     Returns:
-        The folder, to put on ``nltk.data.path``.
+        The folder.
     """
     root = NLTK_DATA_DIR if root is None else root
     missing = {
@@ -204,14 +209,36 @@ def ensure_nltk_data(root: Path | None = None) -> Path:
         for resource, digest in NLTK_PACKAGES.items()
         if not installed(root, resource, digest)
     }
-    if not missing:
-        return root
-    root.mkdir(parents=True, exist_ok=True)
-    with FileLock(root / ".install.lock"):
-        for resource, digest in missing.items():
-            if not installed(root, resource, digest):
-                install(root, resource, digest)
+    if missing:
+        root.mkdir(parents=True, exist_ok=True)
+        with FileLock(root / ".install.lock"):
+            for resource, digest in missing.items():
+                if not installed(root, resource, digest):
+                    install(root, resource, digest)
+    if root.is_dir():
+        make_private(root)
     return root
+
+
+def make_private(root: Path) -> None:
+    """Remove group and other write permission from ``root`` and everything below it.
+
+    NLTK refuses data that another user could change: a folder or file that is
+    group- or world-writable, or owned by another user. A permissive umask
+    (``0002``, say) leaves unpacked files group-writable, and NLTK would then
+    refuse them.
+
+    Raises:
+        PermissionError: A path is owned by another user, so its mode cannot be
+            changed.
+    """
+    for path in (root, *root.rglob("*")):
+        status = path.lstat()
+        if stat.S_ISLNK(status.st_mode):
+            continue
+        mode = stat.S_IMODE(status.st_mode)
+        if mode & SHARED_WRITE:
+            path.chmod(mode & ~SHARED_WRITE)
 
 
 def install(root: Path, resource: str, digest: str) -> None:

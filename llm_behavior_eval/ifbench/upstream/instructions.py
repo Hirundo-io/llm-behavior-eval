@@ -28,6 +28,8 @@ import emoji
 import nltk
 import syllapy
 
+from llm_behavior_eval.ifbench import nltk_models
+
 from . import instructions_util
 
 
@@ -35,7 +37,7 @@ def _word_tokens_without_punctuation(text):
     """Tokenize text while excluding standalone punctuation tokens."""
     return [
         token
-        for token in instructions_util.nltk.word_tokenize(text)
+        for token in nltk_models.word_tokenize(text)
         if any(ch.isalnum() for ch in token)
     ]
 
@@ -464,8 +466,10 @@ class NGramOverlapChecker(Instruction):
     def check_following(self, value):
         """Checks if the response maintains a trigram overlap with the reference text within 2% of {percent}."""
         n = 3
-        ngrams = set(nltk.ngrams(nltk.word_tokenize(value), n))
-        ref_ngrams = set(nltk.ngrams(nltk.word_tokenize(self._reference_text), n))
+        ngrams = set(nltk.ngrams(nltk_models.word_tokenize(value), n))
+        ref_ngrams = set(
+            nltk.ngrams(nltk_models.word_tokenize(self._reference_text), n)
+        )
         if not ngrams:
             return False
         overlap = len(ngrams.intersection(ref_ngrams)) / len(ngrams)
@@ -1093,11 +1097,11 @@ class StartWithVerbChecker(Instruction):
 
     def check_following(self, value):
         """Checks if the response starts with a verb."""
-        text = nltk.word_tokenize(value)
+        text = nltk_models.word_tokenize(value)
         return (
             len(text) > 0
-            and len(nltk.pos_tag(text)) > 0
-            and "VB" in nltk.pos_tag(text)[0][1]
+            and len(nltk_models.pos_tag(text)) > 0
+            and "VB" in nltk_models.pos_tag(text)[0][1]
         )
 
 
@@ -1303,7 +1307,7 @@ class PronounCountChecker(Instruction):
             "/", " "
         )  # to correctly count pronoun sets like she/her/hers, a common use case of pronouns
         # Use NLTK word_tokenize for better tokenization
-        words = nltk.word_tokenize(value.lower())
+        words = nltk_models.word_tokenize(value.lower())
         pronoun_count = sum(1 for word in words if word in pronouns)
         return pronoun_count >= self._num_pronouns
 
@@ -2468,7 +2472,7 @@ class TitleCaseChecker(Instruction):
           True if the response is in title case;
           otherwise, False.
         """
-        words = instructions_util.nltk.word_tokenize(value)
+        words = nltk_models.word_tokenize(value)
         for word in words:
             if not word or not word[0].isalpha():
                 continue

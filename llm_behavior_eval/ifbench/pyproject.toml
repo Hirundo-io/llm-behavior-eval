@@ -18,7 +18,7 @@ requires-python = ">=3.11.5"
 dependencies = [
   # The shared code and Inspect (inspect-ai>=0.3.289,<0.4). Never the llm-behavior-eval
   # distribution: it carries the legacy engine (torch, transformers).
-  "llm-behavior-eval-common>=0.1.13,<0.2",
+  "llm-behavior-eval-common~=0.1.13",
   # The checkers' libraries, from the lower bounds of allenai/IFBench's uv.lock.
   "emoji>=2.15.0,<3",
   # Serializes installs into the shared NLTK data folder.

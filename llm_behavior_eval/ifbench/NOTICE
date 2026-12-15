@@ -12,6 +12,8 @@ ifbench/instructions.py, ifbench/instructions_util.py and
 ifbench/instructions_registry.py. Changes: reformatted; package-relative
 imports; the import-time NLTK downloads and data-directory setup, and the
 punkt-pickle sentence counter only the classic IFEval checkers use, removed;
+the NLTK tokenizers, tagger and stopword list read through nltk_models.py,
+which loads the pinned NLTK data;
 the registry keeps only the IFBench constraints, not the classic IFEval ones.
 scorer.py and metrics.py reimplement the strict and loose checks and the
 report of evaluation_lib.py for Inspect.
