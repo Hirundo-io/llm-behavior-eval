@@ -313,7 +313,8 @@ the distribution's.
    * `[tool.uv.workspace] members`: `"<dir>"`;
    * `[tool.uv.sources]`: `<dist> = { workspace = true }`;
    * `[dependency-groups] dev`: `"<dist>"`;
-   * `[project] dependencies`: `"<dist>>=<the root version>,<0.2"`
+   * `[project] dependencies`: `"<dist>~=<the root version>"`, with a
+     `[tool.bumpver.file_patterns]` line for it
      unless its group has a group distribution (`llm_behavior_eval/<group>/pyproject.toml`):
      then add it to that distribution's dependencies instead (see the group's
      README).
