@@ -100,6 +100,12 @@ Transformers to work around it. See the upstream per-layer handling in the
 The Gemma 4 GPU validation below ran on vLLM 0.30 with Transformers 5.20.2; the
 0.34 upgrade is checked by the test suite and import checks only.
 
+The lockfile installs a [vLLM 0.34.0 build](https://github.com/Hirundo-io/vllm/releases/tag/v0.34.0%2Bcu130.hirundo.2)
+that replaces orjson, which has published advisories and no fixed release, with
+meteorjson ([vllm-project/vllm#73410](https://github.com/vllm-project/vllm/pull/73410),
+backported onto the upstream wheels' unchanged binaries). Installed from PyPI, the
+extra still gets upstream vLLM 0.34, which depends on orjson.
+
 Use the lockfile to install the complete stack together. On Linux, vLLM 0.34
 requires Torch 2.14.0; its wheels select CUDA 13.0.3 and Triton 3.8.0. Do not
 independently replace Torch or Triton. NVIDIA driver 580 or newer is required for

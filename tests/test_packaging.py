@@ -188,8 +188,12 @@ def test_workspace_registers_every_member() -> None:
     names = [member.name for member in members()]
     assert len(names) == len(set(names))
     sources = pyproject["tool"]["uv"]["sources"]
-    assert {normalize(name) for name in sources} >= set(names)
-    assert all(sources[name] == {"workspace": True} for name in sources)
+    workspace = {
+        normalize(name)
+        for name, source in sources.items()
+        if source == {"workspace": True}
+    }
+    assert workspace >= set(names)
     dev = {
         requirement_name(text)
         for text in pyproject["dependency-groups"]["dev"]
