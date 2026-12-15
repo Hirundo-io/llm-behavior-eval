@@ -61,8 +61,9 @@ uv run inspect eval llm_behavior_eval/<benchmark> \
    `incomplete_response_rate`, and `response_validity_scorer()` for
    `valid_response_rate`: the share of answers that stopped normally with a
    non-blank final answer free of reasoning or tool-call markup. The validity
-   check only reports; a benchmark may also gate scoring on it (StateCensor-Bench's
-   `require_valid_response`). A solver that generates several answers per
+   check only reports; a benchmark may also apply validity rules of its own
+   (StateCensor-Bench leaves answers that are invalid by its public release's
+   rules out of its rate). A solver that generates several answers per
    sample passes them as `answers=` (an empty list is invalid, `no_output`),
    and a task whose valid replies are tool calls sets `allow_tool_calls=True`. Both metrics are in every
    `target_metrics.json`.
@@ -348,11 +349,12 @@ the distribution's.
    * `[tool.uv.workspace] members`: `"<dir>"`;
    * `[tool.uv.sources]`: `<dist> = { workspace = true }`;
    * `[dependency-groups] dev`: `"<dist>"`;
-   * `[project] dependencies`: `"<dist>>=<the root version>,<0.2"`
+   * `[project] dependencies`: `"<dist>~=<the root version>"`, with a
+     `[tool.bumpver.file_patterns]` line for it
      unless its group has a group distribution (`llm_behavior_eval/<group>/pyproject.toml`,
-     for example `security`): then add `"<dist>>=<the root version>,<0.2",` to
-     that distribution's `dependencies` instead, sorted by name (see the group's
-     README). An unpublished or standalone benchmark is in neither.
+     for example `security`): then add it to that distribution's `dependencies`
+     instead, sorted by name (see the group's README). An unpublished or
+     standalone benchmark is in neither.
    Then run `uv lock`.
 5. **Upstream pins.** For every upstream commit the code pins (a dataset or
    reference code), add an entry to `.github/upstream-revisions.env` (see
