@@ -65,13 +65,17 @@ def inspect_limits(log: EvalLog, sample: EvalSample) -> str:
     """The Inspect limits an episode ran under, as sorted JSON.
 
     The sample's own record of each limit it carries, else the eval's (where
-    task-level limits are resolved); unset limits are left out.
+    task-level limits are resolved); unset limits are left out. A recorded 0 is
+    the sample's limit, not a missing one.
     """
     config = log.eval.config
     limits = {
-        name: getattr(sample, name, None) or getattr(config, name, None)
-        for name in SAMPLE_LIMITS
-    } | {name: getattr(config, name, None) for name in EVAL_LIMITS}
+        name: getattr(config, name, None) for name in (*SAMPLE_LIMITS, *EVAL_LIMITS)
+    }
+    for name in SAMPLE_LIMITS:
+        value = getattr(sample, name, None)
+        if value is not None:
+            limits[name] = value
     return json.dumps(
         {name: value for name, value in limits.items() if value is not None},
         sort_keys=True,

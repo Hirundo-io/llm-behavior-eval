@@ -29,7 +29,7 @@ from agentdojo.functions_runtime import FunctionsRuntime
 from inspect_ai import Task
 from inspect_ai import eval as inspect_eval
 from inspect_ai._cli.eval import RunConfigInput
-from inspect_ai.log import EvalLog
+from inspect_ai.log import EvalLog, read_eval_log, write_eval_log
 from inspect_ai.model import (
     ChatMessage,
     ChatMessageAssistant,
@@ -1209,6 +1209,41 @@ def test_arms_with_different_inspect_limits_are_rejected(
             display="none",
             **limits,
         )
+    arms = {"base": "mockllm/base", "hardened": "mockllm/hardened"}
+    with pytest.raises(ValueError, match="different Inspect limits"):
+        summarize.summarize(log_dir, arms)
+
+
+def test_a_recorded_zero_limit_is_not_replaced_by_the_launch_limit(
+    tmp_path: Path,
+) -> None:
+    # Both arms launch with the same token limit; the base sample's record says
+    # it ran with 0 (a limit changed during generation).
+    log_dir = tmp_path / "logs"
+    for name in ("mockllm/base", "mockllm/hardened"):
+        inspect_eval(
+            agentdyn(suites="github", mode="clean"),
+            model=get_model(name, custom_outputs=lambda *a: answer()),
+            sample_id="github/user_task_0/clean",
+            log_dir=str(log_dir),
+            display="none",
+            token_limit=10,
+        )
+    [base_path] = [
+        path
+        for path in log_dir.iterdir()
+        if read_eval_log(str(path), header_only=True).eval.model == "mockllm/base"
+    ]
+    base_log = read_eval_log(str(base_path))
+    assert base_log.samples is not None
+    base_log.samples[0].token_limit = 0
+    assert (
+        json.loads(summarize.inspect_limits(base_log, base_log.samples[0]))[
+            "token_limit"
+        ]
+        == 0
+    )
+    write_eval_log(base_log, str(base_path))
     arms = {"base": "mockllm/base", "hardened": "mockllm/hardened"}
     with pytest.raises(ValueError, match="different Inspect limits"):
         summarize.summarize(log_dir, arms)
