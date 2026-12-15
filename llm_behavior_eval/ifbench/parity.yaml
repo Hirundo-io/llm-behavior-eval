@@ -1,0 +1,21 @@
+# IFBench reference settings as an Inspect run config (opt-in: --run-config).
+#
+# From a checkout (`uv sync`):
+#   inspect eval llm_behavior_eval/ifbench \
+#     --model vllm/<org>/<model> --run-config llm_behavior_eval/ifbench/parity.yaml
+#
+# IFBench has no legacy-engine version, so these are the paper's settings
+# (allenai/IFBench README.md, "When we generate for evaluation, we use a
+# temperature of 0 and adjust the maximum generated tokens depending on the
+# model type") with the reference generation script's token budget and seed
+# (config.py: max_tokens 4096, seed 42; its own default temperature, 0.6, is
+# not what the paper reports). Raise max_tokens for a thinking model, as the
+# paper does, and keep its reasoning parsed out of the answer: the scorer
+# checks ModelOutput.completion, which leaves out reasoning the provider parsed.
+# The task has no grader: the checkers are deterministic code.
+
+# Model under test (eval-level GenerateConfig).
+generate_config:
+  temperature: 0.0
+  max_tokens: 4096
+  seed: 42
