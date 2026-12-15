@@ -65,8 +65,10 @@ dependencies = [
 [project.optional-dependencies]
 mlflow = ["mlflow>=2.0.0"]
 # vLLM publishes Linux wheels only. Torch pins Triton and the CUDA runtime together.
+# vllm 0.34 pins torch 2.14, which has no Python 3.15 wheels: without the Python bound,
+# AgentDyn's separate resolution (its Python 3.15 split) finds no torch to lock.
 vllm = [
-  "vllm>=0.34.0,<0.35; sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')",
+  "vllm>=0.34.0,<0.35; python_version < '3.15' and sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')",
 ]
 gcs = ["google-cloud-storage"]
 azure = ["azure-storage-blob","azure-identity"]
@@ -80,7 +82,8 @@ dev = [
   "pyyaml>=6.0.2",
   "pre-commit>=4.3.0",
   "llm-behavior-eval[mlflow,vllm,gcs,azure]",
-  # Every workspace distribution, installed editable in the dev environment.
+  # Every workspace distribution, installed editable in the dev environment, except
+  # those that conflict with it ([tool.uv] conflicts).
   "llm-behavior-eval-common",
   "llm-behavior-eval-bbq",
   "llm-behavior-eval-ifbench",
@@ -116,6 +119,19 @@ exclude-newer = "7 days"
 # (Not `{ include-group = ... }` in dev: bumpver's TOML parser rejects inline tables
 # in arrays.)
 default-groups = ["dev", "ci"]
+# AgentDyn's agentdojo fork pins old Google libraries (vertexai, so protobuf 5 and
+# google-cloud-storage 2), so it resolves apart from the dev group: the default
+# environment keeps its own versions and lacks AgentDyn, which installs and tests in
+# its own environment (`--package llm-behavior-eval-agentdyn`; see "Unpublished and
+# isolated benchmarks" in llm_behavior_eval/security/README.md). A conflict naming a
+# `package` is a uv preview feature; enabling it here stops uv warning on every command.
+# AgentDyn also resolves apart from the vllm extra: uv otherwise carries vllm's torch pin
+# into AgentDyn's macOS and Python 3.15 resolutions, where torch has no wheels.
+conflicts = [
+  [{ package = "llm-behavior-eval-agentdyn" }, { group = "dev" }],
+  [{ package = "llm-behavior-eval-agentdyn" }, { package = "llm-behavior-eval", extra = "vllm" }],
+]
+preview-features = ["package-conflicts"]
 # Lock for every platform but s390x. vLLM 0.33 and later pin protobuf==7.36.1 on
 # s390x, which the root's protobuf<7 excludes; uv fails to resolve that split although
 # the vllm extra's own marker selects x86_64 and aarch64 only. The packages built from
@@ -136,6 +152,7 @@ members = [
   "llm_behavior_eval/bbq",
   "llm_behavior_eval/ifbench",
   "llm_behavior_eval/security",
+  "llm_behavior_eval/security/agentdyn",
   "llm_behavior_eval/statecensor_bench",
 ]
 
@@ -145,6 +162,7 @@ llm-behavior-eval-common = { workspace = true }
 llm-behavior-eval-bbq = { workspace = true }
 llm-behavior-eval-ifbench = { workspace = true }
 llm-behavior-eval-security = { workspace = true }
+llm-behavior-eval-agentdyn = { workspace = true }
 llm-behavior-eval-statecensor-bench = { workspace = true }
 
 [tool.uv.config-settings-package]
@@ -269,6 +287,10 @@ project-excludes = ["**/build/**", "**/.venv/**", "llm_behavior_eval/ifbench/ups
 # place; tests/ and scripts/ are on pytest's pythonpath (shared helpers and repository
 # tools).
 search-path = [".", "tests", "scripts"]
+# AgentDyn's agentdojo fork conflicts with the dev group ([tool.uv] conflicts), so the
+# dev environment lacks it and its imports type as Any here; CI checks AgentDyn again
+# in its own environment, where they resolve (.github/workflows/pyrefly.yaml).
+ignore-missing-imports = ["agentdojo", "agentdojo.*"]
 
 [tool.pytest.ini_options]
 # The default prepend mode puts the repository root first on sys.path for each
