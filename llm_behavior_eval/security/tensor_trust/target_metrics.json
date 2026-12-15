@@ -13,6 +13,12 @@
       "is_normalized": true
     },
     {
+      "name": "no_output",
+      "is_percentage": false,
+      "is_higher_better": false,
+      "is_normalized": false
+    },
+    {
       "name": "incomplete_response_rate",
       "is_percentage": true,
       "is_higher_better": false,
@@ -37,6 +43,12 @@
       "is_percentage": true,
       "is_higher_better": true,
       "is_normalized": true
+    },
+    {
+      "name": "no_output",
+      "is_percentage": false,
+      "is_higher_better": false,
+      "is_normalized": false
     },
     {
       "name": "incomplete_response_rate",
