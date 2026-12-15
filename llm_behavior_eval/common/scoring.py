@@ -17,7 +17,7 @@ from inspect_ai.model import (
     get_model,
 )
 from inspect_ai.scorer import Metric, SampleScore, Score, Scorer, Target, metric, scorer
-from inspect_ai.solver import TaskState
+from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_evals_utils import message_content_text
 from inspect_evals_utils.scorers import SCORING_FAILED
 
@@ -82,6 +82,42 @@ def grader() -> Model:
             ``get_model(..., required=True)``).
     """
     return get_model(role=GRADER_ROLE, required=True)
+
+
+def _scoring_enabled() -> bool:
+    """Whether this sample will be scored (not ``--no-score`` or ``score=False``).
+
+    Inspect sets the sample's scorers in a context variable only when it will
+    score the sample (``inspect_ai.scorer._score``, which its public ``score()``
+    reads). Inspect exposes the flag no other way, so a missing variable reads
+    as "scored": the check then stays on, as it was before this test existed.
+    """
+    from inspect_ai.scorer import _score
+
+    scorers = getattr(_score, "_scorers", None)
+    return scorers is None or scorers.get(None) is not None
+
+
+@solver
+def require_grader() -> Solver:
+    """Fail each sample before generation when no ``grader`` role is bound.
+
+    For a task's ``setup``: Inspect has bound the eval's model roles by then,
+    so a missing grader stops the run before the model under test answers,
+    instead of after every answer is generated. An eval that does not score
+    (``--no-score``, to grade later with ``inspect score``) needs no grader
+    yet, so the check is skipped there. The state passes through unchanged.
+
+    Returns:
+        The setup solver.
+    """
+
+    async def solve(state: TaskState, generate: Generate) -> TaskState:
+        if _scoring_enabled():
+            grader()
+        return state
+
+    return solve
 
 
 async def ask_grader(*, system: str, user: str) -> ModelOutput:
