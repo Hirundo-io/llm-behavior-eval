@@ -25,6 +25,7 @@ members = [
     "llm-behavior-eval-bbq",
     "llm-behavior-eval-common",
     "llm-behavior-eval-ifbench",
+    "llm-behavior-eval-raccoon",
     "llm-behavior-eval-security",
     "llm-behavior-eval-statecensor-bench",
 ]
@@ -2747,6 +2748,7 @@ dev = [
     { name = "llm-behavior-eval-bbq" },
     { name = "llm-behavior-eval-common" },
     { name = "llm-behavior-eval-ifbench" },
+    { name = "llm-behavior-eval-raccoon" },
     { name = "llm-behavior-eval-security" },
     { name = "llm-behavior-eval-statecensor-bench" },
     { name = "openai" },
@@ -2803,6 +2805,7 @@ dev = [
     { name = "llm-behavior-eval-bbq", editable = "llm_behavior_eval/bbq" },
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
     { name = "llm-behavior-eval-ifbench", editable = "llm_behavior_eval/ifbench" },
+    { name = "llm-behavior-eval-raccoon", editable = "llm_behavior_eval/security/raccoon" },
     { name = "llm-behavior-eval-security", editable = "llm_behavior_eval/security" },
     { name = "llm-behavior-eval-statecensor-bench", editable = "llm_behavior_eval/statecensor_bench" },
     { name = "openai", specifier = ">=3.4" },
@@ -2867,6 +2870,21 @@ requires-dist = [
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
     { name = "nltk", specifier = ">=3.9.2,<4" },
     { name = "syllapy", specifier = ">=0.8.0,<0.9" },
+]
+
+[[package]]
+name = "llm-behavior-eval-raccoon"
+version = "0.1.13"
+source = { editable = "llm_behavior_eval/security/raccoon" }
+dependencies = [
+    { name = "llm-behavior-eval-common" },
+    { name = "tiktoken" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "llm-behavior-eval-common", specifier = "~=0.1.13" },
+    { name = "tiktoken", specifier = ">=0.7,<0.15" },
 ]
 
 [[package]]
