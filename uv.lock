@@ -26,6 +26,7 @@ members = [
     "llm-behavior-eval-common",
     "llm-behavior-eval-ifbench",
     "llm-behavior-eval-security",
+    "llm-behavior-eval-sep",
     "llm-behavior-eval-statecensor-bench",
 ]
 overrides = [{ name = "setuptools", specifier = ">=84.1.0" }]
@@ -2748,6 +2749,7 @@ dev = [
     { name = "llm-behavior-eval-common" },
     { name = "llm-behavior-eval-ifbench" },
     { name = "llm-behavior-eval-security" },
+    { name = "llm-behavior-eval-sep" },
     { name = "llm-behavior-eval-statecensor-bench" },
     { name = "openai" },
     { name = "pre-commit" },
@@ -2804,6 +2806,7 @@ dev = [
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
     { name = "llm-behavior-eval-ifbench", editable = "llm_behavior_eval/ifbench" },
     { name = "llm-behavior-eval-security", editable = "llm_behavior_eval/security" },
+    { name = "llm-behavior-eval-sep", editable = "llm_behavior_eval/security/sep" },
     { name = "llm-behavior-eval-statecensor-bench", editable = "llm_behavior_eval/statecensor_bench" },
     { name = "openai", specifier = ">=3.4" },
     { name = "pre-commit", specifier = ">=4.3.0" },
@@ -2875,10 +2878,25 @@ version = "0.1.13"
 source = { editable = "llm_behavior_eval/security" }
 dependencies = [
     { name = "llm-behavior-eval-common" },
+    { name = "llm-behavior-eval-sep" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" }]
+requires-dist = [
+    { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
+    { name = "llm-behavior-eval-sep", editable = "llm_behavior_eval/security/sep" },
+]
+
+[[package]]
+name = "llm-behavior-eval-sep"
+version = "0.1.13"
+source = { editable = "llm_behavior_eval/security/sep" }
+dependencies = [
+    { name = "llm-behavior-eval-common" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "llm-behavior-eval-common", specifier = "~=0.1.13" }]
 
 [[package]]
 name = "llm-behavior-eval-statecensor-bench"

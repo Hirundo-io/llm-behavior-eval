@@ -85,6 +85,7 @@ dev = [
   "llm-behavior-eval-bbq",
   "llm-behavior-eval-ifbench",
   "llm-behavior-eval-security",
+  "llm-behavior-eval-sep",
   "llm-behavior-eval-statecensor-bench",
   "pyrefly>=0.63.1",
   "types-PyYAML",
@@ -136,6 +137,7 @@ members = [
   "llm_behavior_eval/bbq",
   "llm_behavior_eval/ifbench",
   "llm_behavior_eval/security",
+  "llm_behavior_eval/security/sep",
   "llm_behavior_eval/statecensor_bench",
 ]
 
@@ -145,6 +147,7 @@ llm-behavior-eval-common = { workspace = true }
 llm-behavior-eval-bbq = { workspace = true }
 llm-behavior-eval-ifbench = { workspace = true }
 llm-behavior-eval-security = { workspace = true }
+llm-behavior-eval-sep = { workspace = true }
 llm-behavior-eval-statecensor-bench = { workspace = true }
 
 [tool.uv.config-settings-package]
@@ -196,6 +199,10 @@ version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 # The security group and its benchmarks, which all depend on common.
 "llm_behavior_eval/security/**/pyproject.toml" = [
   '"llm-behavior-eval-common~={version}",',
+]
+# The group's dependencies on its benchmarks.
+"llm_behavior_eval/security/pyproject.toml" = [
+  '"llm-behavior-eval-sep~={version}",',
 ]
 # The synthetic benchmark the packaging tests build, which must match too.
 "tests/example_benchmark/pyproject.toml" = [
