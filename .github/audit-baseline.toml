@@ -1,0 +1,27 @@
+# Known advisories in uv.lock that scripts/audit_dependencies.py (the blocking
+# "Dependency audit" job in vulnerability-scan.yaml) accepts until they expire.
+#
+# One [[advisory]] per advisory and locked package version: `id` matches the
+# advisory's ID or any alias (GHSA, PYSEC, CVE), so one entry covers all of its
+# records, and `version` is the locked version the triage applies to (the same
+# advisory at another version is a new finding). Each entry needs a `reason` and
+# an `expires` date; an expired entry fails the check until it is triaged again
+# and fixed (upgrade, then delete the entry), dropped, or renewed with a new
+# reason. `summary` is informational.
+#
+# Prefer an early update to an [[advisory]] when the advisory's fix exists but is
+# newer than the 7-day `exclude-newer` cooldown in pyproject.toml. Admit that one
+# release with `[tool.uv] exclude-newer-package = { <package> = "<the fixed
+# release's upload time>" }` and record it here, for example:
+#
+#   [[early-update]]
+#   package = "semver"
+#   version = "3.1.3"                # the locked version the override admits
+#   advisory = "GHSA-3qgw-g8j9-rcg4"
+#   cutoff = 2026-11-26T10:00:00Z    # the override's timestamp
+#   reason = "Fixes GHSA-3qgw-g8j9-rcg4; 6 days old when the advisory appeared."
+#
+# The audit fails when an override and its entry don't match, when the cutoff
+# is not a timestamp, when uv.lock does not lock exactly `version`, when OSV
+# lists `version` as affected, and once the cooldown admits the cutoff by itself:
+# then remove both.

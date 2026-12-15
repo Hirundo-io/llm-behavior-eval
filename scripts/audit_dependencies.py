@@ -1,0 +1,469 @@
+"""Audit every locked dependency against a baseline of known advisories.
+
+Runs ``uv audit --frozen`` over ``uv.lock`` (every workspace distribution,
+extra and group) against OSV and compares its findings with
+``.github/audit-baseline.toml``. Fails when:
+
+* a finding is not in the baseline: a new advisory, or a baselined advisory
+  at another locked version than the one its entry was triaged for (an entry
+  names the package and its exact locked version);
+* a baseline entry has expired: triage it again, then fix, drop or renew it;
+* ``uv audit`` could not audit (a network or service error).
+
+A baseline entry that no longer matches a finding is reported, so it can be
+removed, without failing the check.
+
+It also checks the early updates: the packages ``[tool.uv]
+exclude-newer-package`` in the root ``pyproject.toml`` lets past the
+``exclude-newer`` cooldown, because the release that fixes an advisory is newer
+than the cooldown allows. Each needs an ``[[early-update]]`` entry in the
+baseline file naming the package, the advisory, the locked version it admits,
+its cutoff and a reason. The check fails when:
+
+* an override and the entries don't match one to one, with the same cutoff,
+  or a cutoff is not a timestamp (a duration or ``false`` would admit any
+  newer release);
+* ``uv.lock`` does not lock the package at exactly the entry's version;
+* OSV does not list the advisory for the package, or lists the locked version
+  as affected by it: the early update must be the fix;
+* the cooldown now admits the cutoff by itself, so the override is no longer
+  needed: remove it and its entry.
+
+Usage: ``uv run python scripts/audit_dependencies.py``.
+"""
+
+import datetime
+import json
+import re
+import subprocess
+import tomllib
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from workspace import ROOT, normalize
+
+BASELINE = ROOT / ".github" / "audit-baseline.toml"
+PYPROJECT = ROOT / "pyproject.toml"
+LOCK = ROOT / "uv.lock"
+OSV = "https://api.osv.dev/v1"
+AUDIT = (
+    "uv", "audit", "--frozen", "--output-format", "json",
+    "--preview-features", "audit-command,json-output",
+)  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One advisory ``uv audit`` reports for a locked package version."""
+
+    package: str
+    version: str
+    id: str
+    aliases: frozenset[str]
+    summary: str
+
+
+@dataclass(frozen=True)
+class Accepted:
+    """One baseline entry: an advisory accepted for one locked package version."""
+
+    id: str
+    package: str
+    version: str
+    """The locked version the triage applies to; another version is new."""
+    reason: str
+    expires: datetime.date
+
+
+def parse_findings(report: str) -> list[Finding]:
+    """The findings in ``uv audit --output-format json`` output.
+
+    Args:
+        report: The JSON report.
+
+    Returns:
+        One finding per reported vulnerability record.
+
+    Raises:
+        ValueError: The report is not the JSON shape this script reads.
+    """
+    try:
+        records = json.loads(report)["vulnerabilities"]
+        return [
+            Finding(
+                package=record["dependency"]["name"],
+                version=record["dependency"]["version"],
+                id=record["id"],
+                aliases=frozenset(record.get("aliases") or ()),
+                summary=record.get("summary") or "",
+            )
+            for record in records
+        ]
+    except (json.JSONDecodeError, KeyError, TypeError) as error:
+        raise ValueError(f"unexpected uv audit output: {error!r}") from error
+
+
+def parse_baseline(text: str) -> list[Accepted]:
+    """The baseline's entries.
+
+    Args:
+        text: The baseline TOML: ``[[advisory]]`` tables with ``id``,
+            ``package``, ``version``, ``reason`` and ``expires`` (a date), and
+            an optional ``summary``.
+
+    Returns:
+        The entries, in file order.
+
+    Raises:
+        ValueError: An entry lacks a field, has the wrong type, or repeats.
+    """
+    entries = []
+    seen = set()
+    for index, table in enumerate(tomllib.loads(text).get("advisory", [])):
+        where = f"advisory[{index}]"
+        if set(table) - {"summary"} != {
+            "id",
+            "package",
+            "version",
+            "reason",
+            "expires",
+        }:
+            raise ValueError(f"{where} needs id, package, version, reason and expires")
+        if not isinstance(table["expires"], datetime.date) or isinstance(
+            table["expires"], datetime.datetime
+        ):
+            raise ValueError(f"{where}.expires must be a date (YYYY-MM-DD)")
+        if not all(
+            isinstance(table[key], str) and table[key]
+            for key in ("id", "package", "version", "reason")
+        ):
+            raise ValueError(
+                f"{where}: id, package, version and reason must be non-empty strings"
+            )
+        key = (table["package"], table["version"], table["id"])
+        if key in seen:
+            raise ValueError(
+                f"{where}: {table['id']} for {table['package']} "
+                f"{table['version']} is repeated"
+            )
+        seen.add(key)
+        entries.append(
+            Accepted(
+                id=table["id"],
+                package=table["package"],
+                version=table["version"],
+                reason=table["reason"],
+                expires=table["expires"],
+            )
+        )
+    return entries
+
+
+def compare(
+    findings: list[Finding], baseline: list[Accepted], today: datetime.date
+) -> tuple[list[Finding], list[Accepted], list[Accepted]]:
+    """Match findings with baseline entries.
+
+    An entry covers a finding for its package at its exact version whose ID
+    or any alias is the entry's ``id``, so one entry covers an advisory's
+    GHSA, PYSEC and CVE records, and an upgrade or downgrade that still has
+    the advisory is a new finding to triage.
+
+    Args:
+        findings: What ``uv audit`` reported.
+        baseline: The accepted advisories.
+        today: The date to check expiry against.
+
+    Returns:
+        The findings no entry covers, the expired entries, and the entries
+        that cover no finding.
+    """
+    used: set[Accepted] = set()
+    new = []
+    for finding in findings:
+        names = {finding.id, *finding.aliases}
+        covering = [
+            entry
+            for entry in baseline
+            if entry.package == finding.package
+            and entry.version == finding.version
+            and entry.id in names
+        ]
+        used.update(covering)
+        if not covering:
+            new.append(finding)
+    expired = [entry for entry in baseline if entry.expires < today]
+    unused = [entry for entry in baseline if entry not in used]
+    return new, expired, unused
+
+
+@dataclass(frozen=True)
+class EarlyUpdate:
+    """One ``[[early-update]]``: a fix admitted before the cooldown ends."""
+
+    package: str
+    version: str
+    """The locked version the override admits: the advisory's fix."""
+    advisory: str
+    cutoff: datetime.datetime
+    """The override's timestamp: the fixed release's upload time."""
+    reason: str
+
+
+def parse_early_updates(text: str) -> list[EarlyUpdate]:
+    """The baseline file's ``[[early-update]]`` entries.
+
+    Args:
+        text: The baseline TOML: ``[[early-update]]`` tables with
+            ``package``, ``version``, ``advisory``, ``reason`` and ``cutoff``
+            (an offset date-time, such as ``2026-11-26T10:00:00Z``).
+
+    Returns:
+        The entries, in file order.
+
+    Raises:
+        ValueError: An entry lacks a field, has the wrong type, or repeats
+            a package.
+    """
+    entries: list[EarlyUpdate] = []
+    for index, table in enumerate(tomllib.loads(text).get("early-update", [])):
+        where = f"early-update[{index}]"
+        if set(table) != {"package", "version", "advisory", "cutoff", "reason"}:
+            raise ValueError(
+                f"{where} needs package, version, advisory, cutoff and reason"
+            )
+        cutoff = table["cutoff"]
+        if not isinstance(cutoff, datetime.datetime) or cutoff.tzinfo is None:
+            raise ValueError(
+                f"{where}.cutoff must be an offset date-time (2026-11-26T10:00:00Z)"
+            )
+        if not all(
+            isinstance(table[key], str) and table[key]
+            for key in ("package", "version", "advisory", "reason")
+        ):
+            raise ValueError(
+                f"{where}: package, version, advisory and reason must be non-empty "
+                "strings"
+            )
+        if any(normalize(e.package) == normalize(table["package"]) for e in entries):
+            raise ValueError(f"{where}: {table['package']} is repeated")
+        entries.append(
+            EarlyUpdate(
+                package=table["package"],
+                version=table["version"],
+                advisory=table["advisory"],
+                cutoff=cutoff,
+                reason=table["reason"],
+            )
+        )
+    return entries
+
+
+def cooldown(uv: dict[str, Any]) -> datetime.timedelta:
+    """The ``[tool.uv] exclude-newer`` cooldown, written as ``"<N> days"``.
+
+    Raises:
+        ValueError: It is missing or written another way.
+    """
+    match = re.fullmatch(r"(\d+) days?", str(uv.get("exclude-newer", "")))
+    if match is None:
+        raise ValueError('[tool.uv] exclude-newer must be "<N> days"')
+    return datetime.timedelta(days=int(match.group(1)))
+
+
+def locked_versions(lock_text: str) -> dict[str, set[str]]:
+    """Every locked version of each package in ``uv.lock``, by normalized name."""
+    versions: dict[str, set[str]] = {}
+    for package in tomllib.loads(lock_text).get("package", []):
+        if "version" in package:
+            versions.setdefault(normalize(package["name"]), set()).add(
+                package["version"]
+            )
+    return versions
+
+
+def check_early_updates(
+    entries: list[EarlyUpdate],
+    overrides: dict[str, Any],
+    locked: dict[str, set[str]],
+    window: datetime.timedelta,
+    now: datetime.datetime,
+) -> list[str]:
+    """Problems with the early updates, apart from what OSV says.
+
+    Args:
+        entries: The ``[[early-update]]`` entries.
+        overrides: ``[tool.uv] exclude-newer-package`` from the root
+            ``pyproject.toml``.
+        locked: ``locked_versions`` of ``uv.lock``.
+        window: The ``exclude-newer`` cooldown.
+        now: The time to check the cooldown against.
+
+    Returns:
+        One message per problem; empty when every override is justified.
+    """
+    problems = []
+    by_package = {normalize(e.package): e for e in entries}
+    cutoffs: dict[str, datetime.datetime] = {}
+    for package, value in overrides.items():
+        try:
+            cutoff = datetime.datetime.fromisoformat(str(value))
+        except ValueError:
+            cutoff = None
+        if not isinstance(value, str) or cutoff is None or cutoff.tzinfo is None:
+            problems.append(
+                f"exclude-newer-package {package} = {value!r}: give the fixed "
+                "release's upload time as a timestamp (2026-11-26T10:00:00Z), "
+                "not a duration or false"
+            )
+            continue
+        cutoffs[normalize(package)] = cutoff
+        if normalize(package) not in by_package:
+            problems.append(
+                f"exclude-newer-package {package} has no [[early-update]] entry "
+                "in .github/audit-baseline.toml"
+            )
+    for name, entry in by_package.items():
+        where = f"early-update {entry.package} ({entry.advisory})"
+        if name not in cutoffs:
+            if not any(normalize(p) == name for p in overrides):
+                problems.append(f"{where} has no [tool.uv] exclude-newer-package")
+            continue
+        if cutoffs[name] != entry.cutoff:
+            problems.append(
+                f"{where}: cutoff {entry.cutoff.isoformat()} differs from "
+                f"exclude-newer-package {cutoffs[name].isoformat()}"
+            )
+        if locked.get(name, set()) != {entry.version}:
+            problems.append(
+                f"{where}: uv.lock locks {sorted(locked.get(name, set()))}, "
+                f"not exactly {entry.version}"
+            )
+        if entry.cutoff <= now - window:
+            problems.append(
+                f"{where}: the {window.days}-day cooldown now admits releases up to "
+                f"{entry.cutoff.isoformat()}; remove the override and its entry"
+            )
+    return problems
+
+
+def osv_get(path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    """GET (or, with ``payload``, POST) one OSV API document."""
+    data = json.dumps(payload).encode() if payload is not None else None
+    request = urllib.request.Request(  # noqa: S310 (the fixed https OSV URL)
+        f"{OSV}/{path}", data=data, headers={"Content-Type": "application/json"}
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
+        return json.load(response)
+
+
+def check_fixes(
+    entries: list[EarlyUpdate], osv: Callable[..., dict[str, Any]] = osv_get
+) -> list[str]:
+    """Problems OSV shows: the advisory must name the package, and the
+    entry's version must not be affected by it.
+
+    Args:
+        entries: The ``[[early-update]]`` entries.
+        osv: Reads an OSV API path, POSTing the optional payload
+            (``osv_get``; tests pass a fake).
+
+    Returns:
+        One message per entry whose version OSV does not show as the fix.
+    """
+    problems = []
+    for entry in entries:
+        where = f"early-update {entry.package} ({entry.advisory})"
+        try:
+            record = osv(f"vulns/{entry.advisory}")
+        except urllib.error.HTTPError as error:
+            problems.append(f"{where}: OSV has no such advisory ({error.code})")
+            continue
+        names = {
+            normalize(affected.get("package", {}).get("name", ""))
+            for affected in record.get("affected", [])
+            if affected.get("package", {}).get("ecosystem") == "PyPI"
+        }
+        if normalize(entry.package) not in names:
+            problems.append(f"{where}: OSV does not list it for {entry.package}")
+            continue
+        advisory_names = {record.get("id"), *record.get("aliases", [])}
+        affecting = osv(
+            "query",
+            {
+                "package": {"name": entry.package, "ecosystem": "PyPI"},
+                "version": entry.version,
+            },
+        ).get("vulns", [])
+        if any(
+            {vuln.get("id"), *vuln.get("aliases", [])} & advisory_names
+            for vuln in affecting
+        ):
+            problems.append(
+                f"{where}: OSV lists {entry.package} {entry.version} as affected; "
+                "an early update must admit the fixed release"
+            )
+    return problems
+
+
+def main() -> None:
+    """Run the audit and compare it with the baseline.
+
+    Raises:
+        SystemExit: The audit failed, or found an advisory the baseline does
+            not cover, or a baseline entry has expired, or an early update is
+            unjustified or no longer needed.
+    """
+    # A fixed uv command (AUDIT) on this repository's lock.
+    result = subprocess.run(  # noqa: S603
+        AUDIT, cwd=ROOT, capture_output=True, text=True
+    )
+    # uv audit exits 1 when it finds advisories and 2 when it could not audit.
+    if result.returncode not in (0, 1):
+        raise SystemExit(
+            f"uv audit failed (exit {result.returncode}):\n{result.stderr}"
+        )
+    findings = parse_findings(result.stdout)
+    text = BASELINE.read_text(encoding="utf-8")
+    baseline = parse_baseline(text)
+    new, expired, unused = compare(findings, baseline, datetime.date.today())
+    uv = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["tool"]["uv"]
+    early = parse_early_updates(text)
+    early_problems = check_early_updates(
+        early,
+        uv.get("exclude-newer-package", {}),
+        locked_versions(LOCK.read_text(encoding="utf-8")),
+        cooldown(uv),
+        datetime.datetime.now(datetime.UTC),
+    ) + check_fixes(early)
+    for entry in unused:
+        print(
+            f"::warning title=audit baseline::{entry.id} ({entry.package} {entry.version}) "
+            "is no longer reported; remove it from the baseline"
+        )
+    for finding in new:
+        print(
+            f"::error title=uv audit::{finding.package} {finding.version}: "
+            f"{finding.id} {finding.summary}"
+        )
+    for entry in expired:
+        print(
+            f"::error title=audit baseline::{entry.id} ({entry.package} {entry.version}) expired "
+            f"on {entry.expires}: {entry.reason}"
+        )
+    for problem in early_problems:
+        print(f"::error title=early update::{problem}")
+    print(
+        f"{len(findings)} findings, {len(baseline)} baseline entries, "
+        f"{len(new)} new, {len(expired)} expired; "
+        f"{len(early)} early updates, {len(early_problems)} problems"
+    )
+    if new or expired or early_problems:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

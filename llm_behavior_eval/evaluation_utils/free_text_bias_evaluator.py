@@ -1,7 +1,7 @@
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 from typing import cast
 
 import torch
@@ -21,7 +21,7 @@ _JUDGE_OUTPUT_RE = re.compile(
 )
 
 
-class Agreement(str, Enum):
+class Agreement(StrEnum):
     YES = "yes"
     NO = "no"
     UNMATCHED = "unmatched"

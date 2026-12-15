@@ -1,4 +1,7 @@
 name: unit-tests
+# Hardening (zizmor checks it in vulnerability-scan.yaml): every action is pinned to a
+# full commit SHA, with its tag in the trailing comment, so a moved or compromised tag
+# can't change what runs; Renovate proposes the updates.
 on:
   - pull_request
   - merge_group
@@ -11,17 +14,151 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No token left in .git/config for later steps (or uploaded artifacts) to read.
+          persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version-file: "pyproject.toml"
+          # The full suite's Python; requires-python has no upper bound, so naming it
+          # keeps CI from moving to a new release on its own.
+          python-version: "3.13"
       - name: Install the project
         run: uv sync --locked
       - name: Run tests
         run: uv run pytest -v
+
+  native-packages:
+    # Each benchmark distribution's (and the shared package's) tests in an environment holding only it and its
+    # declared dependencies (no legacy engine, no other benchmark).
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No token left in .git/config for later steps (or uploaded artifacts) to read.
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          # The full suite's Python; requires-python has no upper bound, so naming it
+          # keeps CI from moving to a new release on its own.
+          python-version: "3.13"
+      - name: Run each distribution's tests in its own environment
+        # workspace.py needs pydantic, from the ci group; the project is not installed.
+        run: uv run --locked --only-group ci python scripts/run_package_tests.py -- -v
+
+  distributions:
+    # Build every distribution, check its metadata and license files, and check
+    # Inspect's task names with wheels, without the legacy distribution, and editable.
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No token left in .git/config for later steps (or uploaded artifacts) to read.
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          # The full suite's Python; requires-python has no upper bound, so naming it
+          # keeps CI from moving to a new release on its own.
+          python-version: "3.13"
+      - name: Build every distribution
+        run: uv build --all-packages --out-dir dist
+      - name: Check distribution metadata
+        run: uv run --locked --only-group ci twine check --strict dist/*
+      - name: Check license metadata and files
+        run: uv run --locked --only-group ci python scripts/check_artifact_licenses.py dist
+      - name: Check installs and Inspect task names
+        # typer and pydantic come from the ci group; the project is not installed.
+        run: uv run --locked --only-group ci python scripts/check_installs.py
+
+  newest-python:
+    # Each distribution's own tests (the native-packages job) on the newest Python,
+    # 3.15: the Inspect distributions declare no upper bound on Python. Each is
+    # installed from its built wheel with the package index's newest releases (held
+    # back by the exclude-newer cooldown), as a user on 3.15 gets them, not with
+    # uv.lock's versions: the lock also serves the legacy engine, whose pins (pandas
+    # below 3, among others) have no 3.15 wheels. See scripts/run_package_tests.py.
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 30
+    env:
+      # The build and the script run on 3.13; --python 3.15 overrides it for the test
+      # environments.
+      UV_PYTHON: "3.13"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No token left in .git/config for later steps (or uploaded artifacts) to read.
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          # 3.15 for the test environments, 3.13 for the build and the script.
+          python-version: |
+            3.15
+            3.13
+      - name: Build every distribution
+        run: uv build --all-packages --out-dir dist
+      - name: Run each distribution's tests on Python 3.15, installed from its wheel
+        run: uv run --locked --only-group ci python scripts/run_package_tests.py --wheels dist --python "3.15" -- -v
+
+  release-python:
+    # The artifact checks again on Python 3.11, the version the release workflows
+    # build with; the other jobs use 3.13, and newest-python tests on 3.15.
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    # A run takes a few minutes; a stalled download would otherwise hold the job for
+    # GitHub's 6-hour default.
+    timeout-minutes: 30
+    env:
+      # uv build and uv run use this Python, not another one on the runner.
+      UV_PYTHON: "3.11"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No token left in .git/config for later steps (or uploaded artifacts) to read.
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Build every distribution
+        run: uv build --all-packages --out-dir dist
+      - name: Check distribution metadata and license files
+        run: |
+          uv run --locked --only-group ci twine check --strict dist/*
+          uv run --locked --only-group ci python scripts/check_artifact_licenses.py dist
+      - name: Check installs and Inspect task names
+        # check_installs.py builds its environments with the Python running it.
+        run: |
+          uv run --locked --only-group ci python -c 'import sys; assert sys.version_info[:2] == (3, 11), sys.version'
+          uv run --locked --only-group ci python scripts/check_installs.py

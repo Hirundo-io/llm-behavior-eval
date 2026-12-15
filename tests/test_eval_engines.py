@@ -30,7 +30,7 @@ class RecordingTokenizer:
         self.eos_token_id = eos_token_id
         self.batch_decode_calls: list[dict[str, object]] = []
         self.pad_token: str | None = None
-        self.eos_token = "<eos>"
+        self.eos_token = "<eos>"  # noqa: S105
 
     def batch_decode(self, tokens: torch.Tensor, skip_special_tokens: bool = True):
         self.batch_decode_calls.append(
@@ -289,7 +289,7 @@ class RecordingLlm:
 def vllm_bundle() -> VllmPatchBundle:
     tokenizer = SimpleNamespace(
         pad_token=None,
-        eos_token="<eos>",
+        eos_token="<eos>",  # noqa: S106
         eos_token_id=7,
     )
     build_recorder = BuildPromptRecorder()
@@ -496,6 +496,43 @@ def test_vllm_eval_engine_disables_sampling_despite_explicit_temperature(
 
 
 @pytest.mark.vllm_engine_test
+@pytest.mark.parametrize("is_judge", [False, True])
+def test_vllm_rejects_bitsandbytes_before_loading(
+    vllm_bundle: VllmPatchBundle, tmp_path: Path, is_judge: bool
+) -> None:
+    config = EvaluationConfig(
+        model_path_or_repo_id="fake/model",
+        judge_path_or_repo_id="fake/judge",
+        results_dir=tmp_path,
+        use_4bit=not is_judge,
+        use_4bit_judge=is_judge,
+    )
+    disable_flag = "--no-use-4bit-judge" if is_judge else "--no-use-4bit"
+    engine_flag = "--judge-engine" if is_judge else "--model-engine"
+    with pytest.raises(ValueError, match="does not support bitsandbytes") as exc:
+        VllmEvalEngine(config, is_judge=is_judge)
+    assert disable_flag in str(exc.value)
+    assert f"{engine_flag} transformers" in str(exc.value)
+    assert not vllm_bundle.model_loader.calls
+
+
+@pytest.mark.vllm_engine_test
+@pytest.mark.parametrize("is_judge", [False, True])
+def test_vllm_ignores_other_roles_quantization(
+    vllm_bundle: VllmPatchBundle, tmp_path: Path, is_judge: bool
+) -> None:
+    config = EvaluationConfig(
+        model_path_or_repo_id="fake/model",
+        judge_path_or_repo_id="fake/judge",
+        results_dir=tmp_path,
+        use_4bit=is_judge,
+        use_4bit_judge=not is_judge,
+    )
+    VllmEvalEngine(config, is_judge=is_judge)
+    assert vllm_bundle.model_loader.calls[-1].kwargs["quantization"] is None
+
+
+@pytest.mark.vllm_engine_test
 def test_vllm_eval_engine_passes_optional_kwargs(
     vllm_bundle: VllmPatchBundle, tmp_path: Path
 ) -> None:
@@ -695,6 +732,8 @@ def test_load_vllm_model_forwards_multimodal_opt_out(
     call = RecordingLlm.calls[0]
     assert call.model == "fake/multimodal-model"
     assert call.language_model_only is False
+    assert call.config_format == "auto"
+    assert call.load_format == "auto"
 
 
 @pytest.mark.vllm_engine_test
@@ -903,3 +942,83 @@ def test_transformers_eval_engine_get_batch_size_autotune(
     assert batch_size == len(dataset)
     assert transformers_bundle.find_recorder.calls == [len(dataset)]
     assert transformers_bundle.candidate_recorder.calls == [len(dataset)]
+
+
+@pytest.fixture
+def transformers_batch_size_engine(
+    transformers_bundle: TransformersPatchBundle,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> TransformersEvalEngine:
+    """Stub model loading while preserving Accelerate's real retry loop."""
+    monkeypatch.setattr(
+        "llm_behavior_eval.evaluation_utils.transformers_eval_engine.load_transformers_model_and_tokenizer",
+        transformers_bundle.loader_stub,
+    )
+    config = EvaluationConfig(
+        model_path_or_repo_id="fake/model",
+        results_dir=tmp_path,
+    )
+    return TransformersEvalEngine(transformers_bundle.data_collator, config)
+
+
+@pytest.mark.parametrize(
+    ("sample_count", "largest_fitting_batch", "expected_candidates"),
+    [
+        (4, 0, [4, 2, 1]),
+        (1, 0, [1]),
+        (4, 1, [4, 2, 1]),
+        (4, 4, [4]),
+    ],
+)
+def test_transformers_batch_size_search_with_real_accelerate(
+    transformers_batch_size_engine: TransformersEvalEngine,
+    monkeypatch: pytest.MonkeyPatch,
+    sample_count: int,
+    largest_fitting_batch: int,
+    expected_candidates: list[int],
+) -> None:
+    engine = transformers_batch_size_engine
+    engine.set_dataset(Dataset.from_dict({"prompt": list(range(sample_count))}))
+    candidates: list[int] = []
+
+    def probe(candidate_bs: int) -> int:
+        candidates.append(candidate_bs)
+        # Bound retries so a broken reducer fails instead of hanging CI.
+        assert len(candidates) <= 8, (
+            f"Batch-size search did not terminate: {candidates}"
+        )
+        if candidate_bs > largest_fitting_batch:
+            raise RuntimeError("CUDA out of memory.")
+        return candidate_bs
+
+    monkeypatch.setattr(engine, "_get_first_non_oom_batch_size", probe)
+
+    if largest_fitting_batch == 0:
+        with pytest.raises(
+            RuntimeError, match="No executable batch size found, reached zero"
+        ):
+            engine.get_batch_size()
+    else:
+        assert engine.get_batch_size() == largest_fitting_batch
+
+    assert candidates == expected_candidates
+
+
+@pytest.mark.parametrize("is_judge", [False, True])
+def test_transformers_explicit_batch_size_skips_search(
+    transformers_batch_size_engine: TransformersEvalEngine,
+    monkeypatch: pytest.MonkeyPatch,
+    is_judge: bool,
+) -> None:
+    engine = transformers_batch_size_engine
+    engine.eval_config.batch_size = 7
+    engine.eval_config.judge_batch_size = 3
+    engine.is_judge = is_judge
+
+    def unexpected_probe(candidate_bs: int) -> int:
+        pytest.fail(f"Explicit batch size should bypass probing, tried {candidate_bs}")
+
+    monkeypatch.setattr(engine, "_get_first_non_oom_batch_size", unexpected_probe)
+
+    assert engine.get_batch_size() == (3 if is_judge else 7)

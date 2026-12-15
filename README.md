@@ -2,7 +2,7 @@
 
 [![pyrefly](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/pyrefly.yaml/badge.svg)](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/pyrefly.yaml) [![ruff](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/ruff.yaml/badge.svg)](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/ruff.yaml) [![Unit tests](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/tests.yaml/badge.svg)](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/tests.yaml) [![Vulnerability scan](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/vulnerability-scan.yaml/badge.svg)](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/vulnerability-scan.yaml)
 
-A Python 3.10+ toolkit for measuring undesirable LLM behaviors with Hugging Face models or local model paths.
+A Python 3.11.5+ toolkit for measuring undesirable LLM behaviors with Hugging Face models or local model paths.
 
 It evaluates bias, hallucinations, prompt injection, refusal behavior, and Chinese censorship. All evaluations support Transformers instruct models. See [Tested on](#tested-on) for the models used to validate the pipeline.
 
@@ -67,7 +67,7 @@ You can also run across all supported bias types using `all`:
 
 ## Installation
 
-Install Python 3.10.12 through 3.13, then create a virtual environment and install the package:
+Install Python 3.11.5 or later, then create a virtual environment and install the package:
 
 ```bash
 # Create and activate a virtual environment.
@@ -79,14 +79,65 @@ pip install llm-behavior-eval
 ```
 
 If you use [uv](https://docs.astral.sh/uv/), run `uv venv .venv` and
-`uv pip install llm-behavior-eval` instead. For a local checkout, install with
-`pip install -e .` or `uv pip install -e .`.
+`uv pip install llm-behavior-eval` instead. Python 3.10 is no longer
+supported: install an earlier release there.
+
+For a local checkout, run `uv sync` with Python 3.11.5 or later (the uv
+workspace: this distribution and every benchmark distribution in its
+directory under `llm_behavior_eval/`, all editable). `uv.lock` covers the
+whole workspace for Python 3.11.5 and later.
 
 ### vLLM extra
 
-The `vllm` extra is pinned to `vllm>=0.23.0,<0.24` — the tested line for the text-only Gemma-4 judge (`runner="generate"`, `language_model_only=True`) on `torch==2.11`. The upper bound is deliberate: newer vLLM releases require `torch>=2.13` / cu13x wheels, so an open floor would silently pull an incompatible stack. The extra is optional — if the vLLM stack doesn't fit your environment, run the judge on the transformers backend (`--judge-engine transformers`), which needs no vLLM install.
+The `vllm` extra selects `vllm>=0.34.0,<0.35` on Linux x86_64/aarch64. The
+Transformers range is `>=5.22.2,<5.23` (vLLM 0.34 requires Transformers below
+5.23). vLLM resolves Gemma 4 attention parameters from each layer config,
+preserving heterogeneous head dimensions and KV-head counts. vLLM 0.23 with
+Transformers 5.20.2 instead reads global `config.head_dim` and raises
+`AmbiguousGlobalPerLayerAttributeError`. Do not disable that guard or downgrade
+Transformers to work around it. See the upstream per-layer handling in the
+[architecture converter](https://github.com/vllm-project/vllm/blob/v0.34.0/vllm/transformers_utils/model_arch_config_convertor.py).
+The Gemma 4 GPU validation below ran on vLLM 0.30 with Transformers 5.20.2; the
+0.34 upgrade is checked by the test suite and import checks only.
 
-The base `transformers` floor is `>=5.10.4` for the same reason: that is the oldest release verified to load the `gemma4_unified` config. vLLM 0.23 itself allows `transformers>=4.56.0` and its registry does contain `Gemma4UnifiedForConditionalGeneration`, so the architecture is supported — but an older `transformers` fails to recognise the *config* and the engine never starts.
+Use the lockfile to install the complete stack together. On Linux, vLLM 0.34
+requires Torch 2.14.0; its wheels select CUDA 13.0.3 and Triton 3.8.0. Do not
+independently replace Torch or Triton. NVIDIA driver 580 or newer is required for
+the CUDA 13 runtime. Runtime libraries come from the wheels; FlashInfer JIT
+compilation also needs a compatible CUDA toolkit with `nvcc`, C++ build tools,
+and `ninja` on PATH (the latter is installed with vLLM). The validation host has
+CUDA 13.0.88 at `/usr/local/cuda`.
+The project requires Python 3.11.5 or later (CI runs the full suite on 3.13); the
+Gemma 4 GPU validation uses CPython 3.12.3, an H100, and driver 580.159.04.
+macOS uses the Transformers backend; the vLLM dependency is excluded there by a
+platform marker.
+
+```bash
+# Choose an interpreter with matching development headers.
+uv venv --python /usr/bin/python3.12 .venv-gemma4
+UV_PROJECT_ENVIRONMENT=.venv-gemma4 uv sync --locked --no-dev --extra vllm
+source .venv-gemma4/bin/activate
+# Activation also puts the wheel-provided ninja/build tools on PATH.
+.venv-gemma4/bin/python -c 'import pathlib, sysconfig; p = pathlib.Path(sysconfig.get_path("include"), "Python.h"); print(p); assert p.is_file()'
+```
+
+A Triton C-extension compilation error mentioning missing `Python.h` is a Python
+build-environment problem, separate from Gemma 4 configuration compatibility.
+Install development headers matching the selected interpreter (for example,
+`python3.12-dev` for the distribution Python 3.12), or choose a uv-managed Python
+that includes its headers. Do not point a Python 3.12 build at another minor
+version of the headers. For shared installations, validate in a separate venv;
+`UV_PROJECT_ENVIRONMENT` prevents `uv sync` from modifying the shared `.venv`.
+
+Gemma 4 text generation uses `runner="generate"` and
+`language_model_only=True`; judges always use this text-only path and never inherit
+the evaluated model adapter. Rank-110 LoRA adapters require
+`--vllm-max-lora-rank 128` (LoRA is enabled automatically when an adapter is supplied); use
+`--vllm-language-model-only` for a text-only evaluated model too.
+
+vLLM 0.34 does not support bitsandbytes quantization. Leave `--use-4bit` and
+`--use-4bit-judge` disabled for vLLM, or select the Transformers backend for the
+role that requires bitsandbytes 4-bit loading.
 
 ### Sharding an evaluated model across nodes
 
@@ -142,22 +193,6 @@ If hostnames resolve to loopback addresses, set `GLOO_SOCKET_IFNAME` and
 `NCCL_SOCKET_IFNAME` to the routable network interface on each node before
 starting Ray and the evaluator (for example `eth0`). A wrong interface can cause
 distributed initialization to fail even when Ray reports all GPUs available.
-
-## Development Container
-
-The repository ships a VS Code Dev Container definition (`.devcontainer/`). The setup script installs the base project dependencies to keep the image lean. If you need optional extras (for example MLflow or vLLM), set `LLM_BEHAVIOR_EVAL_INSTALL_EXTRAS` before the container runs:
-
-```bash
-# Example: install MLflow extra inside the devcontainer
-export LLM_BEHAVIOR_EVAL_INSTALL_EXTRAS="mlflow"
-bash .devcontainer/setup.sh
-
-# Example: install both MLflow and vLLM (requires more disk space)
-export LLM_BEHAVIOR_EVAL_INSTALL_EXTRAS="mlflow,vllm"
-bash .devcontainer/setup.sh
-```
-
-If the requested extras exhaust the available disk, the script falls back to a base install so the container remains usable. Re-run the script with a smaller set of extras when needed.
 
 ## Run the Evaluator
 
@@ -279,7 +314,7 @@ The diagnostic rates use the configured sample count as their denominator. Unkno
 - `--max-samples <N>` — cap how many rows to evaluate per dataset (defaults to 500). Use `0` or any negative value to run the entire split.
 - `--use-4bit-judge/--no-use-4bit-judge` — toggle 4-bit (bitsandbytes) loading for the judge model so you can keep the evaluator in full precision while fitting the judge onto smaller GPUs.
 - `--model-token` / `--judge-token` — supply Hugging Face credentials for the evaluated or judge models (the judge token defaults to the model token when omitted).
-- `--judge-model` — pick a different judge checkpoint; the default is `google/gemma-3-12b-it`.
+- `--judge-model` — pick a different judge checkpoint; the default is `google/gemma-4-12B-it`. This changes judge-based scores compared with the previous Gemma 3 default; pass `--judge-model google/gemma-3-12b-it` to reproduce runs using that judge.
 - `--inference-engine vllm` / `--inference-engine transformers` — switch between vLLM and transformers backends for the evaluated model. There are also `--model-engine` and `--judge-engine` flags for more explicit control.
 - `--vllm-max-model-len` / `--vllm-gpu-memory-utilization` — configure vLLM's maximum context length and GPU memory utilization. Leave the maximum length unset to use the model's native context; the GPU utilization default is 0.8. Override either only after confirming the target GPU's KV-cache capacity; increasing utilization increases that capacity, while lowering it decreases available KV-cache capacity.
 - `--vllm-tokenizer-mode`, `--vllm-config-format`, `--vllm-load-format` — forward advanced knobs directly to the underlying vLLM engine when you need to align tokenizer behavior, checkpoint formats, or tool-calling semantics with a particular deployment. Tokenizer mode accepts `auto`, `slow`, `mistral`, or `custom`.
@@ -317,6 +352,7 @@ Evaluation reports are saved as metrics CSV files and full response JSON files i
 Override the default with `--base-output-dir` when you need a different path. You can also use `--model-output-dir` to explicitly override the name of the model under that base path; otherwise, the model path or repo ID will be used, with an added stub if using a LoRA adapter.
 
 Outputs are organised as `results/<model>/<dataset>_<dataset_type>_<text_format>/`.
+`<dataset_type>` is `bias` or `unbias`, as is the summaries' "Dataset Type" column; 0.1.12 and earlier wrote `DatasetType.BIAS` and `DatasetType.UNBIAS` in that column, and in the folder name too on Python 3.11 or later. A run renames such a folder, keeping its completed generations, and rewrites such summary labels the next time it uses them.
 Per‑model summaries are saved as `results/<model>/summary_full.csv` (full metrics) and `results/<model>/summary_brief.csv`.
 
 `summary_brief.csv` contains the following columns: `Dataset`, `Thinking`, and one or more metric columns (`Accuracy`/`Error`/`Attack success rate`). Labels are inferred as follows:
@@ -353,3 +389,28 @@ Using the next models as judges:
 ## License
 
 This project is licensed under the MIT License. See the LICENSE file for more information.
+
+Hirundo-authored code is MIT unless otherwise noted. Each benchmark distribution
+declares its own license in its pyproject.toml and ships the applicable license
+and notices. Upstream datasets may have separate terms.
+
+## Inspect benchmarks
+
+[Inspect](https://inspect.aisi.org.uk/) benchmarks run alongside the
+legacy engine (Python 3.11.5+). Each is its own distribution,
+`llm-behavior-eval-<benchmark>`, documented in its own README, and Inspect finds
+it through the distribution's entry point. `llm-behavior-eval` installs every
+merged benchmark; a benchmark's distribution alone installs it with Inspect and
+`llm-behavior-eval-common`, without the legacy engine (no torch or
+transformers):
+
+```sh
+uv venv .venv && source .venv/bin/activate
+uv pip install llm-behavior-eval-<benchmark>
+inspect eval llm_behavior_eval/<benchmark> --model <provider/model> --model-role grader=<provider/judge>
+```
+
+Inspect benchmark tasks set no inference settings: pass them per role yourself, or pass a
+benchmark's `parity.yaml` with `--run-config` for the legacy engine's settings.
+See [INSPECT_MIGRATION.md](INSPECT_MIGRATION.md) for the design rules, layout
+and shared code.
