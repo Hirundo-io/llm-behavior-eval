@@ -132,7 +132,8 @@ def check_directory(
 
     Returns:
         One message per problem: a distribution without exactly one wheel and
-        one sdist, an artifact of no expected distribution, and every
+        one sdist (an unpublished one may have neither), an artifact of no
+        expected distribution, and every
         ``check_artifact`` problem. Empty when all are correct.
     """
     if distributions is None:
@@ -151,6 +152,10 @@ def check_directory(
             for path in artifacts
             if names[path] == name
         )
+        # The release workflow removes unpublished distributions before this
+        # check: they may be absent, but when built they are checked too.
+        if kinds == [] and by_name[name].unpublished:
+            continue
         if kinds != ["sdist", "wheel"]:
             problems.append(f"{name}: expected one wheel and one sdist, found {kinds}")
     for path in artifacts:

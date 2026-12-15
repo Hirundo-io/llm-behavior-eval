@@ -89,6 +89,8 @@ jobs:
       - name: Check installs and Inspect task names
         # typer and pydantic come from the ci group; the project is not installed.
         run: uv run --locked --only-group ci python scripts/check_installs.py
+      - name: Check installs and Inspect task names in the security group
+        run: uv run --locked --only-group ci python scripts/check_installs.py --group security
 
   newest-python:
     # Each distribution's own tests (the native-packages job) on the newest Python,
@@ -162,3 +164,5 @@ jobs:
         run: |
           uv run --locked --only-group ci python -c 'import sys; assert sys.version_info[:2] == (3, 11), sys.version'
           uv run --locked --only-group ci python scripts/check_installs.py
+      - name: Check installs and Inspect task names in the security group
+        run: uv run --locked --only-group ci python scripts/check_installs.py --group security
