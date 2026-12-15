@@ -107,14 +107,6 @@ def test_native_distribution_dependencies(distribution: Distribution) -> None:
         text for texts in distribution.optional_requirements.values() for text in texts
     ]
     assert not {requirement_name(text) for text in every} & HEAVY
-    version = Version(root().version)
-    cap = f"<{version.major}.{version.minor + 1}"
-    for requirement in workspace_requirements(distribution):
-        # A workspace dependency admits the shared version, from a lower bound
-        # up to the next minor (the cap policy for a 0.x package).
-        assert requirement.specifier.contains(version), requirement
-        assert cap in {str(spec) for spec in requirement.specifier}, requirement
-        assert any(spec.operator == ">=" for spec in requirement.specifier)
 
 
 @pytest.mark.parametrize("distribution", NATIVE, ids=ids)
@@ -260,13 +252,53 @@ def test_bumpver_updates_every_distribution() -> None:
     assert patterns[f"{NAMESPACE}/__init__.py"] == ['^__version__ = "{version}"$']
     assert patterns[f"{NAMESPACE}/**/pyproject.toml"] == ['^version = "{version}"$']
     example = EXAMPLE.relative_to(ROOT) / "pyproject.toml"
-    assert patterns[example.as_posix()] == ['^version = "{version}"$']
+    assert '^version = "{version}"$' in patterns[example.as_posix()]
     found = {
         path.parent
         for path in ROOT.glob(f"{NAMESPACE}/**/pyproject.toml")
         if not is_build_output(path.relative_to(ROOT))
     }
     assert found == {m.path for m in members()}
+
+
+def bumpver_patterns() -> dict[Path, list[str]]:
+    """Each file ``bumpver`` rewrites, with all its patterns (globs expanded)."""
+    found: dict[Path, list[str]] = {}
+    configured = root().pyproject["tool"]["bumpver"]["file_patterns"]
+    for glob, patterns in configured.items():
+        for path in ROOT.glob(glob):
+            if not is_build_output(path.relative_to(ROOT)):
+                found.setdefault(path, []).extend(
+                    [patterns] if isinstance(patterns, str) else patterns
+                )
+    return found
+
+
+WORKSPACE_DEPENDENT = [
+    distribution
+    for distribution in [root(), *members(), Distribution(EXAMPLE)]
+    if workspace_requirements(distribution)
+]
+
+
+@pytest.mark.parametrize("distribution", WORKSPACE_DEPENDENT, ids=ids)
+def test_workspace_requirements_follow_the_release(distribution: Distribution) -> None:
+    # A release must not admit an older workspace distribution than the one it
+    # was tested with (a benchmark may use something new in common): each
+    # workspace requirement is the compatible release of the release's own
+    # version, ~=X (at least X, below the next minor), and bumpver rewrites it
+    # with every release, so a minor release moves the cap too.
+    version = root().version
+    patterns = bumpver_patterns().get(distribution.path / "pyproject.toml", [])
+    for requirement in workspace_requirements(distribution):
+        assert str(requirement.specifier) == f"~={version}", requirement
+        assert len(Version(version).release) == 3
+        [text] = [
+            line
+            for line in distribution.requirements
+            if requirement_name(line) == normalize(requirement.name)
+        ]
+        assert f'"{text.replace(version, "{version}")}",' in patterns, text
 
 
 # Namespace

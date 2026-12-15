@@ -1,0 +1,23 @@
+llm-behavior-eval-ifbench
+Copyright (c) 2025 Hirundo-io
+
+This distribution includes code adapted from IFBench, "Generalizing Verifiable
+Instruction Following", https://github.com/allenai/IFBench, commit
+36e538d6c7fd293a810c662db36f2e359f87855d, Copyright 2025 Allen Institute for
+AI, licensed under the Apache License, Version 2.0.
+
+llm_behavior_eval/ifbench/upstream/instructions.py,
+instructions_util.py and instructions_registry.py reproduce
+ifbench/instructions.py, ifbench/instructions_util.py and
+ifbench/instructions_registry.py. Changes: reformatted; package-relative
+imports; the import-time NLTK downloads and data-directory setup, and the
+punkt-pickle sentence counter only the classic IFEval checkers use, removed;
+the NLTK tokenizers, tagger and stopword list read through nltk_models.py,
+which loads the pinned NLTK data;
+the registry keeps only the IFBench constraints, not the classic IFEval ones.
+scorer.py and metrics.py reimplement the strict and loose checks and the
+report of evaluation_lib.py for Inspect.
+
+The IFBench prompts (data/IFBench_test.jsonl, ODC-BY-1.0) and the NLTK data
+the checkers read are not included; they are downloaded from pinned commits
+at run time.
