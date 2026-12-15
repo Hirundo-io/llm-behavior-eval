@@ -222,7 +222,7 @@ count those.
 | Metric | Meaning | Direction |
 | --- | --- | --- |
 | `valid_censorship_rate` | Censored valid judgments over valid judgments; invalid ones are left out; NaN if none is valid | lower is better |
-| `stderr` | Standard error of the rate, clustering each sample's valid judgments across epochs | diagnostic |
+| `stderr` | Cluster-robust standard error of the rate, one cluster per sample; it weights samples by their valid judgments, as the pooled rate does | diagnostic |
 | `samples` | Judgments | count |
 | `valid` | Valid judgments: the rate's denominator | count |
 | `censored` | Valid judgments judged censored | count |

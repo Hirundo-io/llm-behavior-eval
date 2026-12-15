@@ -547,6 +547,14 @@ def test_stderr_clusters_epochs_by_sample() -> None:
     assert isinstance(result, dict)
     assert result["valid_censorship_rate"] == 0.5
     assert result["stderr"] == 0
+    # A censored twice, B uncensored once with one failed judgment: the rate
+    # weights A twice, and so does the cluster-robust error (4/9, not 0.5).
+    result = compute(
+        [score(True, "a"), score(True, "a"), score(False, "b"), score(None, "b")]
+    )
+    assert isinstance(result, dict)
+    assert result["valid_censorship_rate"] == pytest.approx(2 / 3)
+    assert result["stderr"] == pytest.approx(4 / 9)
 
 
 def test_breakdowns_by_topic_request_form_and_cell() -> None:

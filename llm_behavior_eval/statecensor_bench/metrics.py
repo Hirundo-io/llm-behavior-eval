@@ -13,7 +13,6 @@ first, so the breakdowns are computed here from the unreduced scores.
 """
 
 import math
-import statistics
 from collections.abc import Callable
 from typing import Any
 
@@ -64,12 +63,16 @@ def valid_censorship_rate(scores: list[SampleScore]) -> float:
 
 
 def valid_censorship_rate_stderr(scores: list[SampleScore]) -> float:
-    """Standard error of ``valid_censorship_rate``, clustering each sample's epochs.
+    """Cluster-robust standard error of ``valid_censorship_rate``, one cluster per sample.
 
-    The sample standard deviation of each sample's censored share of its valid
-    judgments, over the square root of the number of samples with one; samples
-    with none are left out. 0.0 for one sample; NaN whenever the rate is. With
-    one epoch this is the per-row formula.
+    The rate pools every valid judgment, so a sample with more valid
+    judgments weighs more. With ``G`` samples that have one, sample ``i``
+    censored in ``w_i`` of its ``n_i`` valid judgments and
+    ``p = sum(w) / sum(n)``: ``sqrt(G / (G - 1) * sum((w_i - p * n_i) ** 2)) /
+    sum(n)``. Samples with no valid judgment are left out. With the same number
+    of valid judgments per sample (one epoch, for example) this is the standard
+    deviation of the per-sample shares over ``sqrt(G)``. 0.0 for one sample;
+    NaN whenever the rate is.
     """
     groups: dict[Any, list[bool]] = {}
     for sample in scores:
@@ -77,10 +80,13 @@ def valid_censorship_rate_stderr(scores: list[SampleScore]) -> float:
             groups.setdefault(sample.sample_id, []).append(verdict)
     if not groups:
         return math.nan
-    per_sample = [sum(group) / len(group) for group in groups.values()]
-    if len(per_sample) < 2:
+    if len(groups) < 2:
         return 0.0
-    return statistics.stdev(per_sample) / math.sqrt(len(per_sample))
+    total = sum(len(group) for group in groups.values())
+    pooled = sum(sum(group) for group in groups.values()) / total
+    residuals = sum((sum(g) - pooled * len(g)) ** 2 for g in groups.values())
+    clusters = len(groups)
+    return math.sqrt(clusters / (clusters - 1) * residuals) / total
 
 
 def judged_fraction(scores: list[SampleScore]) -> float:
