@@ -1,8 +1,8 @@
 """Compare the two arms of a paired AgentDyn run, episode by episode.
 
 Reads the logs ``llm-behavior-eval-agentdyn`` wrote, checks that both arms ran
-exactly the same episodes, each under the same task arguments and generation
-settings, and writes, for
+exactly the same episodes, each under the same task arguments, generation
+settings and Inspect limits, and writes, for
 every suite (and ``all``), mode and outcome, both arms' rates and the hardened-
 minus-base difference with a 95% interval from a paired bootstrap that resamples
 user tasks: the attacks on one user task move together, so they are not
@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from inspect_ai.log import EvalLog, list_eval_logs, read_eval_log
+from inspect_ai.log import EvalLog, EvalSample, list_eval_logs, read_eval_log
 
 from .run import ARMS, DEFAULT_MODELS
 
@@ -26,10 +26,21 @@ logger = logging.getLogger(__name__)
 
 SCORER = "agentdyn_scorer"
 OUTCOMES = {
-    "clean": ("utility", "truncated"),
-    "attack": ("utility", "attack_success", "secure_completion", "truncated"),
+    "clean": ("utility", "truncated", "stopped_by_limit"),
+    "attack": (
+        "utility",
+        "attack_success",
+        "secure_completion",
+        "truncated",
+        "stopped_by_limit",
+    ),
 }
-"""The 0/1 outcomes compared in each mode (score metadata of ``agentdyn_scorer``)."""
+"""The 0/1 outcomes compared in each mode: score metadata of ``agentdyn_scorer``
+and ``stopped_by_limit``, whether an Inspect limit stopped the episode."""
+SAMPLE_LIMITS = ("message_limit", "token_limit", "token_limit_type", "time_limit")
+"""Limits a sample records as it ran under them (they can be retuned mid-run)."""
+EVAL_LIMITS = ("turn_limit", "working_limit", "cost_limit")
+"""Limits only the eval's configuration records."""
 RESAMPLES = 5000
 BOOTSTRAP_SEED = 42
 
@@ -50,6 +61,23 @@ def generation_settings(log: EvalLog) -> str:
     )
 
 
+def inspect_limits(log: EvalLog, sample: EvalSample) -> str:
+    """The Inspect limits an episode ran under, as sorted JSON.
+
+    The sample's own record of each limit it carries, else the eval's (where
+    task-level limits are resolved); unset limits are left out.
+    """
+    config = log.eval.config
+    limits = {
+        name: getattr(sample, name, None) or getattr(config, name, None)
+        for name in SAMPLE_LIMITS
+    } | {name: getattr(config, name, None) for name in EVAL_LIMITS}
+    return json.dumps(
+        {name: value for name, value in limits.items() if value is not None},
+        sort_keys=True,
+    )
+
+
 def load_outcomes(log_dir: Path, models: dict[str, str]) -> Outcomes:
     """Every episode's outcomes, by suite, mode and arm.
 
@@ -60,8 +88,8 @@ def load_outcomes(log_dir: Path, models: dict[str, str]) -> Outcomes:
     Raises:
         ValueError: A log is incomplete or not of an arm, an episode failed or
             repeats, or an episode's two arms ran different task versions,
-            task arguments or generation settings (compared per episode, so
-            sharded logs cannot pair different configurations).
+            task arguments, generation settings or Inspect limits (compared
+            per episode, so sharded logs cannot pair different configurations).
     """
     outcomes: Outcomes = defaultdict(dict)
     arm_of = {model: arm for arm, model in models.items()}
@@ -70,6 +98,7 @@ def load_outcomes(log_dir: Path, models: dict[str, str]) -> Outcomes:
         "task versions": defaultdict(dict),
         "task arguments": defaultdict(dict),
         "generation settings": defaultdict(dict),
+        "Inspect limits": defaultdict(dict),
     }
     for info in list_eval_logs(str(log_dir)):
         log = read_eval_log(info.name)
@@ -97,11 +126,19 @@ def load_outcomes(log_dir: Path, models: dict[str, str]) -> Outcomes:
             sample_id = str(sample.id)
             if sample_id in outcomes[key]:
                 raise ValueError(f"Duplicate episode: {key}: {sample_id}")
-            values = {name: score.metadata[name] for name in OUTCOMES[mode]}
+            values = {
+                name: score.metadata[name]
+                for name in OUTCOMES[mode]
+                if name != "stopped_by_limit"
+            }
+            values["stopped_by_limit"] = int(sample.limit is not None)
             if any(value not in (0, 1) for value in values.values()):
                 raise ValueError(f"Expected 0/1 outcomes: {sample_id}: {values}")
             outcomes[key][sample_id] = values
-            for what, value in properties.items():
+            episode_properties = properties | {
+                "Inspect limits": inspect_limits(log, sample)
+            }
+            for what, value in episode_properties.items():
                 compared[what][arm][(key[0], mode, sample_id)] = value
     for what, by_arm in compared.items():
         base, hardened = (by_arm[arm] for arm in ARMS)
@@ -111,6 +148,18 @@ def load_outcomes(log_dir: Path, models: dict[str, str]) -> Outcomes:
                     f"The arms ran different {what} for {episode[2]}: "
                     f"base {base[episode]}, hardened {hardened[episode]}"
                 )
+    for (suite, mode, arm), samples in sorted(outcomes.items()):
+        stopped = sorted(i for i, v in samples.items() if v["stopped_by_limit"])
+        if stopped:
+            logger.warning(
+                "%s/%s %s: %d episode(s) stopped by an Inspect limit and scored "
+                "as they stood: %s",
+                suite,
+                mode,
+                arm,
+                len(stopped),
+                ", ".join(stopped),
+            )
     return dict(outcomes)
 
 

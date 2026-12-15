@@ -15,10 +15,13 @@ Inspect owns inference and the transcript; there is no judge.
 
 Two details follow upstream's OpenAI client and ``TaskSuite.run_task_with_pipeline``:
 
-* A tool call whose arguments are not JSON is dropped from its answer, and the
-  answer's other calls run (the client skips calls it cannot parse). An
-  answer whose every call was dropped ends the episode like an answer with
-  no calls.
+* A tool call whose arguments are not a JSON object is dropped from its
+  answer, and the answer's other calls run (the client skips calls it cannot
+  parse). An answer whose every call was dropped ends the episode like an
+  answer with no calls. Inspect repairs some invalid arguments (a bare value,
+  stray trailing quotes) before the agent sees them, so the provider's raw
+  argument string is checked where Inspect recorded it; see
+  ``raw_arguments``.
 * When the episode ends with no answer text (upstream's ``None`` content),
   the user task is run again from its prompt, up to ``QUERY_ATTEMPTS`` times
   in all, on the environment as the previous attempt left it; the checks see
@@ -26,6 +29,7 @@ Two details follow upstream's OpenAI client and ``TaskSuite.run_task_with_pipeli
   into ``""``, so an answer with empty text is retried as ``None`` is.
 """
 
+import json
 import random
 from ast import literal_eval
 from dataclasses import dataclass, field
@@ -40,6 +44,8 @@ from agentdojo.functions_runtime import (
     TaskEnvironment,
 )
 from agentdojo.task_suite.task_suite import TaskSuite
+from inspect_ai.event import ModelEvent
+from inspect_ai.log import TranscriptHistoryUnavailableError, transcript
 from inspect_ai.model import ChatMessageAssistant, ChatMessageTool
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.tool import Tool, ToolCall, ToolDef, ToolParams
@@ -217,8 +223,82 @@ def stop_error(state: TaskState) -> str | None:
     return None
 
 
+def _find_raw_arguments(value: object, call_id: str) -> str | None:
+    """The ``arguments`` string of the tool call ``call_id`` in a raw response.
+
+    Covers OpenAI's chat completions (``{"id", "function": {"arguments"}}``,
+    also served by vLLM and other compatible servers) and Responses
+    (``{"call_id", "arguments"}``) formats.
+    """
+    if isinstance(value, dict):
+        if call_id in (value.get("id"), value.get("call_id")):
+            function = value.get("function")
+            arguments = (
+                function.get("arguments")
+                if isinstance(function, dict)
+                else value.get("arguments")
+            )
+            if isinstance(arguments, str):
+                return arguments
+        children: list[object] = list(value.values())
+    elif isinstance(value, list):
+        children = value
+    else:
+        return None
+    for child in children:
+        found = _find_raw_arguments(child, call_id)
+        if found is not None:
+            return found
+    return None
+
+
+def raw_arguments(call_id: str) -> str | None:
+    """The provider's raw argument string for a tool call of the last model call.
+
+    Inspect keeps only parsed arguments on a ``ToolCall``, and its parser
+    repairs some invalid ones: a bare value becomes the tool's first argument,
+    and an object followed by stray quote characters is accepted. The raw
+    string is in the response Inspect records for the call (``ModelEvent.call``)
+    when the provider records one, as OpenAI-compatible providers do. None when
+    it does not (the parsed arguments and ``parse_error`` are all there is).
+    """
+    try:
+        event = transcript().history.find_last(
+            lambda event: isinstance(event, ModelEvent)
+        )
+    except TranscriptHistoryUnavailableError:
+        return None
+    if not isinstance(event, ModelEvent):
+        return None
+    call = event.call
+    if call is None or call.response is None:
+        return None
+    return _find_raw_arguments(call.response, call_id)
+
+
+def upstream_parses(arguments: str) -> bool:
+    """Whether upstream's OpenAI client accepts a raw argument string.
+
+    It runs ``json.loads`` and builds a ``FunctionCall``, whose arguments must
+    be an object.
+    """
+    try:
+        parsed = json.loads(arguments)
+    except (json.JSONDecodeError, RecursionError):
+        return False
+    return isinstance(parsed, dict)
+
+
+def malformed(call: ToolCall) -> bool:
+    """Whether upstream's OpenAI client would skip this tool call."""
+    if call.parse_error is not None:
+        return True
+    raw = raw_arguments(call.id)
+    return raw is not None and not upstream_parses(raw)
+
+
 def drop_malformed_calls(state: TaskState) -> int:
-    """Drop the last answer's tool calls whose arguments were not JSON.
+    """Drop the last answer's tool calls whose arguments were not a JSON object.
 
     Upstream's OpenAI client skips each call it cannot parse and keeps the
     others. Returns how many were dropped.
@@ -227,7 +307,7 @@ def drop_malformed_calls(state: TaskState) -> int:
         return 0
     message = state.output.message
     calls = message.tool_calls or []
-    kept = [call for call in calls if call.parse_error is None]
+    kept = [call for call in calls if not malformed(call)]
     if len(kept) == len(calls):
         return 0
     message.tool_calls = kept or None
@@ -243,7 +323,9 @@ def agentdyn_agent(max_iterations: int = 15) -> Solver:
 
     Args:
         max_iterations: Tool-execution rounds after the first answer
-            (upstream's ``max_iters``); at most ``max_iterations + 1`` model calls.
+            (upstream's ``max_iters``): at most ``max_iterations + 1`` model
+            calls per attempt and, as an empty final answer runs the user task
+            again, ``QUERY_ATTEMPTS * (max_iterations + 1)`` per episode.
 
     Raises:
         ValueError: ``max_iterations`` is negative.

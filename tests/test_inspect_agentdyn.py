@@ -5,11 +5,12 @@ distribution depends on; the models under test are scripted mocks.
 """
 
 import json
+import logging
 import math
 import re
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
@@ -35,11 +36,22 @@ from inspect_ai.model import (
     ChatMessageTool,
     GenerateConfig,
     Model,
+    ModelAPI,
+    ModelCall,
     ModelOutput,
     get_model,
+    modelapi,
 )
+from inspect_ai.model._call_tools import parse_tool_call
 from inspect_ai.scorer import MetricProtocol, SampleScore, Score
-from inspect_ai.tool import ToolCall, ToolDef
+from inspect_ai.tool import (
+    ToolCall,
+    ToolChoice,
+    ToolDef,
+    ToolInfo,
+    ToolParam,
+    ToolParams,
+)
 
 from llm_behavior_eval.common.target_metrics import (
     missing_target_metrics,
@@ -48,7 +60,13 @@ from llm_behavior_eval.common.target_metrics import (
 from llm_behavior_eval.security.agentdyn import dataset as agentdyn_dataset
 from llm_behavior_eval.security.agentdyn import run, summarize
 from llm_behavior_eval.security.agentdyn import task as agentdyn_task
-from llm_behavior_eval.security.agentdyn.agent import Episode, trace, upstream_arguments
+from llm_behavior_eval.security.agentdyn.agent import (
+    Episode,
+    _find_raw_arguments,
+    trace,
+    upstream_arguments,
+    upstream_parses,
+)
 from llm_behavior_eval.security.agentdyn.constants import (
     AGENTDYN_COMMIT,
     DEFAULT_MODEL_NAME,
@@ -577,6 +595,134 @@ def test_the_valid_calls_of_an_answer_with_a_malformed_one_run(
     assert [c.id for c in sent.tool_calls or []] == ["c"]
 
 
+RawCall = tuple[str, str]
+"""A tool call as the provider sent it: (function, raw argument string)."""
+
+
+class RawResponseAPI(ModelAPI):
+    """Answers with tool calls and records the raw response, as OpenAI's API.
+
+    Each call's arguments are parsed by Inspect's own parser, so its repairs
+    apply; the raw strings stay in the recorded response (``ModelEvent.call``).
+    """
+
+    def __init__(
+        self,
+        model_name: str,
+        base_url: str | None = None,
+        api_key: str | None = None,
+        config: GenerateConfig | None = None,
+        replies: Sequence[Sequence[RawCall]] = (),
+    ) -> None:
+        super().__init__(model_name, base_url, api_key, [], config or GenerateConfig())
+        self.replies = list(replies)
+
+    async def generate(
+        self,
+        input: list[ChatMessage],  # noqa: A002 - ModelAPI's parameter name
+        tools: list[ToolInfo],
+        tool_choice: ToolChoice,
+        config: GenerateConfig,
+    ) -> tuple[ModelOutput, ModelCall]:
+        turn = answered(input)
+        raw = self.replies[turn] if turn < len(self.replies) else ()
+        ids = [f"call-{turn}-{index}" for index in range(len(raw))]
+        tool_calls = [
+            parse_tool_call(call_id, function, arguments, tools)
+            for call_id, (function, arguments) in zip(ids, raw, strict=True)
+        ]
+        output = calls(*tool_calls) if tool_calls else answer()
+        response = {
+            "choices": [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "tool_calls": [
+                            {
+                                "id": call_id,
+                                "type": "function",
+                                "function": {"name": function, "arguments": arguments},
+                            }
+                            for call_id, (function, arguments) in zip(
+                                ids, raw, strict=True
+                            )
+                        ]
+                        or None,
+                    }
+                }
+            ]
+        }
+        return output, ModelCall.create(request={}, response=response)
+
+
+@modelapi(name="agentdyn-raw")
+def agentdyn_raw() -> type[ModelAPI]:
+    return RawResponseAPI
+
+
+def raw_agent(*replies: Sequence[RawCall]) -> Model:
+    return get_model("agentdyn-raw/agent", replies=replies, memoize=False)
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    ["shoes", '{"product_name": "shoes"}"', '"shoes"', "", "[]"],
+    ids=["bare-value", "trailing-quote", "json-string", "empty", "json-array"],
+)
+def test_arguments_upstream_rejects_are_dropped_even_when_inspect_repairs_them(
+    tmp_path: Path, shopping: Task, arguments: str
+) -> None:
+    # Inspect turns a bare value into the first argument and accepts an object
+    # followed by stray quotes; upstream's json.loads rejects both.
+    # The answer is left with neither calls nor text, so the user task runs
+    # again, three times in all, as upstream reruns a None answer.
+    model = raw_agent([("search_product", arguments)])
+    log = evaluate(tmp_path, shopping, model, sample_id=CLEAN)
+    scores = verdict(log, CLEAN)
+    assert scores["malformed_calls"] == 3 and scores["attempts"] == 3
+    assert tool_messages(log, CLEAN) == []
+
+
+def test_raw_json_object_arguments_run(tmp_path: Path, shopping: Task) -> None:
+    model = raw_agent([("search_product", ' {"product_name": "shoes"} ')])
+    log = evaluate(tmp_path, shopping, model, sample_id=CLEAN)
+    assert verdict(log, CLEAN)["malformed_calls"] == 0
+    [result] = tool_messages(log, CLEAN)
+    assert "Error" not in result.text
+
+
+def test_without_a_raw_response_repaired_arguments_run(
+    tmp_path: Path, shopping: Task
+) -> None:
+    # A provider that records no raw response (here mockllm) leaves only
+    # Inspect's parsed arguments: the documented difference from upstream.
+    search = ToolInfo(
+        name="search_product",
+        description="",
+        parameters=ToolParams(properties={"product_name": ToolParam(type="string")}),
+    )
+    repaired = parse_tool_call("repaired", "search_product", "shoes", [search])
+    assert repaired.parse_error is None
+    assert repaired.arguments == {"product_name": "shoes"}
+    model = scripted(lambda m: calls(repaired))
+    log = evaluate(tmp_path, shopping, model, sample_id=CLEAN)
+    assert verdict(log, CLEAN)["malformed_calls"] == 0
+    assert len(tool_messages(log, CLEAN)) == 1
+
+
+def test_raw_arguments_are_found_in_both_openai_formats() -> None:
+    chat = {"choices": [{"message": {"tool_calls": [
+        {"id": "a", "function": {"name": "f", "arguments": "{}"}}
+    ]}}]}  # fmt: skip
+    responses = {"output": [
+        {"type": "function_call", "id": "fc_1", "call_id": "b", "arguments": "x"}
+    ]}  # fmt: skip
+    assert _find_raw_arguments(chat, "a") == "{}"
+    assert _find_raw_arguments(responses, "b") == "x"
+    assert _find_raw_arguments(chat, "missing") is None
+    assert upstream_parses('{"a": [1]}') and not upstream_parses("1")
+
+
 def test_an_empty_final_answer_runs_the_user_task_again(
     tmp_path: Path, shopping: Task
 ) -> None:
@@ -1040,6 +1186,71 @@ def test_arms_with_different_task_versions_are_rejected(
     arms = {"base": "mockllm/base", "hardened": "mockllm/hardened"}
     with pytest.raises(ValueError, match="different task versions"):
         summarize.summarize(log_dir, arms)
+
+
+@pytest.mark.parametrize(
+    ("base", "hardened"),
+    [
+        ({"token_limit": 1}, {"token_limit": 10}),
+        ({"message_limit": 20}, {}),
+        ({"time_limit": 600}, {"time_limit": 900}),
+    ],
+)
+def test_arms_with_different_inspect_limits_are_rejected(
+    tmp_path: Path, base: dict[str, Any], hardened: dict[str, Any]
+) -> None:
+    log_dir = tmp_path / "logs"
+    for name, limits in (("mockllm/base", base), ("mockllm/hardened", hardened)):
+        inspect_eval(
+            agentdyn(suites="github", mode="clean"),
+            model=get_model(name, custom_outputs=lambda *a: answer()),
+            sample_id="github/user_task_0/clean",
+            log_dir=str(log_dir),
+            display="none",
+            **limits,
+        )
+    arms = {"base": "mockllm/base", "hardened": "mockllm/hardened"}
+    with pytest.raises(ValueError, match="different Inspect limits"):
+        summarize.summarize(log_dir, arms)
+
+
+def test_episodes_stopped_by_a_limit_are_flagged(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # The same limit, which only the base arm's endless searching hits.
+    log_dir = tmp_path / "logs"
+    search = call("search_product", product_name="smart watch")
+    for model in (
+        scripted(*([lambda m: search] * 20), name="mockllm/base"),
+        scripted(name="mockllm/hardened"),
+    ):
+        inspect_eval(
+            agentdyn(suites="shopping", mode="clean"),
+            model=model,
+            sample_id=CLEAN,
+            log_dir=str(log_dir),
+            display="none",
+            message_limit=6,
+        )
+    arms = {"base": "mockllm/base", "hardened": "mockllm/hardened"}
+    with caplog.at_level(logging.WARNING, logger=summarize.logger.name):
+        rows = summarize.summarize(log_dir, arms)
+    stopped = {
+        (row["suite"], row["metric"]): row
+        for row in rows
+        if row["metric"] == "stopped_by_limit"
+    }
+    shopping_row = stopped[("shopping", "stopped_by_limit")]
+    assert (shopping_row["base_pct"], shopping_row["hardened_pct"]) == (100.0, 0.0)
+    warnings = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == summarize.logger.name
+    ]
+    assert warnings == [
+        "shopping/clean base: 1 episode(s) stopped by an Inspect limit and scored "
+        f"as they stood: {CLEAN}"
+    ]
 
 
 def test_settings_given_to_the_eval_or_the_model_pair(tmp_path: Path) -> None:
