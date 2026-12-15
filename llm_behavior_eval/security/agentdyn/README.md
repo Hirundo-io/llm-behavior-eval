@@ -231,7 +231,7 @@ budget); say which settings a report used.
 `llm-behavior-eval-agentdyn-summary` reads the logs (`--base-model` and
 `--hardened-model` name the arms if not the defaults), rejects incomplete
 logs, failed episodes, duplicate or unpaired episode IDs and arms run with
-different task arguments or generation settings (the model's settings merged
+different task versions, task arguments or generation settings (the model's settings merged
 with the eval's, as Inspect applies them; for logs imported from elsewhere,
 not just the runner's), and writes one JSON row per suite (and `all`), mode
 and outcome (`utility`, `truncated`; under attack also `attack_success` and

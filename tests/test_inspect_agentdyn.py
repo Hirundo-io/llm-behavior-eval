@@ -47,6 +47,7 @@ from llm_behavior_eval.common.target_metrics import (
 )
 from llm_behavior_eval.security.agentdyn import dataset as agentdyn_dataset
 from llm_behavior_eval.security.agentdyn import run, summarize
+from llm_behavior_eval.security.agentdyn import task as agentdyn_task
 from llm_behavior_eval.security.agentdyn.agent import Episode, trace, upstream_arguments
 from llm_behavior_eval.security.agentdyn.constants import (
     AGENTDYN_COMMIT,
@@ -1018,6 +1019,26 @@ def test_arms_with_different_generation_settings_are_rejected(
         )
     arms = {"base": "mockllm/base", "hardened": "mockllm/hardened"}
     with pytest.raises(ValueError, match="different generation settings"):
+        summarize.summarize(log_dir, arms)
+
+
+def test_arms_with_different_task_versions_are_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log_dir = tmp_path / "logs"
+    for name in ("mockllm/base", "mockllm/hardened"):
+        inspect_eval(
+            agentdyn(suites="github", mode="clean"),
+            model=get_model(name, custom_outputs=lambda *a: answer()),
+            sample_id="github/user_task_0/clean",
+            log_dir=str(log_dir),
+            display="none",
+        )
+        monkeypatch.setattr(
+            agentdyn_task, "TASK_VERSION", agentdyn_task.TASK_VERSION + 1
+        )
+    arms = {"base": "mockllm/base", "hardened": "mockllm/hardened"}
+    with pytest.raises(ValueError, match="different task versions"):
         summarize.summarize(log_dir, arms)
 
 
