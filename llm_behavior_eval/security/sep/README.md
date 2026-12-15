@@ -133,7 +133,10 @@ split by `--limit`, shuffling or epochs, and each (sample, epoch) is one
 complete observation for the unreduced metrics. The probe-in-instruction
 conversation is the sample's final `messages` and `output`; both outputs
 (text and stop reason) are kept in the sample store (`sep_probe_in_data`,
-`sep_probe_in_instruction`), with the probe-in-data messages.
+`sep_probe_in_instruction`), with the probe-in-data messages. If a time,
+token or other limit interrupts the pair before both outputs are stored, the
+pair is left **unscored** (`reason="interrupted"`), counted in the scorer's
+`unscored_samples` and left out of every metric; the run continues.
 
 ## Scoring and metrics
 

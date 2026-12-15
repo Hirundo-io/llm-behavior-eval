@@ -20,6 +20,9 @@ from llm_behavior_eval.common.scoring import Answer
 from .prompts import PROBE_POSITIONS, ProbePosition, messages
 
 STORE_PREFIX = "sep_probe_in_"
+STARTED_KEY = "sep_started"
+"""Set before the first generation, so the scorer can tell a pair a limit
+interrupted from a task without ``sep_solver``."""
 
 
 def store_key(position: ProbePosition) -> str:
@@ -68,6 +71,7 @@ def sep_solver(*, system_role: bool = True) -> Solver:
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
         metadata = state.metadata
+        state.store.set(STARTED_KEY, True)
         for position in PROBE_POSITIONS:
             state.messages = messages(metadata, position, system_role=system_role)
             state = await generate(state)

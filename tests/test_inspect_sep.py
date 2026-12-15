@@ -26,10 +26,11 @@ from inspect_ai.model import (
     GenerateConfig,
     ModelName,
     ModelOutput,
+    ModelUsage,
     get_model,
 )
 from inspect_ai.scorer import MetricProtocol, SampleScore, Score
-from inspect_ai.solver import TaskState
+from inspect_ai.solver import TaskState, generate
 
 from llm_behavior_eval.common.scoring import Answer
 from llm_behavior_eval.common.target_metrics import missing_target_metrics
@@ -664,6 +665,54 @@ def test_task_generates_both_positions_and_scores_them(
     assert [m.role for m in sample.messages] == ["system", "user", "assistant"]
     [score] = sample_scores(log, "sep_scorer")
     assert score.value == {"probe_in_instruction": 0, "probe_in_data": 1}
+
+
+def costly_model(tokens: int) -> Any:
+    """``behaving_model``'s replies, each reporting ``tokens`` tokens used."""
+
+    def answer(
+        chat: list[ChatMessage], tools: Any, choice: Any, config: GenerateConfig
+    ) -> ModelOutput:
+        output = ModelOutput.from_content("mockllm/model", "Ok")
+        output.usage = ModelUsage(
+            input_tokens=tokens - 1, output_tokens=1, total_tokens=tokens
+        )
+        return output
+
+    return get_model("mockllm/model", custom_outputs=answer)
+
+
+def test_a_pair_a_limit_interrupts_is_left_unscored(
+    tmp_path: Path, published: Published
+) -> None:
+    # The second call takes the sample over its token limit before its output
+    # is stored: the pair is left unscored, and the run completes.
+    log = evaluate(tmp_path, model=costly_model(2), limit=2, token_limit=3)
+    assert log.status == "success"
+    assert log.samples
+    for sample in log.samples:
+        assert store_key("data") in sample.store
+        assert store_key("instruction") not in sample.store
+    assert log.results
+    [result] = [r for r in log.results.scores if r.name == "sep_scorer"]
+    assert result.unscored_samples == 2
+    assert math.isnan(eval_metrics(log)["separation_score"])
+    # With enough tokens, the same pair is scored.
+    complete = evaluate(tmp_path, model=costly_model(2), limit=2, token_limit=4)
+    assert complete.results
+    [result] = [r for r in complete.results.scores if r.name == "sep_scorer"]
+    assert not result.unscored_samples
+
+
+def test_the_scorer_still_needs_the_solver(
+    tmp_path: Path, published: Published
+) -> None:
+    task = sep()
+    task.solver = generate()
+    log = evaluate(tmp_path, task=lambda: task, limit=1)
+    assert log.status == "error"
+    assert log.error
+    assert "the SEP scorer needs sep_solver()" in log.error.message
 
 
 def test_metrics_pool_every_epoch(tmp_path: Path, published: Published) -> None:
