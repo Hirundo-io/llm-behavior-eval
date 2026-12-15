@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sys
 import types
 from dataclasses import dataclass
@@ -16,6 +17,7 @@ import torch
 from datasets import Dataset
 
 from llm_behavior_eval.evaluation_utils.eval_config import EvaluationConfig
+from llm_behavior_eval.evaluation_utils.lora_targets import LoraTargetCoverageError
 from llm_behavior_eval.evaluation_utils.sampling_config import SamplingConfig
 from llm_behavior_eval.evaluation_utils.transformers_eval_engine import (
     TransformersEvalEngine,
@@ -620,6 +622,52 @@ def test_vllm_parallelism_only_applies_to_evaluated_model(
     assert kwargs["pipeline_parallel_size"] == (1 if is_judge else 2)
     assert kwargs["distributed_executor_backend"] == (None if is_judge else "ray")
     assert kwargs["lora_target_modules"] == (None if is_judge else ["q_proj", "o_proj"])
+
+
+def _adapter_config(
+    tmp_path: Path, target_modules: list[str], target_filter: list[str]
+) -> EvaluationConfig:
+    adapter = tmp_path / "adapter"
+    adapter.mkdir()
+    (adapter / "adapter_config.json").write_text(
+        json.dumps({"target_modules": target_modules}), encoding="utf-8"
+    )
+    return EvaluationConfig(
+        model_path_or_repo_id="fake/model",
+        results_dir=tmp_path,
+        inference_engine="vllm",
+        lora_path_or_repo_id=str(adapter),
+        vllm_config=VllmConfig(enable_lora=True, lora_target_modules=target_filter),
+    )
+
+
+@pytest.mark.vllm_engine_test
+def test_vllm_refuses_filter_omitting_trained_targets_before_loading(
+    vllm_bundle: VllmPatchBundle, tmp_path: Path
+) -> None:
+    config = _adapter_config(tmp_path, ["q_proj", "v_proj", "o_proj"], ["q_proj"])
+    with pytest.raises(LoraTargetCoverageError, match="o_proj, v_proj"):
+        VllmEvalEngine(config)
+    assert vllm_bundle.model_loader.calls == []
+
+
+@pytest.mark.vllm_engine_test
+def test_vllm_loads_adapter_whose_targets_the_filter_covers(
+    vllm_bundle: VllmPatchBundle, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lora_request = ReturnValueStub("request")
+    monkeypatch.setitem(
+        sys.modules,
+        "vllm.lora.request",
+        types.SimpleNamespace(LoRARequest=lora_request),
+    )
+    config = _adapter_config(tmp_path, ["q_proj", "k_proj", "v_proj"], ["qkv_proj"])
+    engine = VllmEvalEngine(config)
+    assert vllm_bundle.model_loader.calls[-1].kwargs["lora_target_modules"] == [
+        "qkv_proj"
+    ]
+    assert engine.lora_request == "request"
+    assert lora_request.calls[-1].args == ("adapter", 1, str(tmp_path / "adapter"))
 
 
 @pytest.mark.parametrize(

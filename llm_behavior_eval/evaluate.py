@@ -432,7 +432,11 @@ def main(
         list[str] | None,
         typer.Option(
             "--vllm-lora-target-module",
-            help="Restrict evaluated-model LoRA wrapping to this module suffix; repeat for each target.",
+            help=(
+                "Restrict evaluated-model LoRA wrapping to this module suffix; repeat "
+                "for each target. The run stops if the filter clearly omits a "
+                "module the adapter was trained on, and warns when it can't tell."
+            ),
         ),
     ] = None,
     vllm_language_model_only: Annotated[

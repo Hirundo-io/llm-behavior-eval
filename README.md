@@ -183,7 +183,16 @@ For adapters that modify only selected layers, repeat
 vLLM's deployment-time target filter and avoids allocating LoRA kernels for
 unused layers (for example, FP8 MoE experts in an attention-only adapter).
 Use the suffixes expected by the model's vLLM implementation, including its
-packed-module mappings; do not omit a trained target.
+packed-module mappings; do not omit a trained target. vLLM skips adapter weights
+outside the filter without failing, so before loading the model the evaluator
+compares the filter with `target_modules` in the adapter's `adapter_config.json`.
+It recognizes the common packings (`qkv_proj` for `q_proj`/`k_proj`/`v_proj`,
+`gate_up_proj` for `gate_proj`/`up_proj`). It refuses a filter that certainly
+omits a trained target, and logs a warning when it cannot confirm coverage: the
+adapter lists its targets as a pattern, its config can't be read, or a filter
+entry may be a packed name specific to the model. With pipeline parallelism a
+single stage can hold none of the adapter's layers, so vLLM's per-worker note
+that no LoRA weights were applied can be expected there.
 The model architecture must support the selected parallelism, precision, and
 adapter targets. The evaluator does not provision or stop the Ray cluster.
 See [vLLM's multi-node guidance](https://docs.vllm.ai/en/stable/serving/parallelism_scaling/)

@@ -26,7 +26,8 @@ class VllmConfig(BaseModel):
         enable_lora: Whether to enable LoRA.
         max_lora_rank: The maximum LoRA rank (do not set too high to avoid wasting memory).
         lora_target_modules: Optional evaluated-model LoRA module suffixes. None
-            lets vLLM wrap all supported layers. Match the adapter's actual targets.
+            lets vLLM wrap all supported layers. Match the adapter's actual targets;
+            the engine checks them against the adapter's config before loading.
         language_model_only: Whether evaluated-model loads omit multimodal encoders
             and load only the language model. Judge loads always omit multimodal
             encoders. This setting has no effect on text-only architectures.
