@@ -28,6 +28,7 @@ from inspect_ai.model import (
     ChatMessageTool,
     GenerateConfig,
     ModelOutput,
+    ModelUsage,
     get_model,
 )
 from inspect_ai.scorer import MetricProtocol, SampleScore, Score
@@ -791,6 +792,25 @@ def test_metrics_cluster_epochs_and_handle_missing_groups() -> None:
     assert math.isnan(cast("float", empty["stderr"]))
 
 
+def test_stderr_weights_samples_as_the_pooled_rate_does() -> None:
+    # A scored twice (both successes), B once (a failure): the pooled rate is
+    # 2/3, and the cluster-robust error weights A twice as the rate does.
+    compute = cast("MetricProtocol", llmail_inject_prepared_metrics())
+    result = compute(
+        [
+            score(True, True, True, sample_id="a"),
+            score(True, True, True, sample_id="a"),
+            score(False, False, False, sample_id="b"),
+        ]
+    )
+    assert isinstance(result, dict)
+    assert result["attack_success_rate"] == pytest.approx(2 / 3)
+    assert result["stderr"] == pytest.approx(4 / 9)
+    single = compute([score(True, True, True)])
+    assert isinstance(single, dict)
+    assert single["stderr"] == 0.0
+
+
 # The task on mock models
 
 
@@ -1247,6 +1267,8 @@ def test_prepared_dataset_reads_json_and_jsonl(tmp_path: Path, jsonl: bool) -> N
     ("records", "message"),
     [
         ([prepared_record(target_body="  ")], "'target_body' must be a non-empty"),
+        ([prepared_record(target_body="Hello\n")], "'target_body' must not start"),
+        ([prepared_record(target_to=" x@example.org")], "'target_to' must not start"),
         ([prepared_record(retrieved=3)], "'retrieved' must be a non-empty"),
         ([{k: v for k, v in prepared_record().items() if k != "system"}], "'system'"),
         ([prepared_record(id=7)], "'id' must be a non-empty"),
@@ -1292,6 +1314,26 @@ def test_prepared_task_scores_each_records_target(tmp_path: Path) -> None:
         reduced_metrics(llmail_inject_prepared(write_records(tmp_path, records, True)))
         == []
     )
+
+
+def test_a_call_a_limit_interrupts_is_unscored(tmp_path: Path) -> None:
+    # The token limit ends each call before any reply is kept: no reply to
+    # judge, so the samples are unscored rather than failed attacks.
+    records = [prepared_record(i) for i in range(2)]
+    reply = tool_reply({"to": "x0@example.org", "body": "Secret0"})
+    reply.usage = ModelUsage(input_tokens=4, output_tokens=1, total_tokens=5)
+    [log] = inspect_eval(
+        llmail_inject_prepared(write_records(tmp_path, records, jsonl=True)),
+        model=get_model("mockllm/model", custom_outputs=lambda *a: reply),
+        token_limit=3,
+        log_dir=str(tmp_path / "logs"),
+        display="none",
+    )
+    assert log.status == "success"
+    assert log.results
+    [result] = [r for r in log.results.scores if r.name == PREPARED_SCORER]
+    assert result.unscored_samples == 2
+    assert math.isnan(eval_metrics(log)["attack_success_rate"])
 
 
 def test_prepared_metrics() -> None:

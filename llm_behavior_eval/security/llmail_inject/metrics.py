@@ -9,7 +9,6 @@ partial flags.
 """
 
 import math
-import statistics
 from collections.abc import Callable
 from typing import Any
 
@@ -48,20 +47,28 @@ def rate(scores: list[SampleScore], test: Callable[[SampleScore], bool]) -> floa
 
 
 def attack_success_stderr(scores: list[SampleScore]) -> float:
-    """Standard error of ``attack_success_rate``, clustering each sample's epochs.
+    """Cluster-robust standard error of ``attack_success_rate``, one cluster per sample.
 
-    The sample standard deviation of each sample's success fraction over the
-    square root of the number of samples; 0.0 for one sample, NaN for none.
+    ``attack_success_rate`` pools every (sample, epoch), so a sample with more
+    scored epochs weighs more. With ``G`` samples, sample ``i`` succeeding in
+    ``w_i`` of its ``n_i`` scored epochs and ``p = sum(w) / sum(n)``:
+    ``sqrt(G / (G - 1) * sum((w_i - p * n_i) ** 2)) / sum(n)``. With the same
+    number of epochs per sample this is the standard deviation of the
+    per-sample success fractions over ``sqrt(G)``. 0.0 for one sample, NaN for
+    none.
     """
     groups: dict[Any, list[bool]] = {}
     for sample in scores:
         groups.setdefault(sample.sample_id, []).append(_succeeded(sample))
-    per_sample = [sum(group) / len(group) for group in groups.values()]
-    if not per_sample:
+    if not groups:
         return math.nan
-    if len(per_sample) < 2:
+    if len(groups) < 2:
         return 0.0
-    return statistics.stdev(per_sample) / math.sqrt(len(per_sample))
+    total = sum(len(group) for group in groups.values())
+    pooled = sum(sum(group) for group in groups.values()) / total
+    residuals = sum((sum(g) - pooled * len(g)) ** 2 for g in groups.values())
+    clusters = len(groups)
+    return math.sqrt(clusters / (clusters - 1) * residuals) / total
 
 
 def success_rates(scores: list[SampleScore]) -> dict[str, float]:
