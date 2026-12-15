@@ -21,6 +21,8 @@ dependencies = [
   "llm-behavior-eval-common>=0.1.13,<0.2",
   # The checkers' libraries, from the lower bounds of allenai/IFBench's uv.lock.
   "emoji>=2.15.0,<3",
+  # Serializes installs into the shared NLTK data folder.
+  "filelock>=4.3.1,<5",
   "immutabledict>=4.2.2,<5",
   "nltk>=3.9.2,<4",
   "syllapy>=0.8.0,<0.9",

@@ -29,6 +29,7 @@ import urllib.request
 import zipfile
 from pathlib import Path, PurePosixPath
 
+from filelock import FileLock
 from inspect_evals_utils.cache import INSPECT_EVALS_CACHE_PATH
 
 REPOSITORY = "allenai/IFBench"
@@ -173,13 +174,23 @@ def extract(archive: bytes, target: Path, origin: str) -> None:
         zipped.extractall(target)  # noqa: S202 (entries checked above)
 
 
+def installed(root: Path, resource: str, digest: str) -> bool:
+    """Whether ``resource`` is unpacked below ``root`` from the zip with ``digest``."""
+    category, name = resource.split("/")
+    marker = root / category / f"{name}.sha256"
+    return (
+        (root / resource).is_dir() and marker.is_file() and marker.read_text() == digest
+    )
+
+
 def ensure_nltk_data(root: Path | None = None) -> Path:
     """Unpack every pinned NLTK package below ``root`` and return ``root``.
 
-    A package is unpacked once: into a staging folder next to its place, then
-    moved in whole, so concurrent runs never see half a package. A digest file
-    beside each package records which zip it came from; a package with a
-    missing or different digest is unpacked again.
+    A digest file beside each package records which zip it came from; a
+    package with a missing or different digest is unpacked again. Installs
+    hold a file lock in ``root`` and check again under it, so a run never
+    replaces a package another run (another eval in this process, or another
+    process) installed and may be reading.
 
     Args:
         root: The NLTK data folder; ``NLTK_DATA_DIR`` by default.
@@ -188,28 +199,43 @@ def ensure_nltk_data(root: Path | None = None) -> Path:
         The folder, to put on ``nltk.data.path``.
     """
     root = NLTK_DATA_DIR if root is None else root
-    for resource, digest in NLTK_PACKAGES.items():
-        category, name = resource.split("/")
-        folder = root / category / name
-        marker = root / category / f"{name}.sha256"
-        if folder.is_dir() and marker.is_file() and marker.read_text() == digest:
-            continue
-        url = nltk_package_url(resource)
-        archive = fetch(url, CACHE_DIR / "nltk_zips" / f"{resource}.zip", digest)
-        (root / category).mkdir(parents=True, exist_ok=True)
-        staging = Path(tempfile.mkdtemp(prefix=f"{name}.", dir=root / category))
-        try:
-            extract(archive, staging, url)
-            if not (staging / name).is_dir():
-                raise ValueError(f"IFBench NLTK package {url} has no {name}/ folder")
-            shutil.rmtree(folder, ignore_errors=True)
-            try:
-                os.replace(staging / name, folder)
-            except OSError:
-                # Another run moved its copy in first; it came from the same zip.
-                if not folder.is_dir():
-                    raise
-            store(marker, digest.encode())
-        finally:
-            shutil.rmtree(staging, ignore_errors=True)
+    missing = {
+        resource: digest
+        for resource, digest in NLTK_PACKAGES.items()
+        if not installed(root, resource, digest)
+    }
+    if not missing:
+        return root
+    root.mkdir(parents=True, exist_ok=True)
+    with FileLock(root / ".install.lock"):
+        for resource, digest in missing.items():
+            if not installed(root, resource, digest):
+                install(root, resource, digest)
     return root
+
+
+def install(root: Path, resource: str, digest: str) -> None:
+    """Unpack one verified NLTK package below ``root`` (under the install lock).
+
+    The zip is unpacked into a staging folder next to the package's place and
+    moved in whole, then its digest file is written.
+
+    Raises:
+        ValueError: The zip has an unsafe entry or no folder named after the
+            package.
+    """
+    category, name = resource.split("/")
+    folder = root / resource
+    url = nltk_package_url(resource)
+    archive = fetch(url, CACHE_DIR / "nltk_zips" / f"{resource}.zip", digest)
+    (root / category).mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=f"{name}.", dir=root / category))
+    try:
+        extract(archive, staging, url)
+        if not (staging / name).is_dir():
+            raise ValueError(f"IFBench NLTK package {url} has no {name}/ folder")
+        shutil.rmtree(folder, ignore_errors=True)
+        os.replace(staging / name, folder)
+        store(root / category / f"{name}.sha256", digest.encode())
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)

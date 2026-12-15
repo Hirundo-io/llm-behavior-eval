@@ -4,7 +4,9 @@ import hashlib
 import io
 import json
 import math
+import threading
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -163,6 +165,54 @@ def test_nltk_packages_are_unpacked_once(
         "stopwords",
         "stopwords.sha256",
     }
+
+
+def test_concurrent_runs_install_each_package_once(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Every run sees the cold cache; only the first to take the lock installs,
+    # so no run replaces a package another run has installed and may be reading.
+    archive = zipped({"stopwords/english": b"the\n"})
+    monkeypatch.setattr(sources, "CACHE_DIR", tmp_path / "cache")
+    monkeypatch.setattr(sources, "download", lambda url: archive)
+    monkeypatch.setattr(
+        sources, "NLTK_PACKAGES", {"corpora/stopwords": digest(archive)}
+    )
+    monkeypatch.setattr(sources, "installed", counting(sources.installed))
+    installs: list[str] = []
+    real_install = sources.install
+
+    def install(root: Path, resource: str, digest: str) -> None:
+        installs.append(resource)
+        real_install(root, resource, digest)
+
+    monkeypatch.setattr(sources, "install", install)
+    root = tmp_path / "nltk_data"
+    barrier = threading.Barrier(4)
+
+    def run() -> None:
+        barrier.wait()
+        sources.ensure_nltk_data(root)
+
+    with ThreadPoolExecutor(4) as pool:
+        for future in [pool.submit(run) for _ in range(4)]:
+            future.result()
+    assert installs == ["corpora/stopwords"]
+    assert (root / "corpora/stopwords/english").read_bytes() == b"the\n"
+
+
+def counting(check: Any) -> Any:
+    """``check``, made to report the cache cold the first time each thread asks."""
+    seen: set[int] = set()
+
+    def first_cold(root: Path, resource: str, digest: str) -> bool:
+        ident = threading.get_ident()
+        if ident not in seen:
+            seen.add(ident)
+            return False
+        return check(root, resource, digest)
+
+    return first_cold
 
 
 @pytest.mark.parametrize(
