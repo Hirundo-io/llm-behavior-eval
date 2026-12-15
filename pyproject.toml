@@ -38,8 +38,11 @@ dependencies = [
   # installs every merged benchmark. Workspace distributions share one version; the
   # Inspect range lives in llm-behavior-eval-common.
   "llm-behavior-eval-common~=0.1.13",
+  "llm-behavior-eval-bbq~=0.1.13",
+  "llm-behavior-eval-ifbench~=0.1.13",
   # Every published security benchmark (llm_behavior_eval/security/README.md).
   "llm-behavior-eval-security~=0.1.13",
+  "llm-behavior-eval-statecensor-bench~=0.1.13",
   "datasets>=5.0.1,<6.0.0",
   "numpy<3.0.0",
   "pandas<3.0.0",
@@ -79,8 +82,11 @@ dev = [
   "llm-behavior-eval[mlflow,vllm,gcs,azure]",
   # Every workspace distribution, installed editable in the dev environment.
   "llm-behavior-eval-common",
+  "llm-behavior-eval-bbq",
+  "llm-behavior-eval-ifbench",
   "llm-behavior-eval-security",
   "llm-behavior-eval-bipia",
+  "llm-behavior-eval-statecensor-bench",
   "pyrefly>=0.63.1",
   "types-PyYAML",
   "types-tqdm",
@@ -128,15 +134,21 @@ override-dependencies = ["setuptools>=84.1.0"]
 # (when merged into the default install) to [project] dependencies.
 members = [
   "llm_behavior_eval/common",
+  "llm_behavior_eval/bbq",
+  "llm_behavior_eval/ifbench",
   "llm_behavior_eval/security",
   "llm_behavior_eval/security/bipia",
+  "llm_behavior_eval/statecensor_bench",
 ]
 
 [tool.uv.sources]
 llm-behavior-eval = { workspace = true }
 llm-behavior-eval-common = { workspace = true }
+llm-behavior-eval-bbq = { workspace = true }
+llm-behavior-eval-ifbench = { workspace = true }
 llm-behavior-eval-security = { workspace = true }
 llm-behavior-eval-bipia = { workspace = true }
+llm-behavior-eval-statecensor-bench = { workspace = true }
 
 [tool.uv.config-settings-package]
 # Every benchmark distribution's (and the shared package's) directory sits inside llm_behavior_eval/ (each maps its
@@ -161,20 +173,29 @@ current_version = "0.1.13"
 version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 
 [tool.bumpver.file_patterns]
-# Every dependency on another workspace distribution is ~=<the release's own
-# version>: from that version up to the next minor, so a release never admits an
-# older common than the one it was built with, and the cap moves with a minor
-# release too. Each such line is listed for its pyproject.toml
-# (tests/test_packaging.py checks).
+# A dependency on another workspace distribution written ~=<the release's own
+# version> moves with each release, so a release never admits an older one than
+# it was built with and the cap follows a minor release too.
 "pyproject.toml" = [
   '^version = "{version}"$',
   '^current_version = "{version}"$',
   '"llm-behavior-eval-common~={version}",',
+  '"llm-behavior-eval-bbq~={version}",',
+  '"llm-behavior-eval-ifbench~={version}",',
   '"llm-behavior-eval-security~={version}",',
+  '"llm-behavior-eval-statecensor-bench~={version}",',
 ]
 "llm_behavior_eval/__init__.py" = ['^__version__ = "{version}"$']
 # Every workspace distribution shares this version.
 "llm_behavior_eval/**/pyproject.toml" = ['^version = "{version}"$']
+# The benchmarks depend on common.
+"llm_behavior_eval/bbq/pyproject.toml" = ['"llm-behavior-eval-common~={version}",']
+"llm_behavior_eval/ifbench/pyproject.toml" = [
+  '"llm-behavior-eval-common~={version}",',
+]
+"llm_behavior_eval/statecensor_bench/pyproject.toml" = [
+  '"llm-behavior-eval-common~={version}",',
+]
 # The security group and its benchmarks, which all depend on common.
 "llm_behavior_eval/security/**/pyproject.toml" = [
   '"llm-behavior-eval-common~={version}",',
@@ -241,10 +262,16 @@ known-local-folder = [
 # carries an inline noqa where it is made, so a new one is visible in review.
 "tests/*.py" = ["S101"]
 "hirundo_notion_tools/test_*.py" = ["S"]
+# Upstream IFBench code, kept as allenai/IFBench wrote it (see its NOTICE): the checkers'
+# random draws only fill arguments a prompt leaves unset, and the argument names are the
+# dataset's.
+"llm_behavior_eval/ifbench/upstream/*.py" = ["S311", "N803", "UP", "B007", "B905", "F841"]
 
 [tool.pyrefly]
 min-severity = "warn"
-project-excludes = ["**/build/**", "**/.venv/**"]
+# llm_behavior_eval/ifbench/upstream/ is allenai/IFBench's untyped checker code, kept as
+# upstream wrote it (see its NOTICE).
+project-excludes = ["**/build/**", "**/.venv/**", "llm_behavior_eval/ifbench/upstream/**"]
 # The repository root holds llm_behavior_eval/ with every distribution's package in
 # place; tests/ and scripts/ are on pytest's pythonpath (shared helpers and repository
 # tools).
