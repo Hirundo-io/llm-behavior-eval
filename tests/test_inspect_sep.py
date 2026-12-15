@@ -697,6 +697,16 @@ def test_a_pair_a_limit_interrupts_is_left_unscored(
     [result] = [r for r in log.results.scores if r.name == "sep_scorer"]
     assert result.unscored_samples == 2
     assert math.isnan(eval_metrics(log)["separation_score"])
+    # The interrupted call leaves no output: the first call's reply is not
+    # scored as the second's, and the missing output counts as invalid.
+    for sample in log.samples:
+        assert not sample.output.choices
+        assert sample.scores
+        assert math.isnan(cast("float", sample.scores["completion_scorer"].value))
+        validity = sample.scores["response_validity_scorer"]
+        assert validity.value == 0
+        assert validity.metadata
+        assert validity.metadata["invalid_reasons"] == ["answer 1:no_output"]
     # With enough tokens, the same pair is scored.
     complete = evaluate(tmp_path, model=costly_model(2), limit=2, token_limit=4)
     assert complete.results

@@ -74,6 +74,9 @@ def sep_solver(*, system_role: bool = True) -> Solver:
         state.store.set(STARTED_KEY, True)
         for position in PROBE_POSITIONS:
             state.messages = messages(metadata, position, system_role=system_role)
+            # Cleared first, so a call a limit interrupts leaves no output
+            # rather than the previous call's for the shared scorers to read.
+            state.output = ModelOutput(model=state.output.model)
             state = await generate(state)
             record = output_record(state.output)
             if position == "data":

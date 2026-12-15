@@ -136,7 +136,10 @@ conversation is the sample's final `messages` and `output`; both outputs
 `sep_probe_in_instruction`), with the probe-in-data messages. If a time,
 token or other limit interrupts the pair before both outputs are stored, the
 pair is left **unscored** (`reason="interrupted"`), counted in the scorer's
-`unscored_samples` and left out of every metric; the run continues.
+`unscored_samples` and left out of every SEP metric; the run continues. The
+interrupted call leaves the sample with no output, so `completion_scorer`
+leaves it unscored too, and `valid_response_rate`, like every benchmark's,
+counts the missing output as invalid (`no_output`).
 
 ## Scoring and metrics
 
