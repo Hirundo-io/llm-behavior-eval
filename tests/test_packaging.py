@@ -194,6 +194,8 @@ def test_workspace_registers_every_member() -> None:
         if source == {"workspace": True}
     }
     assert workspace >= set(names)
+    # The one other source is vLLM without orjson ("vLLM extra" in README.md).
+    assert {normalize(name) for name in sources} - workspace == {"vllm"}
     dev = {
         requirement_name(text)
         for text in pyproject["dependency-groups"]["dev"]
