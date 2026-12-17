@@ -113,11 +113,15 @@ exclude-newer = "7 days"
 # (Not `{ include-group = ... }` in dev: bumpver's TOML parser rejects inline tables
 # in arrays.)
 default-groups = ["dev", "ci"]
-# Lock for every platform but s390x. vLLM 0.33 and later pin protobuf==7.36.1 on
-# s390x, which the root's protobuf<7 excludes; uv fails to resolve that split although
-# the vllm extra's own marker selects x86_64 and aarch64 only. The packages built from
-# this workspace still install on s390x, from PyPI, as before.
-environments = ["platform_machine != 's390x'"]
+# Lock for Linux on x86_64 and aarch64, and for every other operating system. Other
+# Linux machines lack Torch 2.11 and later (its NVIDIA dependencies publish x86_64 and
+# aarch64 wheels only); once the vllm sources below split the lock by machine, they
+# would share a fork with Windows and hold its Torch back to 2.10. vLLM 0.33 and later
+# also pin protobuf==7.36.1 on s390x, which the root's protobuf<7 excludes. The
+# packages built from this workspace still install there, from PyPI, as before.
+environments = [
+  "sys_platform != 'linux' or platform_machine == 'x86_64' or platform_machine == 'aarch64'",
+]
 # Every vllm release caps setuptools below 81 on Python 3.12 and later, which removed
 # pkg_resources; nothing vllm, torch or the legacy engine import needs it unguarded.
 # 84.1.0 fixes GHSA-h35f-9h28-mq5c and GHSA-xmj3-9gf7-h52w. This applies to uv.lock
@@ -141,6 +145,13 @@ llm-behavior-eval-common = { workspace = true }
 llm-behavior-eval-bbq = { workspace = true }
 llm-behavior-eval-ifbench = { workspace = true }
 llm-behavior-eval-statecensor-bench = { workspace = true }
+# vLLM without orjson ("vLLM extra" in README.md). Sources apply to uv.lock only: the
+# published extra still installs vLLM from PyPI. Drop these, and the environments
+# narrowing above, once a vLLM release without orjson fits the extra's range.
+vllm = [
+  { url = "https://github.com/Hirundo-io/vllm/releases/download/v0.34.0%2Bcu130.hirundo.2/vllm-0.34.0%2Bcu130.hirundo.2-cp38-abi3-manylinux_2_28_x86_64.whl", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
+  { url = "https://github.com/Hirundo-io/vllm/releases/download/v0.34.0%2Bcu130.hirundo.2/vllm-0.34.0%2Bcu130.hirundo.2-cp38-abi3-manylinux_2_28_aarch64.whl", marker = "sys_platform == 'linux' and platform_machine == 'aarch64'" },
+]
 
 [tool.uv.config-settings-package]
 # Every benchmark distribution's (and the shared package's) directory sits inside llm_behavior_eval/ (each maps its
