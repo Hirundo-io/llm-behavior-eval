@@ -43,7 +43,7 @@ dependencies = [
   "llm-behavior-eval-statecensor-bench~=0.1.13",
   "datasets>=5.0.1,<6.0.0",
   "numpy<3.0.0",
-  "pandas<3.0.0",
+  "pandas<3.1.3",
   "pydantic<3.0.0",
   "pydantic_settings<3.0.0",
   "tqdm",
@@ -56,7 +56,7 @@ dependencies = [
   "typer>=0.29.3,<0.30",
   "accelerate<2.0.0",
   "bitsandbytes<1.0.0; platform_system != \"Darwin\"",
-  "protobuf<7.0.0",                                    # needed for Mistral models
+  "protobuf<7.37.1",                                    # needed for Mistral models
   "sentencepiece<1.0.0",                               # needed for Mistral models
 ]
 
@@ -95,7 +95,7 @@ dev = [
 # Tools CI runs without installing the project (`uv run --only-group ci ...`); a
 # default group, so the dev environment has them too.
 ci = [
-  "twine>=6.1,<7",
+  "twine>=7,<8",
   "zizmor>=1.16,<2",
   # The scripts' imports: typer (command lines) and pydantic (workspace.py), so
   # `uv run --only-group ci python scripts/...` runs them without the project.
