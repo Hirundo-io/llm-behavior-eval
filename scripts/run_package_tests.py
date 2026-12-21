@@ -24,11 +24,10 @@ and the workspace distributions it requires), with every other dependency from
 the package index, into a fresh environment on that Python, as a user
 installing it there would get it. The index's newest releases are used, held
 back by the same ``exclude-newer`` cooldown as ``uv.lock``, not the locked
-versions: CI's ``newest-python`` job tests this way, because the lock is
-resolved for the legacy engine too, whose pins have no wheels for the newest
-Python yet. The tests run with that environment's ``pytest`` executable, so
-the repository root (with the legacy ``llm_behavior_eval/__init__.py``) is not
-on ``sys.path``.
+versions. CI's ``newest-python`` job checks this independent installation
+on the newest supported Python. The tests run with that environment's
+``pytest`` executable, so the repository root (with the legacy
+``llm_behavior_eval/__init__.py``) is not on ``sys.path``.
 
 Usage: ``uv run python scripts/run_package_tests.py [--wheels <dir> --python
 <version>] [distribution ...]`` (all by default). Extra arguments after ``--``

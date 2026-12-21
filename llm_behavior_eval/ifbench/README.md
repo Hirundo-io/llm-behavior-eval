@@ -8,7 +8,7 @@ next letter of the alphabet", "keep stop words under 20%". Each of its 300
 prompts carries one or two of 58 constraint types, and each constraint is
 checked by code, not by a judge.
 
-This package runs IFBench as an Inspect task, with the upstream checkers and
+This package requires Python 3.11.5 through 3.14. It runs IFBench as an Inspect task, with the upstream checkers and
 scoring.
 
 ```sh

@@ -3,7 +3,7 @@
 Inspect benchmarks run on [Inspect AI](https://inspect.aisi.org.uk/) alongside
 the legacy engine, which stays unchanged. They need Inspect 0.3.289 or later
 (the first release that works with agent-client-protocol 1.x) and Python
-3.11.5 or later, which every distribution here requires.
+3.11.5 through 3.14, which every distribution here requires.
 
 Each Inspect benchmark is its own distribution (see [Packaging](#packaging)).
 In a checkout, `uv sync` installs the whole workspace editable; a user installs
@@ -200,13 +200,13 @@ for benchmarks any more).
   OpenAI-compatible providers (`openai-api/`, `vllm/`) need `openai`, which
   no Inspect distribution installs. The dev group and the light test
   environments add it.
-* `requires-python = ">=3.11.5"` for every distribution, the root
-  included (Inspect needs 3.11, and soupsieve's fixed releases 3.11.5), with no
-  upper bound: `uv.lock` resolves for every Python from 3.11.5 on. CI runs the full suite on 3.13, the artifact checks
-  on 3.11 and every distribution's own tests on 3.15. On 3.15 each distribution
-  is installed from its wheel with the index's newest releases (behind the
-  `exclude-newer` cooldown) rather than `uv.lock`'s versions, which serve the
-  legacy engine too and include pins with no 3.15 wheels (`pandas` below 3).
+* Set `requires-python = ">=3.11.5,<3.15"` for every distribution, including
+  the root. The minimum covers Inspect and the fixed soupsieve releases.
+  The temporary upper bound keeps the shared lock compatible with the Linux
+  GPU dependencies. See the Python support notice in the root README.
+  CI runs the full suite on 3.13, the artifact checks on 3.11 and each
+  native distribution's wheel tests on 3.14 with the newest dependencies
+  allowed by the `exclude-newer` cooldown.
 * `llm-behavior-eval` lists `llm-behavior-eval-common` and every merged
   benchmark (or its group distribution) in `[project] dependencies`, so
   installing it installs every merged benchmark.
@@ -273,7 +273,7 @@ the distribution's.
    license = "MIT"                 # or the SPDX expression upstream terms require
    license-files = ["LICENSE"]     # plus "NOTICE" when there is one
    authors = [{ name = "Hirundo", email = "dev@hirundo.io" }]
-   requires-python = ">=3.11.5"
+   requires-python = ">=3.11.5,<3.15"
    # Upper bounds stop at the next release line that may break the APIs used here: the next
    # major version, or the next minor for a 0.x package. Lines with a narrower bound say why.
    dependencies = [
@@ -435,9 +435,9 @@ sources and builds two distributions to check them too.
   (`scripts/run_package_tests.py`); `uv build --all-packages`, `twine check
   --strict`, the license check, and the install matrix
   (`scripts/check_installs.py`). These run on Python 3.13. The
-  `newest-python` job runs each distribution's tests again on Python 3.15,
+  `newest-python` job runs each distribution's tests again on Python 3.14,
   installed from its wheel against the package index
-  (`scripts/run_package_tests.py --wheels dist --python 3.15`), and the
+  (`scripts/run_package_tests.py --wheels dist --python 3.14`), and the
   `release-python` job repeats the artifact checks (build, `twine check`,
   licenses, install matrix) on Python 3.11, the release workflows' version.
 * `pyrefly.yaml` runs the locked pyrefly; `ruff.yaml` is unchanged.

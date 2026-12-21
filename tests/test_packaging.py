@@ -20,6 +20,7 @@ import pytest
 import typer
 from packaging.markers import Marker
 from packaging.requirements import Requirement
+from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 from typer.testing import CliRunner
 
@@ -69,6 +70,15 @@ def is_build_output(path: Path) -> bool:
     )
 
 
+@pytest.mark.parametrize("distribution", [root(), *NATIVE], ids=ids)
+def test_supported_python_versions(distribution: Distribution) -> None:
+    supported = SpecifierSet(distribution.pyproject["project"]["requires-python"])
+    assert supported == SpecifierSet(">=3.11.5,<3.15")
+    assert "3.11.4" not in supported
+    assert all(v in supported for v in ("3.11.5", "3.12", "3.13", "3.14"))
+    assert "3.15" not in supported
+
+
 @pytest.mark.parametrize("distribution", NATIVE, ids=ids)
 def test_native_distribution_metadata(distribution: Distribution) -> None:
     project = distribution.pyproject["project"]
@@ -79,7 +89,6 @@ def test_native_distribution_metadata(distribution: Distribution) -> None:
         and distribution.path != ROOT / NAMESPACE
     )
     assert distribution.version == root().version
-    assert project["requires-python"] == ">=3.11.5"
     assert distribution.pyproject["build-system"] == {
         "requires": ["setuptools>=77"],
         "build-backend": "setuptools.build_meta",
@@ -608,7 +617,7 @@ def test_package_tests_from_wheels_install_each_distribution_fresh(
             "--wheels",
             str(tmp_path),
             "--python",
-            "3.15",
+            "3.14",
             "--",
             "-q",
         ],
@@ -623,7 +632,7 @@ def test_package_tests_from_wheels_install_each_distribution_fresh(
     cooldown = root().pyproject["tool"]["uv"]["exclude-newer"]
     for member, start in zip(tested, range(0, len(commands), 3), strict=True):
         venv, install, test = commands[start : start + 3]
-        assert venv[:5] == ["uv", "venv", "--quiet", "--python", "3.15"]
+        assert venv[:5] == ["uv", "venv", "--quiet", "--python", "3.14"]
         environment = Path(venv[5])
         assert install[:4] == ["uv", "pip", "install", "--python"]
         assert install[install.index("--exclude-newer") + 1] == cooldown
@@ -651,7 +660,7 @@ def test_workspace_requirements_include_every_member_required() -> None:
     ("argv", "message"),
     [
         (["--wheels", "dist"], "--wheels and --python go together"),
-        (["--python", "3.15"], "--wheels and --python go together"),
+        (["--python", "3.14"], "--wheels and --python go together"),
         (["--wheels"], "--wheels needs a value"),
     ],
 )
