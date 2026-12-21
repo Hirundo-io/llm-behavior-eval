@@ -95,6 +95,8 @@ dev = [
 # Tools CI runs without installing the project (`uv run --only-group ci ...`); a
 # default group, so the dev environment has them too.
 ci = [
+  # Inspect the OpenSSL backend actually loaded in the locked audit job.
+  "cryptography>=51.0.1",
   "twine>=6.1,<7",
   "zizmor>=1.16,<2",
   # The scripts' imports: typer (command lines) and pydantic (workspace.py), so
@@ -127,6 +129,13 @@ environments = [
 # 84.1.0 fixes GHSA-h35f-9h28-mq5c and GHSA-xmj3-9gf7-h52w. This applies to uv.lock
 # only: installed from PyPI, the vllm extra still gets vllm's cap.
 override-dependencies = ["setuptools>=84.1.0"]
+
+# Only the MLflow release required for the bundled OpenSSL fix. Remove with
+# the three early-update entries when the release ages in on December 28.
+[tool.uv.exclude-newer-package]
+mlflow = "2026-12-21T05:22:11.734885Z"
+mlflow-skinny = "2026-12-21T05:21:44.747493Z"
+mlflow-tracing = "2026-12-21T05:21:56.684958Z"
 
 [tool.uv.workspace]
 # Every distribution in this repository; see "Packaging" in INSPECT_MIGRATION.md.

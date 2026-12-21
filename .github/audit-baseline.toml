@@ -26,3 +26,27 @@
 # lists `version` as affected, and once the cooldown admits the cutoff by itself:
 # then remove both.
 
+# OpenSSL 4.0.3 bundled in cryptography 50.0.2 is affected by CVE-2026-120665,
+# CVE-2026-120666, CVE-2026-120667 and CVE-2026-123780. These three packages
+# enable the fixed wheel. No MLflow advisory or finding is being accepted.
+# Remove all three entries and overrides together on December 28, 2026.
+[[early-update]]
+package = "mlflow"
+version = "3.19.0"
+advisory = "https://openssl-library.org/news/secadv/20261201.txt"
+cutoff = 2026-12-21T05:22:11.734885Z
+reason = "MLflow 3.18.0 requires cryptography <51. Version 3.19.0 admits 51.0.1 with OpenSSL 4.1.1."
+
+[[early-update]]
+package = "mlflow-skinny"
+version = "3.19.0"
+advisory = "https://openssl-library.org/news/secadv/20261201.txt"
+cutoff = 2026-12-21T05:21:44.747493Z
+reason = "MLflow 3.19.0 requires mlflow-skinny ==3.19.0 for this OpenSSL update."
+
+[[early-update]]
+package = "mlflow-tracing"
+version = "3.19.0"
+advisory = "https://openssl-library.org/news/secadv/20261201.txt"
+cutoff = 2026-12-21T05:21:56.684958Z
+reason = "MLflow 3.19.0 requires mlflow-tracing ==3.19.0 for this OpenSSL update."
