@@ -50,7 +50,7 @@ dependencies = [
   "torch<3.0.0",
   # Gemma 4 uses guarded per-layer configs; keep one vLLM/Transformers pair (vLLM 0.34
   # requires Transformers below 5.23).
-  "transformers>=5.22.2,<5.23",
+  "transformers>=5.27.1,<5.28",
   "networkx<4.0.0",
   # Typer 0.27 bundles Click; older Typer loses argument help with Click 8.5.
   "typer>=0.29.3,<0.30",
