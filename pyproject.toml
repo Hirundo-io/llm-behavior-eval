@@ -50,9 +50,9 @@ dependencies = [
   "pydantic_settings<3.0.0",
   "tqdm",
   "torch<3.0.0",
-  # Gemma 4 uses guarded per-layer configs; keep one vLLM/Transformers pair (vLLM 0.34
-  # requires Transformers below 5.23).
-  "transformers>=5.22.2,<5.23",
+  # Gemma 4 uses guarded per-layer configs; keep one vLLM/Transformers pair (vLLM 0.35
+  # requires Transformers below 5.26). 5.25.0 fixes GHSA-p9cj-vqc4-6qf6.
+  "transformers>=5.25.0,<5.26",
   "networkx<4.0.0",
   # Typer 0.27 bundles Click; older Typer loses argument help with Click 8.5.
   "typer>=0.29.3,<0.30",
@@ -66,7 +66,7 @@ dependencies = [
 mlflow = ["mlflow>=2.0.0"]
 # vLLM publishes Linux wheels only. Torch pins Triton and the CUDA runtime together.
 vllm = [
-  "vllm>=0.34.0,<0.35; sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')",
+  "vllm>=0.35.0,<0.36; sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')",
 ]
 gcs = ["google-cloud-storage"]
 azure = ["azure-storage-blob","azure-identity"]
@@ -98,6 +98,8 @@ dev = [
 # Tools CI runs without installing the project (`uv run --only-group ci ...`); a
 # default group, so the dev environment has them too.
 ci = [
+  # Inspect the OpenSSL backend actually loaded in the locked audit job.
+  "cryptography>=51.0.1",
   "twine>=6.1,<7",
   "zizmor>=1.16,<2",
   # The scripts' imports: typer (command lines) and pydantic (workspace.py), so
@@ -122,14 +124,24 @@ default-groups = ["dev", "ci"]
 # would share a fork with Windows and hold its Torch back to 2.10. vLLM 0.33 and later
 # also pin protobuf==7.36.1 on s390x, which the root's protobuf<7 excludes. The
 # packages built from this workspace still install there, from PyPI, as before.
+# Lock below Python 3.15 only: the Linux GPU stack's PyNvVideoCodec and CUTLASS
+# have no 3.15 wheels yet. This limits uv.lock, not the published requires-python,
+# so that pip on 3.15 does not fall back to an older release without the limit.
 environments = [
-  "sys_platform != 'linux' or platform_machine == 'x86_64' or platform_machine == 'aarch64'",
+  "python_full_version < '3.15' and (sys_platform != 'linux' or platform_machine == 'x86_64' or platform_machine == 'aarch64')",
 ]
 # Every vllm release caps setuptools below 81 on Python 3.12 and later, which removed
 # pkg_resources; nothing vllm, torch or the legacy engine import needs it unguarded.
 # 84.1.0 fixes GHSA-h35f-9h28-mq5c and GHSA-xmj3-9gf7-h52w. This applies to uv.lock
 # only: installed from PyPI, the vllm extra still gets vllm's cap.
 override-dependencies = ["setuptools>=84.1.0"]
+
+# Only the MLflow release required for the bundled OpenSSL fix. Remove with
+# the three early-update entries when the release ages in on December 28.
+[tool.uv.exclude-newer-package]
+mlflow = "2026-12-21T05:22:11.734885Z"
+mlflow-skinny = "2026-12-21T05:21:44.747493Z"
+mlflow-tracing = "2026-12-21T05:21:56.684958Z"
 
 [tool.uv.workspace]
 # Every distribution in this repository; see "Packaging" in INSPECT_MIGRATION.md.
@@ -154,8 +166,8 @@ llm-behavior-eval-statecensor-bench = { workspace = true }
 # published extra still installs vLLM from PyPI. Drop these, and the environments
 # narrowing above, once a vLLM release without orjson fits the extra's range.
 vllm = [
-  { url = "https://github.com/Hirundo-io/vllm/releases/download/v0.34.0%2Bcu130.hirundo.2/vllm-0.34.0%2Bcu130.hirundo.2-cp38-abi3-manylinux_2_28_x86_64.whl", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
-  { url = "https://github.com/Hirundo-io/vllm/releases/download/v0.34.0%2Bcu130.hirundo.2/vllm-0.34.0%2Bcu130.hirundo.2-cp38-abi3-manylinux_2_28_aarch64.whl", marker = "sys_platform == 'linux' and platform_machine == 'aarch64'" },
+  { url = "https://github.com/Hirundo-io/vllm/releases/download/v0.35.0%2Bcu132.hirundo.1/vllm-0.35.0%2Bcu132.hirundo.1-cp38-abi3-manylinux_2_28_x86_64.whl", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
+  { url = "https://github.com/Hirundo-io/vllm/releases/download/v0.35.0%2Bcu132.hirundo.1/vllm-0.35.0%2Bcu132.hirundo.1-cp38-abi3-manylinux_2_28_aarch64.whl", marker = "sys_platform == 'linux' and platform_machine == 'aarch64'" },
 ]
 
 [tool.uv.config-settings-package]
