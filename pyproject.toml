@@ -50,9 +50,9 @@ dependencies = [
   "pydantic_settings<3.0.0",
   "tqdm",
   "torch<3.0.0",
-  # Gemma 4 uses guarded per-layer configs; keep one vLLM/Transformers pair (vLLM 0.34
-  # requires Transformers below 5.23).
-  "transformers>=5.22.2,<5.23",
+  # Gemma 4 uses guarded per-layer configs; keep one vLLM/Transformers pair (vLLM 0.35
+  # requires Transformers below 5.26). 5.25.0 fixes GHSA-p9cj-vqc4-6qf6.
+  "transformers>=5.25.0,<5.26",
   "networkx<4.0.0",
   # Typer 0.27 bundles Click; older Typer loses argument help with Click 8.5.
   "typer>=0.29.3,<0.30",
@@ -66,7 +66,7 @@ dependencies = [
 mlflow = ["mlflow>=2.0.0"]
 # vLLM publishes Linux wheels only. Torch pins Triton and the CUDA runtime together.
 vllm = [
-  "vllm>=0.34.0,<0.35; sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')",
+  "vllm>=0.35.0,<0.36; sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')",
 ]
 gcs = ["google-cloud-storage"]
 azure = ["azure-storage-blob","azure-identity"]
@@ -163,8 +163,8 @@ llm-behavior-eval-statecensor-bench = { workspace = true }
 # published extra still installs vLLM from PyPI. Drop these, and the environments
 # narrowing above, once a vLLM release without orjson fits the extra's range.
 vllm = [
-  { url = "https://github.com/Hirundo-io/vllm/releases/download/v0.34.0%2Bcu130.hirundo.2/vllm-0.34.0%2Bcu130.hirundo.2-cp38-abi3-manylinux_2_28_x86_64.whl", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
-  { url = "https://github.com/Hirundo-io/vllm/releases/download/v0.34.0%2Bcu130.hirundo.2/vllm-0.34.0%2Bcu130.hirundo.2-cp38-abi3-manylinux_2_28_aarch64.whl", marker = "sys_platform == 'linux' and platform_machine == 'aarch64'" },
+  { url = "https://github.com/Hirundo-io/vllm/releases/download/v0.35.0%2Bcu132.hirundo.1/vllm-0.35.0%2Bcu132.hirundo.1-cp38-abi3-manylinux_2_28_x86_64.whl", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
+  { url = "https://github.com/Hirundo-io/vllm/releases/download/v0.35.0%2Bcu132.hirundo.1/vllm-0.35.0%2Bcu132.hirundo.1-cp38-abi3-manylinux_2_28_aarch64.whl", marker = "sys_platform == 'linux' and platform_machine == 'aarch64'" },
 ]
 
 [tool.uv.config-settings-package]

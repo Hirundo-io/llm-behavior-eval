@@ -269,11 +269,11 @@ def test_only_conflicting_members_may_stay_out_of_dev() -> None:
 
 
 def test_vllm_release_wheels_match_each_linux_architecture() -> None:
-    version = "0.34.0+cu130.hirundo.2"
+    version = "0.35.0+cu132.hirundo.1"
     release = version.replace("+", "%2B")
     machines = {
-        "x86_64": "3a9e6858d451545813a5a93667b854e077e989612f5c431c4aad7c4fa24b0d7e",
-        "aarch64": "e5ad340db39b0e920f3ff55702b68e815289119c779a04d083d8331be1bdd54c",
+        "x86_64": "2300659d5cdd090edab1e674cbb5978cd853c53b114aef924a30030b39dccc8c",
+        "aarch64": "2d16bf95343da722ad398b617b18497eee267e8d39d158bbc9d6da890993c902",
     }
     sources = root().pyproject["tool"]["uv"]["sources"]["vllm"]
     packages = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))["package"]
