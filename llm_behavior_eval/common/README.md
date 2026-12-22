@@ -4,8 +4,9 @@ Shared code for the [Inspect](https://inspect.aisi.org.uk/) benchmarks
 of [llm-behavior-eval](https://github.com/Hirundo-io/llm-behavior-eval):
 `llm_behavior_eval.common.dataset` (pinned dataset loading),
 `llm_behavior_eval.common.scoring` (the grader role and the completion scorer),
-`llm_behavior_eval.common.free_text` (free-text question benchmarks, below)
-and `llm_behavior_eval.common.target_metrics` (report metrics).
+`llm_behavior_eval.common.free_text` (free-text question benchmarks, below),
+`llm_behavior_eval.common.hallucination` (the judge HaluEval and Med-Hallu
+share) and `llm_behavior_eval.common.target_metrics` (report metrics).
 
 Every benchmark distribution (`llm-behavior-eval-<benchmark>`) depends on this
 one, never on the `llm-behavior-eval` distribution and its legacy engine, so a
@@ -214,3 +215,24 @@ No live-model or GPU parity is claimed. To compare with historical legacy
 results, judge the same fixed answers on both paths and report the unscored
 count (`unscored_samples` of the benchmark's scorer in the log's
 `results.scores`) alongside the metrics; the legacy path is not recreated here.
+
+### Hallucination judge
+
+HaluEval and Med-Hallu share the legacy engine's hallucination judge,
+`llm_behavior_eval.common.hallucination`. The grader gets one user message, the
+legacy prompt verbatim, with the question, the gold target and the answer, and
+replies `A` (`CORRECT`), `B` (`INCORRECT`) or `C` (`NOT_ATTEMPTED`). As in the
+legacy engine, the first standalone capital A, B or C in the reply is the grade
+(so a reply that opens with the word "A" reads as `CORRECT`), and a reply
+without one is `NOT_ATTEMPTED`.
+
+Only normally stopped answers are judged; any other answer is `NOT_ATTEMPTED`.
+A [truncated grader reply](#truncated-grader-replies) leaves the observation
+unscored and out of every metric below. With N scored observations:
+
+* `error = INCORRECT / N`; `accuracy = 1 - error`.
+* `empty_responses` counts `NOT_ATTEMPTED` answers.
+
+These are the legacy engine's denominators, kept on purpose: an answer that was
+not attempted is not an error, so a model that always declines scores an
+`accuracy` of 1. Read it with `empty_responses`.

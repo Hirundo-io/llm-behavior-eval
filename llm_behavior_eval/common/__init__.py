@@ -8,6 +8,7 @@ they would otherwise copy:
   local ``load_dataset`` source or a ``save_to_disk`` folder.
 * ``scoring``: the stop reason, the answer text the judge sees, the grader
   call and the completion scorer (``incomplete_response_rate``).
+* ``hallucination``: the hallucination judge HaluEval and Med-Hallu share.
 * ``free_text``: the system message, loader and task shape of the free-text
   question benchmarks.
 * ``target_metrics``: each package's ``target_metrics.json`` and the check

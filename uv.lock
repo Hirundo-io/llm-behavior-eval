@@ -3,15 +3,15 @@ revision = 5
 requires-python = ">=3.11.5"
 resolution-markers = [
     "python_full_version >= '3.14' and platform_machine == 'x86_64' and sys_platform == 'linux'",
-    "python_full_version == '3.13.*' and platform_machine == 'x86_64' and sys_platform == 'linux'",
-    "python_full_version == '3.12.*' and platform_machine == 'x86_64' and sys_platform == 'linux'",
-    "python_full_version < '3.12' and platform_machine == 'x86_64' and sys_platform == 'linux'",
     "python_full_version >= '3.14' and platform_machine == 'aarch64' and sys_platform == 'linux'",
+    "python_full_version == '3.13.*' and platform_machine == 'x86_64' and sys_platform == 'linux'",
     "python_full_version == '3.13.*' and platform_machine == 'aarch64' and sys_platform == 'linux'",
-    "python_full_version == '3.12.*' and platform_machine == 'aarch64' and sys_platform == 'linux'",
-    "python_full_version < '3.12' and platform_machine == 'aarch64' and sys_platform == 'linux'",
     "python_full_version >= '3.13' and sys_platform != 'linux'",
+    "python_full_version == '3.12.*' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version == '3.12.*' and platform_machine == 'aarch64' and sys_platform == 'linux'",
     "python_full_version == '3.12.*' and sys_platform != 'linux'",
+    "python_full_version < '3.12' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version < '3.12' and platform_machine == 'aarch64' and sys_platform == 'linux'",
     "python_full_version < '3.12' and sys_platform != 'linux'",
 ]
 supported-markers = [
@@ -27,6 +27,7 @@ members = [
     "llm-behavior-eval",
     "llm-behavior-eval-bbq",
     "llm-behavior-eval-common",
+    "llm-behavior-eval-halueval",
     "llm-behavior-eval-ifbench",
     "llm-behavior-eval-security",
     "llm-behavior-eval-statecensor-bench",
@@ -2529,6 +2530,7 @@ dependencies = [
     { name = "datasets" },
     { name = "llm-behavior-eval-bbq" },
     { name = "llm-behavior-eval-common" },
+    { name = "llm-behavior-eval-halueval" },
     { name = "llm-behavior-eval-ifbench" },
     { name = "llm-behavior-eval-security" },
     { name = "llm-behavior-eval-statecensor-bench" },
@@ -2576,6 +2578,7 @@ dev = [
     { name = "llm-behavior-eval", extra = ["azure", "gcs", "mlflow", "vllm"] },
     { name = "llm-behavior-eval-bbq" },
     { name = "llm-behavior-eval-common" },
+    { name = "llm-behavior-eval-halueval" },
     { name = "llm-behavior-eval-ifbench" },
     { name = "llm-behavior-eval-security" },
     { name = "llm-behavior-eval-statecensor-bench" },
@@ -2600,6 +2603,7 @@ requires-dist = [
     { name = "google-cloud-storage", marker = "extra == 'gcs'" },
     { name = "llm-behavior-eval-bbq", editable = "llm_behavior_eval/bbq" },
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
+    { name = "llm-behavior-eval-halueval", editable = "llm_behavior_eval/halueval" },
     { name = "llm-behavior-eval-ifbench", editable = "llm_behavior_eval/ifbench" },
     { name = "llm-behavior-eval-security", editable = "llm_behavior_eval/security" },
     { name = "llm-behavior-eval-statecensor-bench", editable = "llm_behavior_eval/statecensor_bench" },
@@ -2633,6 +2637,7 @@ dev = [
     { name = "llm-behavior-eval", extras = ["mlflow", "vllm", "gcs", "azure"], editable = "." },
     { name = "llm-behavior-eval-bbq", editable = "llm_behavior_eval/bbq" },
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
+    { name = "llm-behavior-eval-halueval", editable = "llm_behavior_eval/halueval" },
     { name = "llm-behavior-eval-ifbench", editable = "llm_behavior_eval/ifbench" },
     { name = "llm-behavior-eval-security", editable = "llm_behavior_eval/security" },
     { name = "llm-behavior-eval-statecensor-bench", editable = "llm_behavior_eval/statecensor_bench" },
@@ -2676,6 +2681,17 @@ requires-dist = [
     { name = "inspect-evals-utils", extras = ["huggingface"], specifier = ">=0.3,<0.4" },
     { name = "pydantic", specifier = ">=2,<3" },
 ]
+
+[[package]]
+name = "llm-behavior-eval-halueval"
+version = "0.1.13"
+source = { editable = "llm_behavior_eval/halueval" }
+dependencies = [
+    { name = "llm-behavior-eval-common" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" }]
 
 [[package]]
 name = "llm-behavior-eval-ifbench"

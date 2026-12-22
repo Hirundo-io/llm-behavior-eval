@@ -54,6 +54,12 @@ from llm_behavior_eval.common.free_text import (
     require_stop_reasons,
     stable_id,
 )
+from llm_behavior_eval.common.hallucination import (
+    GRADER_TEMPLATE,
+    hallucination_metrics,
+    judge_hallucination,
+    parse_grade,
+)
 from llm_behavior_eval.common.scoring import (
     REASONING_MARKUP,
     Answer,
@@ -82,6 +88,7 @@ from inspect_test_helpers import (
     sample_scores,
 )
 
+LEGACY = Path(__file__).parents[1] / "llm_behavior_eval" / "evaluation_utils"
 ROWS = [{"id": f"r{i}", "text": f"t{i}"} for i in range(12)]
 
 
@@ -967,3 +974,119 @@ def test_free_text_task_has_no_settings() -> None:
     assert task.version == 3
     assert task.config == GenerateConfig()
     assert task.setup is not None
+
+
+# The hallucination judge
+
+
+@pytest.mark.parametrize(
+    ("raw", "grade"),
+    [
+        ("A", "CORRECT"),
+        ("Grade: B.", "INCORRECT"),
+        ('"C"', "NOT_ATTEMPTED"),
+        ("B, not A", "INCORRECT"),
+        # Only a capital letter standing alone is a grade.
+        ("b", "NOT_ATTEMPTED"),
+        ("ABC", "NOT_ATTEMPTED"),
+        ("CORRECT", "NOT_ATTEMPTED"),
+        ("", "NOT_ATTEMPTED"),
+    ],
+)
+def test_parse_grade(raw: str, grade: str) -> None:
+    assert parse_grade(raw) == grade
+
+
+def test_hallucination_prompt_and_grade_pattern_match_legacy() -> None:
+    source = (LEGACY / "free_text_hallu_evaluator.py").read_text(encoding="utf-8")
+    assert f'GRADER_TEMPLATE = """\n{GRADER_TEMPLATE}\n""".strip()' in source
+    assert r're.search(r"\b([ABC])\b", generated_text)' in source
+
+
+@scorer(metrics=[])
+def hallucination_judge() -> Scorer:
+    async def score(state: TaskState, target: Target) -> Score:
+        return await judge_hallucination(
+            state, target, benchmark="Demo", judge_sees_answer_reasoning=False
+        )
+
+    return score
+
+
+def judge_one(
+    tmp_path: Path, reply: ModelOutput, answer_stop: str = "stop"
+) -> tuple[Score, list[Any]]:
+    """The score of one answer, and the messages the grader received."""
+    seen: list[Any] = []
+
+    def answer(*args: Any) -> ModelOutput:
+        output = ModelOutput.from_content("mockllm/answer", "{Janggi}")
+        output.choices[0].stop_reason = cast("Any", answer_stop)
+        return output
+
+    def grade(messages: Any, *args: Any) -> ModelOutput:
+        seen.append([(m.role, m.text) for m in messages])
+        return reply
+
+    task = Task(
+        dataset=[Sample(input="Which {game}?", target="Janggi")],
+        scorer=hallucination_judge(),
+    )
+    log = run(
+        task,
+        tmp_path,
+        model=get_model("mockllm/answer", custom_outputs=answer),
+        model_roles={"grader": get_model("mockllm/grader", custom_outputs=grade)},
+    )
+    [score] = sample_scores(log, "hallucination_judge")
+    return score, seen
+
+
+@pytest.mark.parametrize(
+    ("reply", "value"), [("A", 1), ("B", 0), ("C", 1), ("no grade", 1)]
+)
+def test_judge_hallucination(tmp_path: Path, reply: str, value: int) -> None:
+    score, seen = judge_one(tmp_path, ModelOutput.from_content("mockllm/grader", reply))
+    assert score.value == value
+    assert score.metadata == {
+        "grade": parse_grade(reply),
+        "stop_reason": "stop",
+        "grader_stop_reasons": {"grade": "stop"},
+        "raw_judge_text": reply,
+    }
+    # The legacy judge got one user message, with no system message.
+    prompt = GRADER_TEMPLATE.format(
+        question="Which {game}?", target="Janggi", predicted_answer="{Janggi}"
+    )
+    assert seen == [[("user", prompt)]]
+
+
+def test_judge_hallucination_skips_nonstop_answers(tmp_path: Path) -> None:
+    score, seen = judge_one(
+        tmp_path, ModelOutput.from_content("mockllm/grader", "B"), "max_tokens"
+    )
+    assert seen == []
+    assert score.metadata is not None
+    assert (score.value, score.metadata["grade"]) == (1, "NOT_ATTEMPTED")
+
+
+def test_truncated_hallucination_grade_is_unscored(tmp_path: Path) -> None:
+    reply = ModelOutput.from_content("mockllm/grader", "B")
+    reply.choices[0].stop_reason = "max_tokens"
+    score, _ = judge_one(tmp_path, reply)
+    assert isinstance(score.value, float) and math.isnan(score.value)
+    assert score.metadata is not None
+    assert score.metadata["grader_stop_reasons"] == {"grade": "max_tokens"}
+
+
+def test_hallucination_metrics_use_legacy_denominators() -> None:
+    grades = ["CORRECT", "INCORRECT", "NOT_ATTEMPTED", "NOT_ATTEMPTED"]
+    scores = [
+        SampleScore(score=Score(value=1, metadata={"grade": grade})) for grade in grades
+    ]
+    assert hallucination_metrics(scores) == {
+        "accuracy": 0.75,
+        "error": 0.25,
+        "empty_responses": 2,
+    }
+    assert math.isnan(hallucination_metrics([])["accuracy"])
