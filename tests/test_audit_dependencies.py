@@ -273,3 +273,52 @@ def test_the_repository_early_updates_are_consistent() -> None:
         min((e.cutoff for e in entries), default=NOW),
     )
     assert problems == []
+
+
+def test_openssl_update_requires_the_reviewed_chain() -> None:
+    entries = [
+        e
+        for e in audit.parse_early_updates(audit.BASELINE.read_text(encoding="utf-8"))
+        if e.advisory == audit.OPENSSL_ADVISORY
+    ]
+    lock = audit.LOCK.read_text(encoding="utf-8")
+    packages = tomllib.loads(lock)["package"]
+    runtime = ("51.0.1", "OpenSSL 4.1.1")
+    versions = ["openssl-4.0.3", "openssl-4.1.0"]
+
+    def osv(path: str) -> dict:
+        return {
+            "id": path.removeprefix("vulns/"),
+            "references": [{"url": audit.OPENSSL_ADVISORY}],
+            "affected": [
+                {
+                    "versions": versions,
+                    "ranges": [{"repo": "https://github.com/openssl/openssl"}],
+                }
+            ],
+        }
+
+    assert audit.check_openssl_update(entries, packages, runtime, osv) == []
+    unrelated = audit.parse_early_updates(early(advisory=audit.OPENSSL_ADVISORY))
+    assert audit.check_openssl_update(entries + unrelated, packages, runtime, osv)
+    assert audit.check_openssl_update(
+        entries, packages, ("51.0.1", "OpenSSL 4.0.3"), osv
+    )
+    assert audit.check_openssl_update(entries, packages, runtime, lambda path: {})
+    versions.append("openssl-4.1.1")
+    assert audit.check_openssl_update(entries, packages, runtime, osv)
+    versions.pop()
+    mlflow = next(p for p in packages if p["name"] == "mlflow")
+    mlflow["version"] = "3.18.0"
+    assert audit.check_openssl_update(entries, packages, runtime, osv)
+    mlflow["version"] = "3.19.0"
+    mlflow["wheels"][0]["hash"] = "sha256:unreviewed"
+    assert audit.check_openssl_update(entries, packages, runtime, osv)
+    [expired] = audit.check_early_updates(
+        entries,
+        {e.package: e.cutoff.isoformat() for e in entries},
+        audit.locked_versions(lock),
+        WEEK,
+        min(e.cutoff for e in entries) + WEEK,
+    )
+    assert "now admits" in expired and "mlflow-skinny" in expired

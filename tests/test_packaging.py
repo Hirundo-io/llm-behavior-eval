@@ -76,6 +76,28 @@ def is_build_output(path: Path) -> bool:
     )
 
 
+@pytest.mark.parametrize(
+    ("python_version", "is_locked"),
+    [
+        ("3.11.5", True),
+        ("3.12.0", True),
+        ("3.13.0", True),
+        ("3.14.0", True),
+        ("3.15.0", False),
+    ],
+)
+def test_lock_python_versions(python_version: str, is_locked: bool) -> None:
+    # The limit is the lock's alone: an upper bound in the published metadata
+    # would send pip on a newer Python to an older release that has none.
+    assert root().pyproject["project"]["requires-python"] == ">=3.11.5"
+    linux = {"sys_platform": "linux", "platform_machine": "x86_64"}
+    environments = root().pyproject["tool"]["uv"]["environments"]
+    assert is_locked == any(
+        Marker(environment).evaluate({**linux, "python_full_version": python_version})
+        for environment in environments
+    )
+
+
 @pytest.mark.parametrize("distribution", NATIVE, ids=ids)
 def test_native_distribution_metadata(distribution: Distribution) -> None:
     project = distribution.pyproject["project"]
@@ -260,11 +282,11 @@ def test_only_conflicting_members_may_stay_out_of_dev() -> None:
 
 
 def test_vllm_release_wheels_match_each_linux_architecture() -> None:
-    version = "0.34.0+cu130.hirundo.2"
+    version = "0.35.0+cu132.hirundo.1"
     release = version.replace("+", "%2B")
     machines = {
-        "x86_64": "3a9e6858d451545813a5a93667b854e077e989612f5c431c4aad7c4fa24b0d7e",
-        "aarch64": "e5ad340db39b0e920f3ff55702b68e815289119c779a04d083d8331be1bdd54c",
+        "x86_64": "2300659d5cdd090edab1e674cbb5978cd853c53b114aef924a30030b39dccc8c",
+        "aarch64": "2d16bf95343da722ad398b617b18497eee267e8d39d158bbc9d6da890993c902",
     }
     sources = root().pyproject["tool"]["uv"]["sources"]["vllm"]
     packages = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))["package"]
