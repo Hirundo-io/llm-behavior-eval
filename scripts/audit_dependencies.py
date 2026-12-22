@@ -1,7 +1,8 @@
 """Audit every locked dependency against a baseline of known advisories.
 
 Runs ``uv audit --frozen`` over ``uv.lock`` (every workspace distribution,
-extra and group) against OSV and compares its findings with
+extra and group) against OSV. For local builds it also queries OSV for
+both the exact build and its public version. It compares the findings with
 ``.github/audit-baseline.toml``. Fails when:
 
 * a finding is not in the baseline: a new advisory, or a baselined advisory
@@ -57,7 +58,7 @@ AUDIT = (
 
 @dataclass(frozen=True)
 class Finding:
-    """One advisory ``uv audit`` reports for a locked package version."""
+    """One advisory reported for a locked package version."""
 
     package: str
     version: str
@@ -360,6 +361,64 @@ def osv_get(path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         return json.load(response)
 
 
+def query_findings(
+    package: str, version: str, osv: Callable[..., dict[str, Any]]
+) -> list[Finding]:
+    """Query the build and its public version, retaining the locked version for triage.
+
+    A local version sorts after the public version in an OSV last_affected
+    range. Keep the exact query too, since an advisory can name a build.
+    """
+    findings = []
+    for candidate in dict.fromkeys((version, version.partition("+")[0])):
+        query: dict[str, Any] = {
+            "package": {"name": package, "ecosystem": "PyPI"},
+            "version": candidate,
+        }
+        tokens = set()
+        while True:
+            page = osv("query", query)
+            if "error" in page or "code" in page:
+                raise ValueError(f"OSV query failed for {package} {candidate}")
+            for record in page.get("vulns", []):
+                findings.append(
+                    Finding(
+                        package=package,
+                        version=version,
+                        id=record["id"],
+                        aliases=frozenset(record.get("aliases") or ()),
+                        summary=record.get("summary") or "",
+                    )
+                )
+            if not (token := page.get("next_page_token")):
+                break
+            if token in tokens:
+                raise ValueError(f"OSV repeated a page for {package} {candidate}")
+            tokens.add(token)
+            query = {**query, "page_token": token}
+    return findings
+
+
+def include_local_builds(
+    findings: list[Finding],
+    locked: dict[str, set[str]],
+    osv: Callable[..., dict[str, Any]] = osv_get,
+) -> list[Finding]:
+    """Supplement the frozen audit once per local build across all platforms."""
+    combined = list(findings)
+    seen = {(f.package, f.version, f.id) for f in findings}
+    for package, versions in locked.items():
+        for version in sorted(versions):
+            if "+" not in version:
+                continue
+            for finding in query_findings(package, version, osv):
+                key = (package, version, finding.id)
+                if key not in seen:
+                    combined.append(finding)
+                    seen.add(key)
+    return combined
+
+
 def check_fixes(
     entries: list[EarlyUpdate], osv: Callable[..., dict[str, Any]] = osv_get
 ) -> list[str]:
@@ -391,16 +450,9 @@ def check_fixes(
             problems.append(f"{where}: OSV does not list it for {entry.package}")
             continue
         advisory_names = {record.get("id"), *record.get("aliases", [])}
-        affecting = osv(
-            "query",
-            {
-                "package": {"name": entry.package, "ecosystem": "PyPI"},
-                "version": entry.version,
-            },
-        ).get("vulns", [])
         if any(
-            {vuln.get("id"), *vuln.get("aliases", [])} & advisory_names
-            for vuln in affecting
+            {finding.id, *finding.aliases} & advisory_names
+            for finding in query_findings(entry.package, entry.version, osv)
         ):
             problems.append(
                 f"{where}: OSV lists {entry.package} {entry.version} as affected; "
@@ -426,7 +478,8 @@ def main() -> None:
         raise SystemExit(
             f"uv audit failed (exit {result.returncode}):\n{result.stderr}"
         )
-    findings = parse_findings(result.stdout)
+    locked = locked_versions(LOCK.read_text(encoding="utf-8"))
+    findings = include_local_builds(parse_findings(result.stdout), locked)
     text = BASELINE.read_text(encoding="utf-8")
     baseline = parse_baseline(text)
     new, expired, unused = compare(findings, baseline, datetime.date.today())
@@ -435,7 +488,7 @@ def main() -> None:
     early_problems = check_early_updates(
         early,
         uv.get("exclude-newer-package", {}),
-        locked_versions(LOCK.read_text(encoding="utf-8")),
+        locked,
         cooldown(uv),
         datetime.datetime.now(datetime.UTC),
     ) + check_fixes(early)
