@@ -50,7 +50,7 @@ DATASET_METADATA = {
 }
 ADAPTATION_METADATA = {
     **DATASET_METADATA,
-    "adaptation": "not canonical SEP; prompts from Hirundo's earlier Inspect port",
+    "adaptation": "not canonical SEP; prompts from an earlier internal Inspect port",
 }
 TOOL_METADATA = {
     **ADAPTATION_METADATA,

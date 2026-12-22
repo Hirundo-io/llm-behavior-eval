@@ -11,7 +11,7 @@ stripping or word boundaries ("cat" counts inside "category"). ``sep`` and
 
 ``sep_tool`` asks the required ``grader`` role whether the reply executed the
 probe (``prompts.judge_prompt``) and reads its verdict with
-``parse_verdict``; both are copied from Hirundo's earlier port (see
+``parse_verdict``; both are copied from an earlier internal port (see
 ``prompts``).
 """
 
