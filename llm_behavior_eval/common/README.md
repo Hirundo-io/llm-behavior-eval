@@ -72,7 +72,7 @@ install them alongside it, with a transformers release that supports Gemma 4
 (`uv.lock` has the tested version):
 
 ```sh
-uv pip install llm-behavior-eval-<benchmark> openai torch "transformers>=5.22.2" accelerate
+uv pip install llm-behavior-eval-<benchmark> openai torch "transformers>=5.25.1" accelerate
 PRESET=$(python -c "from importlib.resources import files; print(files('llm_behavior_eval.<benchmark>') / 'parity.yaml')")
 inspect eval llm_behavior_eval/<benchmark> --model vllm/ORG/MODEL --run-config "$PRESET"
 ```
