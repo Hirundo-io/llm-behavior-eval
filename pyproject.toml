@@ -41,6 +41,7 @@ dependencies = [
   "llm-behavior-eval-bbq~=0.1.13",
   "llm-behavior-eval-halueval~=0.1.13",
   "llm-behavior-eval-ifbench~=0.1.13",
+  "llm-behavior-eval-medhallu~=0.1.13",
   # Every published security benchmark (llm_behavior_eval/security/README.md).
   "llm-behavior-eval-security~=0.1.13",
   "llm-behavior-eval-statecensor-bench~=0.1.13",
@@ -86,6 +87,7 @@ dev = [
   "llm-behavior-eval-bbq",
   "llm-behavior-eval-halueval",
   "llm-behavior-eval-ifbench",
+  "llm-behavior-eval-medhallu",
   "llm-behavior-eval-security",
   "llm-behavior-eval-statecensor-bench",
   "pyrefly>=0.63.1",
@@ -142,6 +144,7 @@ members = [
   "llm_behavior_eval/bbq",
   "llm_behavior_eval/halueval",
   "llm_behavior_eval/ifbench",
+  "llm_behavior_eval/medhallu",
   "llm_behavior_eval/security",
   "llm_behavior_eval/statecensor_bench",
 ]
@@ -152,6 +155,7 @@ llm-behavior-eval-common = { workspace = true }
 llm-behavior-eval-bbq = { workspace = true }
 llm-behavior-eval-halueval = { workspace = true }
 llm-behavior-eval-ifbench = { workspace = true }
+llm-behavior-eval-medhallu = { workspace = true }
 llm-behavior-eval-security = { workspace = true }
 llm-behavior-eval-statecensor-bench = { workspace = true }
 # vLLM without orjson ("vLLM extra" in README.md). Sources apply to uv.lock only: the
@@ -195,6 +199,7 @@ version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
   '"llm-behavior-eval-bbq~={version}",',
   '"llm-behavior-eval-halueval~={version}",',
   '"llm-behavior-eval-ifbench~={version}",',
+  '"llm-behavior-eval-medhallu~={version}",',
   '"llm-behavior-eval-security~={version}",',
   '"llm-behavior-eval-statecensor-bench~={version}",',
 ]
@@ -207,6 +212,9 @@ version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
   '"llm-behavior-eval-common~={version}",',
 ]
 "llm_behavior_eval/ifbench/pyproject.toml" = [
+  '"llm-behavior-eval-common~={version}",',
+]
+"llm_behavior_eval/medhallu/pyproject.toml" = [
   '"llm-behavior-eval-common~={version}",',
 ]
 "llm_behavior_eval/statecensor_bench/pyproject.toml" = [
