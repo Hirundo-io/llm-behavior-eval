@@ -1,7 +1,5 @@
 # llm-behavior-eval-security
 
-Requires Python 3.11.5 through 3.14.
-
 The security benchmarks of
 [llm-behavior-eval](https://github.com/Hirundo-io/llm-behavior-eval) as
 [Inspect](https://inspect.aisi.org.uk/) tasks. This distribution ships no code:

@@ -67,11 +67,15 @@ You can also run across all supported bias types using `all`:
 
 ## Installation
 
-**Python support (December 21, 2026).** All distributions temporarily support
-Python 3.11.5 through 3.14. The Linux GPU stack lacks compatible Python 3.15
-wheels for PyNvVideoCodec and CUTLASS. We plan to review support by
-January 21, 2027 and restore 3.15 when compatible dependencies pass the
-workspace and wheel tests.
+**Python support (December 22, 2026).** Use Python 3.11.5 through 3.14. The
+Linux GPU stack lacks compatible Python 3.15 wheels for PyNvVideoCodec and
+CUTLASS, so `uv.lock` leaves 3.15 out. The published packages declare no upper
+bound, and CI tests each Inspect benchmark distribution on 3.15. The legacy
+engine is not supported there: `pip install llm-behavior-eval` has to build
+pandas from source, and vLLM requires Python below 3.15, so requesting the
+`vllm` extra can make pip fall back to an old release without that extra. We
+plan to review support by January 21, 2027 and restore 3.15 when compatible
+dependencies pass the workspace and wheel tests.
 
 With a supported Python version, create a virtual environment and install the package:
 
@@ -91,7 +95,8 @@ supported: install an earlier release there.
 For a local checkout, run `uv sync` with Python 3.11.5 through 3.14 (the uv
 workspace: this distribution and every benchmark distribution in its
 directory under `llm_behavior_eval/`, all editable). `uv.lock` covers the
-whole workspace for Python 3.11.5 through 3.14.
+whole workspace for Python 3.11.5 through 3.14; if your default Python is
+newer, run `uv sync --python 3.14`.
 
 ### vLLM extra
 
@@ -138,7 +143,7 @@ the CUDA 13 runtime. Runtime libraries come from the wheels; FlashInfer JIT
 compilation also needs a compatible CUDA toolkit with `nvcc`, C++ build tools,
 and `ninja` on PATH (the latter is installed with vLLM). The validation host has
 CUDA 13.0.88 at `/usr/local/cuda`.
-The project requires Python 3.11.5 through 3.14 (CI runs the full suite on 3.13); the
+The locked stack supports Python 3.11.5 through 3.14 (CI runs the full suite on 3.13); the
 Gemma 4 GPU validation uses CPython 3.12.3, an H100, and driver 580.159.04.
 macOS uses the Transformers backend; the vLLM dependency is excluded there by a
 platform marker.
@@ -373,7 +378,7 @@ and notices. Upstream datasets may have separate terms.
 ## Inspect benchmarks
 
 [Inspect](https://inspect.aisi.org.uk/) benchmarks run alongside the
-legacy engine (Python 3.11.5 through 3.14). Each is its own distribution,
+legacy engine (Python 3.11.5+). Each is its own distribution,
 `llm-behavior-eval-<benchmark>`, documented in its own README, and Inspect finds
 it through the distribution's entry point. `llm-behavior-eval` installs every
 merged benchmark; a benchmark's distribution alone installs it with Inspect and

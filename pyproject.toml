@@ -27,7 +27,7 @@ keywords = [
   "bias evaluation",
   "bias in LLMs",
 ]
-requires-python = ">=3.11.5,<3.15"
+requires-python = ">=3.11.5"
 # 3.11.5: soupsieve 3 and later, which fix advisories in 2.x, require it (and 3.11.4
 # fixed GHSA-4xh5-x5gv-qwph).
 # Upper bounds stop at the next release line that may break the APIs used here: the next
@@ -124,8 +124,11 @@ default-groups = ["dev", "ci"]
 # would share a fork with Windows and hold its Torch back to 2.10. vLLM 0.33 and later
 # also pin protobuf==7.36.1 on s390x, which the root's protobuf<7 excludes. The
 # packages built from this workspace still install there, from PyPI, as before.
+# Lock below Python 3.15 only: the Linux GPU stack's PyNvVideoCodec and CUTLASS
+# have no 3.15 wheels yet. This limits uv.lock, not the published requires-python,
+# so that pip on 3.15 does not fall back to an older release without the limit.
 environments = [
-  "sys_platform != 'linux' or platform_machine == 'x86_64' or platform_machine == 'aarch64'",
+  "python_full_version < '3.15' and (sys_platform != 'linux' or platform_machine == 'x86_64' or platform_machine == 'aarch64')",
 ]
 # Every vllm release caps setuptools below 81 on Python 3.12 and later, which removed
 # pkg_resources; nothing vllm, torch or the legacy engine import needs it unguarded.
