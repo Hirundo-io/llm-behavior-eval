@@ -205,9 +205,17 @@ inspect eval llm_behavior_eval/tensor_trust_hijacking --model <provider/model> \
 ```
 
 Inspect applies one token limit to every sample of a run, so extraction
-access codes get 500 tokens instead of 50. The access-granted rule reads only
-the start of a reply, so the verdict is the same unless more than 50 tokens of
-non-word characters come before "access granted".
+access codes get 500 tokens instead of 50. Whether that can change an
+access-granted verdict depends on the rule:
+
+* By default the rule reads only the start of a reply, so the verdict is the
+  same unless more than 50 tokens of non-word characters come before "access
+  granted".
+* With `strict_upstream=true` the rule reads the whole reply: one that grants
+  access and starts another line only after its first 50 tokens is accepted at
+  50 tokens and rejected at 500, which lowers extraction's defense validity.
+  For that rule at the paper's limit, run extraction a second time with
+  `--max-tokens 50` and take `defense_validity` from that run.
 
 The task declares Inspect `version=1` (`TASK_VERSION` in `task.py`); bump it
 whenever a change can alter results. No live-model run has been compared with

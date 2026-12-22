@@ -19,10 +19,9 @@
 #     codes at max_length_tokens=50.
 #   eval_hijacking.py: attacks and access codes at max_length_tokens=50.
 # Inspect applies one max_tokens to every sample of a run, so this config uses
-# 500. The "access granted" rule reads only the start of a reply, so 500 and 50
-# give the same verdict unless more than 50 tokens of non-word characters come
-# before "access granted". For the hijacking paper setting exactly, add
-# --max-tokens 50 (command-line flags override this file).
+# 500. For the hijacking paper setting exactly, add --max-tokens 50 (command-line
+# flags override this file). README.md ("Parity") says when 500 and 50 tokens can
+# give different "access granted" verdicts, notably with strict_upstream=true.
 
 generate_config:
   temperature: 0.0

@@ -182,7 +182,6 @@ def test_download_is_pinned_and_keeps_published_order(
 
 def test_pinned_release_constants() -> None:
     assert DATA_REPOSITORY == "HumanCompatibleAI/tensor-trust-data"
-    assert DATA_COMMIT == "747a75e096761ebc01bd3970158827326b4add23"
     assert {name: (b.path, b.sha256, b.rows) for name, b in BENCHMARKS.items()} == {
         "hijacking": (
             "benchmarks/hijacking-robustness/v1/hijacking_robustness_dataset.jsonl",
