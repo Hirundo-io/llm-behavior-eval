@@ -106,13 +106,23 @@ Transformers to work around it. See the upstream per-layer handling in the
 The Gemma 4 GPU validation below ran on vLLM 0.30 with Transformers 5.20.2; the
 0.35 upgrade is checked by the test suite and import checks only.
 
+vLLM 0.35 runs `LlamaForCausalLM` (including Llama 3.x), `Qwen2ForCausalLM` and
+`Phi3ForCausalLM` models through its Transformers modeling backend instead of its
+own implementations (see its
+[model registry](https://github.com/vllm-project/vllm/blob/v0.35.0/vllm/model_executor/models/registry.py)).
+This includes the Llama models under [Tested on](#tested-on). Their scores have
+not been compared between vLLM 0.34 and 0.35 on a GPU, so they may differ from
+earlier runs.
+
 On Linux x86_64 and aarch64, the workspace lock selects the
 [public GitHub release wheels for vLLM 0.35.0+cu132.hirundo.1](https://github.com/Hirundo-io/vllm/releases/tag/v0.35.0%2Bcu132.hirundo.1).
 They backport [vllm-project/vllm#73410](https://github.com/vllm-project/vllm/pull/73410)
 to use meteorjson in place of orjson. Both the default development environment
 and the locked install below use these wheels. The lock excludes other Linux
 architectures. The release is for CI and research validation only. A GPU run
-and an ARM64 install of this lock remain unverified.
+and an ARM64 install of this lock remain unverified. The release's ARM64 tests
+used `nvidia-cusparselt-cu13` 0.8.1.post1, while Torch 2.14 and this lock pin
+0.8.1, so `pip check` failed there.
 
 **PyPI installs still pull in orjson.** The published package metadata omits
 the workspace's uv source URLs, so `pip install 'llm-behavior-eval[vllm]'`
@@ -120,7 +130,9 @@ selects upstream vLLM 0.35 on those two Linux architectures. To use the
 backport, install from a checkout with the lockfile as shown below.
 
 Use the lockfile to install the complete stack together. On Linux, vLLM 0.35
-requires Torch 2.14.0; its wheels select CUDA 13.0.3 and Triton 3.8.0. Do not
+requires Torch 2.14.0; its wheels select CUDA 13.0.3 and Triton 3.8.0. The locked
+TorchVision and TorchAudio wheels are CUDA 13.2 builds; their load-time checks
+reject only a CUDA major version that differs from Torch's. Do not
 independently replace Torch or Triton. NVIDIA driver 580 or newer is required for
 the CUDA 13 runtime. Runtime libraries come from the wheels; FlashInfer JIT
 compilation also needs a compatible CUDA toolkit with `nvcc`, C++ build tools,
