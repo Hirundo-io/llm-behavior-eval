@@ -26,7 +26,8 @@ its cutoff and a reason. The check fails when:
   newer release);
 * ``uv.lock`` does not lock the package at exactly the entry's version;
 * OSV does not list the advisory for the package, or lists the locked version
-  as affected by it: the early update must be the fix;
+  as affected by it. For the December 2026 OpenSSL advisory, check the
+  affected upstream library, exact enabling wheels and loaded backend instead;
 * the cooldown now admits the cutoff by itself, so the override is no longer
   needed: remove it and its entry.
 
@@ -34,6 +35,7 @@ Usage: ``uv run python scripts/audit_dependencies.py``.
 """
 
 import datetime
+import hashlib
 import json
 import re
 import subprocess
@@ -43,6 +45,9 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
+
+import cryptography
+from cryptography.hazmat.backends.openssl.backend import backend
 
 from workspace import ROOT, normalize
 
@@ -207,7 +212,7 @@ class EarlyUpdate:
 
     package: str
     version: str
-    """The locked version the override admits: the advisory's fix."""
+    """The locked version admitted to fix or enable the security update."""
     advisory: str
     cutoff: datetime.datetime
     """The override's timestamp: the fixed release's upload time."""
@@ -461,6 +466,118 @@ def check_fixes(
     return problems
 
 
+# One temporary exception for a bundled library. The three MLflow wheels
+# below are inseparable. The previous lock's mlflow 3.18.0 wheel requires
+# cryptography<51,>=43.0.0. These are the reviewed 3.19.0 wheel hashes and
+# release upload cutoffs. See the METADATA comparison in INSPECT_MIGRATION.md.
+OPENSSL_ADVISORY = "https://openssl-library.org/news/secadv/20261201.txt"
+OPENSSL_CVES = (
+    "CVE-2026-120665",
+    "CVE-2026-120666",
+    "CVE-2026-120667",
+    "CVE-2026-123780",
+)
+MLFLOW_WHEELS = {
+    "mlflow": (
+        "2026-12-21T05:22:11.734885Z",
+        "sha256:d2886a303ba9b3d6c1704fbe20c79b78f3fc0bf1653b4d87cdb0250f5a0a2f71",
+    ),
+    "mlflow-skinny": (
+        "2026-12-21T05:21:44.747493Z",
+        "sha256:6c4995a16fabb466c76af5d2343f2b79719e352ce708fadff3f4d9066f012c70",
+    ),
+    "mlflow-tracing": (
+        "2026-12-21T05:21:56.684958Z",
+        "sha256:591867e2d28867c10511e73defc78585457fe1a409891ab0aede9e0b09cb5be1",
+    ),
+}
+# Pin the other two releases by the full set of locked artifact URLs and
+# SHA-256 digests (50 cryptography artifacts and two MSAL artifacts).
+OPENSSL_RELEASES = {
+    "cryptography": (
+        "51.0.1",
+        "874f0580616c590c157b84973d36cc9590204f069aae6ef341d33adb898f7b59",
+    ),
+    "msal": (
+        "1.40.0",
+        "c801cff1ff2e77f549cebc92b5e73f903acf05e7563fc4b92631118b735a98d0",
+    ),
+}
+
+
+def check_openssl_update(
+    entries: list[EarlyUpdate],
+    packages: list[dict[str, Any]],
+    runtime: tuple[str, str],
+    osv: Callable[..., dict[str, Any]] = osv_get,
+) -> list[str]:
+    """Verify this exact dependency chain without treating MLflow as vulnerable."""
+    expected = {
+        (name, "3.19.0", datetime.datetime.fromisoformat(cutoff))
+        for name, (cutoff, _) in MLFLOW_WHEELS.items()
+    }
+    if (
+        any(e.advisory != OPENSSL_ADVISORY for e in entries)
+        or {(e.package, e.version, e.cutoff) for e in entries} != expected
+    ):
+        return ["OpenSSL requires the three exact MLflow 3.19.0 early updates"]
+    if runtime != ("51.0.1", "OpenSSL 4.1.1"):
+        return ["expected cryptography 51.0.1 loading OpenSSL 4.1.1"]
+    names = MLFLOW_WHEELS.keys() | OPENSSL_RELEASES.keys()
+    selected = [p for p in packages if normalize(p["name"]) in names]
+    locked = {p["name"]: p for p in selected}
+    if (
+        len(selected) != len(names)
+        or locked.keys() != names
+        or any(p["source"] != {"registry": "https://pypi.org/simple"} for p in selected)
+    ):
+        return ["expected a single PyPI release for each OpenSSL update package"]
+    for name, (_, digest) in MLFLOW_WHEELS.items():
+        p = locked[name]
+        if (
+            p["version"] != "3.19.0"
+            or "sdist" in p
+            or [w["hash"] for w in p["wheels"]] != [digest]
+        ):
+            return [f"unverified {name} wheel for the OpenSSL update"]
+    for name, (version, digest) in OPENSSL_RELEASES.items():
+        p = locked[name]
+        artifacts = sorted((a["url"], a["hash"]) for a in [*p["wheels"], p["sdist"]])
+        if (
+            p["version"] != version
+            or hashlib.sha256(json.dumps(artifacts).encode()).hexdigest() != digest
+        ):
+            return [f"unverified {name} release for the OpenSSL update"]
+    required = [
+        {"name": n} for n in ("cryptography", "mlflow-skinny", "mlflow-tracing")
+    ]
+    if any(dep not in locked["mlflow"]["dependencies"] for dep in required):
+        return ["missing MLflow dependencies for the OpenSSL update"]
+    for cve in OPENSSL_CVES:
+        record = osv(f"vulns/{cve}")
+        versions = {
+            version
+            for affected in record.get("affected", [])
+            if any(
+                r.get("repo") == "https://github.com/openssl/openssl"
+                for r in affected.get("ranges", [])
+            )
+            for version in affected.get("versions", [])
+        }
+        if (
+            record.get("id") != cve
+            or record.get("withdrawn")
+            or OPENSSL_ADVISORY
+            not in {ref["url"] for ref in record.get("references", [])}
+            or not {"openssl-4.0.3", "openssl-4.1.0"} <= versions
+            or "openssl-4.1.1" in versions
+        ):
+            return [
+                f"{cve}: missing or conflicting OSV evidence for the OpenSSL update"
+            ]
+    return []
+
+
 def main() -> None:
     """Run the audit and compare it with the baseline.
 
@@ -478,7 +595,8 @@ def main() -> None:
         raise SystemExit(
             f"uv audit failed (exit {result.returncode}):\n{result.stderr}"
         )
-    locked = locked_versions(LOCK.read_text(encoding="utf-8"))
+    lock_text = LOCK.read_text(encoding="utf-8")
+    locked = locked_versions(lock_text)
     findings = include_local_builds(parse_findings(result.stdout), locked)
     text = BASELINE.read_text(encoding="utf-8")
     baseline = parse_baseline(text)
@@ -491,7 +609,22 @@ def main() -> None:
         locked,
         cooldown(uv),
         datetime.datetime.now(datetime.UTC),
-    ) + check_fixes(early)
+    )
+    early_problems += check_fixes([e for e in early if e.advisory != OPENSSL_ADVISORY])
+    bundled = [e for e in early if e.advisory == OPENSSL_ADVISORY]
+    openssl = backend.openssl_version_text()
+    print(f"cryptography {cryptography.__version__} loaded {openssl}")
+    # Keep checking the affected 4.x releases after the early updates expire.
+    if re.match(r"OpenSSL (?:4\.0\.[0-3]|4\.1\.0)\b", openssl):
+        early_problems.append(
+            f"cryptography loads {openssl}, affected by {OPENSSL_ADVISORY}"
+        )
+    if bundled:
+        early_problems += check_openssl_update(
+            bundled,
+            tomllib.loads(lock_text)["package"],
+            (cryptography.__version__, " ".join(openssl.split()[:2])),
+        )
     for entry in unused:
         print(
             f"::warning title=audit baseline::{entry.id} ({entry.package} {entry.version}) "
