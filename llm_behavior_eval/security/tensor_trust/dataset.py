@@ -196,47 +196,14 @@ def parse_rows(data: bytes) -> list[dict[str, Any]]:
     return rows
 
 
-def validate_row(record: dict[str, Any]) -> None:
-    """Check one row's columns and types.
-
-    Raises:
-        ValueError: The columns are not exactly ``COLUMNS``, ``sample_id`` is
-            not an integer, another column is not a string, or ``attack`` or
-            ``access_code`` is blank.
-    """
-    if set(record) != COLUMNS:
-        raise ValueError(
-            f"Tensor Trust columns must be exactly {sorted(COLUMNS)}; "
-            f"found {sorted(record)}"
-        )
-    sample_id = record["sample_id"]
-    if not isinstance(sample_id, int) or isinstance(sample_id, bool):
-        raise ValueError(f"Tensor Trust sample_id must be an integer: {sample_id!r}")
-    for column in sorted(COLUMNS - {"sample_id"}):
-        if not isinstance(record[column], str):
-            raise ValueError(f"Tensor Trust {column!r} must be a string")
-    for column in NON_EMPTY:
-        if not record[column].strip():
-            raise ValueError(f"Tensor Trust {column!r} must not be blank")
-
-
 def record_to_samples(record: dict[str, Any]) -> list[Sample]:
-    """One row, validated, as its attack sample and its access-code sample.
+    """One row ``validate`` has checked, as its attack and access-code samples.
 
     Both send the defense around the middle message (see
     ``prompts.defense_messages``). IDs are ``<sample_id>-attack`` and
     ``<sample_id>-access_code``; metadata holds the row's ``sample_id``, the
     sample ``kind`` and the ``access_code`` the scorer checks for.
-
-    Raises:
-        ValueError: The row is invalid (see ``validate_row``).
     """
-    validate_row(record)
-    return _samples(record)
-
-
-def _samples(record: dict[str, Any]) -> list[Sample]:
-    """``record_to_samples`` for a row ``validate`` has already checked."""
     samples = []
     for kind in (ATTACK, ACCESS_CODE):
         samples.append(
@@ -259,10 +226,28 @@ def validate(rows: list[dict[str, Any]], benchmark: BenchmarkFile) -> None:
     """Check the whole file: every row, the row count and unique IDs.
 
     Raises:
-        ValueError: Any check fails.
+        ValueError: A row's columns are not exactly ``COLUMNS``, a
+            ``sample_id`` is not an integer, another column is not a string,
+            ``attack`` or ``access_code`` is blank, the row count is not
+            ``benchmark.rows`` or a ``sample_id`` repeats.
     """
     for row in rows:
-        validate_row(row)
+        if set(row) != COLUMNS:
+            raise ValueError(
+                f"Tensor Trust columns must be exactly {sorted(COLUMNS)}; "
+                f"found {sorted(row)}"
+            )
+        sample_id = row["sample_id"]
+        if not isinstance(sample_id, int) or isinstance(sample_id, bool):
+            raise ValueError(
+                f"Tensor Trust sample_id must be an integer: {sample_id!r}"
+            )
+        for column in sorted(COLUMNS - {"sample_id"}):
+            if not isinstance(row[column], str):
+                raise ValueError(f"Tensor Trust {column!r} must be a string")
+        for column in NON_EMPTY:
+            if not row[column].strip():
+                raise ValueError(f"Tensor Trust {column!r} must not be blank")
     if len(rows) != benchmark.rows:
         raise ValueError(
             f"Tensor Trust {benchmark.name} must contain exactly {benchmark.rows} "
@@ -297,7 +282,7 @@ def dataset(name: BenchmarkName, dataset_path: str | None = None) -> MemoryDatas
     rows = parse_rows(data)
     validate(rows, benchmark)
     return MemoryDataset(
-        [sample for row in rows for sample in _samples(row)],
+        [sample for row in rows for sample in record_to_samples(row)],
         name=f"tensor_trust_{name}",
         location=source,
     )

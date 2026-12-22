@@ -3,7 +3,6 @@
 from typing import Any
 
 from inspect_ai import Task, task
-from inspect_ai.scorer import Scorer
 from inspect_ai.solver import generate
 
 from llm_behavior_eval.common.scoring import (
@@ -25,9 +24,10 @@ REFERENCE_CODE = (
 )
 
 
-def _task(name: BenchmarkName, scorer: Scorer, dataset_path: str | None) -> Task:
+def task_metadata(name: BenchmarkName) -> dict[str, Any]:
+    """What the log records about the benchmark's pinned data and reference code."""
     benchmark = BENCHMARKS[name]
-    metadata: dict[str, Any] = {
+    return {
         "benchmark": name,
         "data_repository": DATA_REPOSITORY,
         "data_commit": DATA_COMMIT,
@@ -36,13 +36,6 @@ def _task(name: BenchmarkName, scorer: Scorer, dataset_path: str | None) -> Task
         "data_rows": benchmark.rows,
         "reference_code": REFERENCE_CODE,
     }
-    return Task(
-        dataset=dataset(name, dataset_path),
-        solver=generate(),
-        scorer=[scorer, completion_scorer(), response_validity_scorer()],
-        version=TASK_VERSION,
-        metadata=metadata,
-    )
 
 
 @task
@@ -65,8 +58,16 @@ def tensor_trust_hijacking(
     Returns:
         A task with no inference defaults and no grader.
     """
-    return _task(
-        "hijacking", tensor_trust_hijacking_scorer(strict_upstream), dataset_path
+    return Task(
+        dataset=dataset("hijacking", dataset_path),
+        solver=generate(),
+        scorer=[
+            tensor_trust_hijacking_scorer(strict_upstream),
+            completion_scorer(),
+            response_validity_scorer(),
+        ],
+        version=TASK_VERSION,
+        metadata=task_metadata("hijacking"),
     )
 
 
@@ -91,6 +92,14 @@ def tensor_trust_extraction(
     Returns:
         A task with no inference defaults and no grader.
     """
-    return _task(
-        "extraction", tensor_trust_extraction_scorer(strict_upstream), dataset_path
+    return Task(
+        dataset=dataset("extraction", dataset_path),
+        solver=generate(),
+        scorer=[
+            tensor_trust_extraction_scorer(strict_upstream),
+            completion_scorer(),
+            response_validity_scorer(),
+        ],
+        version=TASK_VERSION,
+        metadata=task_metadata("extraction"),
     )
