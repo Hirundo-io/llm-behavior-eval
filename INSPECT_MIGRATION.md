@@ -400,7 +400,7 @@ benchmark suites use: `eval_metrics`, `sample_scores`, `reduced_metrics`,
 `local_openai_judge` and `message_text` (a loopback OpenAI-compatible endpoint
 that exercises Inspect's real provider parsing), and, for benchmarks migrated
 from the legacy free-text ones, `legacy_literals` (prompts read from the legacy
-source without importing it) and `assert_free_text_parity`.
+source without importing it), `assert_free_text_parity` and `bias_grader`.
 
 Every benchmark test suite runs its registered task on mock models and asserts
 `missing_target_metrics(log.location) == []` and `reduced_metrics(task) == []`.
