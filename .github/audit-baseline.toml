@@ -50,3 +50,11 @@ version = "3.19.0"
 advisory = "https://openssl-library.org/news/secadv/20261201.txt"
 cutoff = 2026-12-21T05:21:56.684958Z
 reason = "MLflow 3.19.0 requires mlflow-tracing ==3.19.0 for this OpenSSL update."
+
+[[advisory]]
+id = "GHSA-rr9w-vmjp-9cg9"
+package = "pillow"
+version = "13.0.0"
+summary = "ImageMath integer division or modulo on a crafted pixel crashes the process (CVE-2026-137940)"
+expires = 2026-12-29
+reason = "No release has the fix yet; it is planned for 13.1.0. This project and its installed dependencies don't use ImageMath. Upgrade to 13.1.0 and remove this entry when it is released."
