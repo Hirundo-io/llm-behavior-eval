@@ -85,8 +85,9 @@ def load_questions(
     revision: str | None = None,
     split: str = "train",
     seed: int = 42,
+    max_duplicates: int = 0,
 ) -> Dataset:
-    """Load, convert and shuffle ``question``/``answer`` rows; reject repeated rows.
+    """Load, convert and shuffle ``question``/``answer`` rows, each kept once.
 
     ``common.dataset.load_dataset`` picks the loader (pinned Hub, local
     ``load_dataset`` source or ``save_to_disk`` folder) and applies HF's seeded
@@ -105,6 +106,8 @@ def load_questions(
             dataset, and to none (the source as it is) with ``dataset_path``.
         split: Dataset split.
         seed: HF shuffle seed, not a model generation setting.
+        max_duplicates: How many rows may repeat an earlier one, as counted in
+            the pinned dataset. After the shuffle, the first copy is kept.
 
     Returns:
         Samples with the question as input and the answer as target (empty when
@@ -114,8 +117,8 @@ def load_questions(
         ValueError: ``dataset_path`` is blank, a row has no question or a blank
             one, a label is not text (``optional_text``), or a saved
             ``DatasetDict`` has no ``split``.
-        DuplicateIdError: Two rows share an ID: identical rows, or (vanishingly
-            unlikely) a hash collision.
+        DuplicateIdError: More than ``max_duplicates`` rows repeat an earlier
+            one, or (vanishingly unlikely) different rows share an ID.
     """
     if dataset_path is not None and not dataset_path.strip():
         raise ValueError("dataset_path is blank; omit it to use the Hub dataset")
@@ -142,8 +145,8 @@ def load_questions(
     )
     return filter_duplicate_ids(
         dataset,
-        max_duplicates=0,
-        reason=f"{benchmark} rows are unique; a repeated ID means repeated rows",
+        max_duplicates=max_duplicates,
+        reason=f"{benchmark}'s pinned dataset repeats {max_duplicates} rows",
     )
 
 

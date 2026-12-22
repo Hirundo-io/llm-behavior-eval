@@ -955,6 +955,20 @@ def test_load_questions_rejects_repeated_rows(hub: Callable[..., list[Any]]) -> 
         questions()
 
 
+def test_load_questions_keeps_one_copy_of_expected_repeats(
+    hub: Callable[..., list[Any]],
+) -> None:
+    rows = [{"question": q, "answer": "a"} for q in ("q", "r", "q", "s")]
+    hub(rows)
+    dataset = questions(max_duplicates=1)
+    assert len(dataset) == 3
+    for _ in range(2):  # Reading the samples again gives the same ones.
+        assert sorted(str(sample.input) for sample in dataset) == ["q", "r", "s"]
+    hub([*rows, rows[0]])
+    with pytest.raises(DuplicateIdError):
+        questions(max_duplicates=1)
+
+
 def test_require_stop_reasons() -> None:
     def state(model: str) -> TaskState:
         return TaskState(ModelName(model), 1, 1, "q", [])

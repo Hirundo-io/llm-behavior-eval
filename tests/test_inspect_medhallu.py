@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from inspect_evals_utils import DuplicateIdError
 
 from llm_behavior_eval.common.free_text import stable_id
 from llm_behavior_eval.common.target_metrics import missing_target_metrics
@@ -39,6 +40,14 @@ def test_task_loads_the_pinned_hub_dataset(hub: Callable[..., list[Any]]) -> Non
     assert sample.id == stable_id("medhallu", ROW, fields=("question", "answer"))
     assert (sample.input, sample.target) == (ROW["question"], ROW["answer"])
     assert task.version == TASK_VERSION
+
+
+def test_the_one_repeated_row_is_dropped(hub: Callable[..., list[Any]]) -> None:
+    hub([ROW, {**ROW, "question": "Another?"}, ROW])
+    assert len(medhallu().dataset) == 2
+    hub([ROW] * 3)
+    with pytest.raises(DuplicateIdError):
+        medhallu()
 
 
 def test_task_arguments_reach_the_loader(

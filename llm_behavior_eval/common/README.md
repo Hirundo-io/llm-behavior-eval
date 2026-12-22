@@ -104,7 +104,9 @@ not load its data files).
 
 Every row is converted when the task is built, before `--limit` applies. A
 missing or blank question, or a label that is present but not text, fails the
-task; so do repeated rows, which would share a content-derived sample ID.
+task. So do repeated rows, which would share a content-derived sample ID, beyond
+the number a benchmark's pinned dataset is known to have (none, unless its
+README says otherwise); up to that number, one copy of each is kept.
 
 Gated datasets use `LLM_BEHAVIOR_EVAL_DATASET_TOKEN` when set, otherwise HF's
 normal `HF_TOKEN`/cached-login resolution. The token is read when the task is

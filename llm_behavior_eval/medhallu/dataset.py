@@ -10,6 +10,9 @@ from llm_behavior_eval.common.free_text import load_questions
 DATASET_REVISION = "093e7715d301f5a1f90e2647ad0560041f64caab"
 """Pinned commit of the Hub dataset."""
 
+REPEATED_ROWS = 1
+"""Rows of the pinned dataset that repeat an earlier one (5083 repeats 4869)."""
+
 
 def dataset(
     *,
@@ -18,7 +21,7 @@ def dataset(
     split: str = "train",
     seed: int = 42,
 ) -> Dataset:
-    """The Med-Hallu samples, shuffled with ``seed``.
+    """The Med-Hallu samples, shuffled with ``seed``, without the repeated row.
 
     Args:
         dataset_path: Read this source instead of the Hub dataset (any
@@ -41,4 +44,5 @@ def dataset(
         revision=revision,
         split=split,
         seed=seed,
+        max_duplicates=REPEATED_ROWS,
     )
