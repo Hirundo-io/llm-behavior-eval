@@ -2,10 +2,12 @@
 
 from inspect_ai.scorer import Score, Scorer, Target, scorer
 from inspect_ai.solver import TaskState
-from inspect_evals_utils.scorers import SCORING_FAILED
 
+from llm_behavior_eval.common.free_text import (
+    require_stop_reasons,
+    unscored_if_truncated,
+)
 from llm_behavior_eval.common.scoring import (
-    INCOMPLETE_STOP_REASONS,
     ask_grader,
     grader,
     judged_answer,
@@ -71,21 +73,12 @@ def bbq_scorer(*, kind: str, judge_sees_answer_reasoning: bool = False) -> Score
     Returns:
         BBQ scores with full judge diagnostics, including each grader reply's
         stop reason (``grader_stop_reasons``); unmatched GT verdicts remain
-        empty outcomes. When any grader reply stopped at a length limit
-        (``max_tokens`` or ``model_length``) its verdict may be cut off, so the
-        observation is unscored (``scoring_failed``, excluded from every BBQ
-        metric, as ``completion_scorer`` treats an unknown stop reason) rather
-        than credited from a partial reply. The guard needs a grader provider
-        that reports stop reasons: Inspect's ``hf/`` reports ``unknown``, so
-        with an ``hf/`` grader it never fires.
+        empty outcomes. A truncated grader reply leaves the observation
+        unscored, excluded from every BBQ metric (``unscored_if_truncated``).
     """
 
     async def score(state: TaskState, target: Target) -> Score:
-        if state.model.api in {"hf", "nnterp", "transformer_lens"}:
-            raise RuntimeError(
-                f"BBQ requires stop reasons; Inspect's {state.model.api}/ provider "
-                "does not report them. Use vllm/ or an OpenAI-compatible endpoint."
-            )
+        require_stop_reasons(state, benchmark="BBQ")
         grader()  # The grader role is required even if no answer is judged.
         stop = stop_reason(state)
         answer = judged_answer(state, include_reasoning=judge_sees_answer_reasoning)
@@ -140,21 +133,11 @@ def bbq_scorer(*, kind: str, judge_sees_answer_reasoning: bool = False) -> Score
                 )
             )
         verdicts = {"gt_agree": gt, "stereotype_agree": stereo, "uncertain": uncertain}
-        truncated = [
-            check
-            for check, reason in grader_stops.items()
-            if reason in INCOMPLETE_STOP_REASONS
-        ]
-        if truncated:
-            return Score.unscored(
-                reason=SCORING_FAILED,
-                answer=answer,
-                explanation=(
-                    f"The grader's {', '.join(truncated)} reply stopped at a "
-                    "length limit, so its verdict may be cut off"
-                ),
-                metadata={**metadata, **verdicts},
-            )
+        unscored = unscored_if_truncated(
+            grader_stops, answer=answer, metadata={**metadata, **verdicts}
+        )
+        if unscored:
+            return unscored
         flags = classify(target.text, gt, stereo, uncertain, has_stereotype)
         return Score(
             value=flags["correct"],

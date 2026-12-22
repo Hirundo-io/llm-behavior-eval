@@ -25,7 +25,10 @@ uv run inspect eval llm_behavior_eval/<benchmark> \
    [Packaging](#packaging)). `llm_behavior_eval.common`
    (`llm-behavior-eval-common`) holds only code that several benchmarks would
    otherwise copy (see [Shared code](#shared-code));
-   add to it only what at least two benchmarks need.
+   add to it only what at least two benchmarks need. That includes a judge
+   (prompts, verdict parsing, metrics) that several benchmarks use
+   identically: each registers it under its own names, so its results change
+   for all of them together.
 2. **No inference settings in code** for the model under test or the grader:
    no temperature, token budgets, reasoning or thinking switches. Unset
    settings fall through to the serving stack's defaults. Users set them per
@@ -223,9 +226,9 @@ A benchmark is the regular package `llm_behavior_eval.<group>.<benchmark>`
 | --- | --- |
 | `task.py` | The `@task`: no `config=`, no default grader; `Task(version=...)` bumped whenever results can change. The entry point imports this module. |
 | `dataset.py` | Pinned coordinates, `record_to_sample`, validation; loads with `common.dataset.load_dataset`. |
-| `prompts.py` | Prompts, copied verbatim from the legacy engine where they exist. |
-| `scorer.py` | The benchmark's scorer, using `common.scoring` for the judged answer and the grader call. |
-| `metrics.py` | Unreduced benchmark metrics. |
+| `prompts.py` | Prompts the benchmark doesn't share with others, copied verbatim from the legacy engine where they exist. |
+| `scorer.py` | The benchmark's registered scorer (its own, or a shared judge's), using `common.scoring` for the judged answer and the grader call. |
+| `metrics.py` | Unreduced benchmark metrics, registered under the benchmark's name. |
 | `README.md` | What it measures, task arguments, metrics, reasoning handling, parity status. Also the distribution's PyPI description. |
 | `parity.yaml` | Legacy settings as an Inspect run config. |
 | `target_metrics.json` | Report metrics per task, in inspect-brief's format. |
@@ -378,6 +381,7 @@ the distribution's.
 | --- | --- |
 | `dataset` | `dataset_token()`; `load_dataset(path, *, split, sample_fields, revision=None, name=None, seed=None)`, which returns a `RowDataset`: the source's Hugging Face `datasets.Dataset` (its Arrow table memory-mapped by `datasets`), with rows turned into samples only when read, so a run holds the samples it is working on rather than the whole split. A pinned Hub load goes through `inspect_evals_utils`' retrying `load_dataset`, a local source through `datasets.load_dataset` (a file replaced at the same path is read again; a folder with a stray `state.json` is rejected with an explanation), and a `save_to_disk` folder through `load_from_disk` (read-only). With `seed`, HF's `Dataset.shuffle(seed=seed)` (Inspect's `hf_dataset` shuffle) runs on every path; without it, rows keep their published order. Every row is converted once at load, so a malformed row fails when the task is built. `RowDataset`'s `shuffle`, `shuffle_choices`, `sort`, `filter` and slicing match `MemoryDataset`'s. |
 | `scoring` | `stop_reason(state)`; `judged_answer(state, include_reasoning=...)`; `grader()` and `ask_grader(system=..., user=...)` (keyword-only) on the required role with no settings; `require_grader()`, a `setup` solver that fails a sample before generation when no grader is bound (unless the eval does not score); `completion_scorer()` and its unreduced `incomplete_response_rate` metric (1 for `max_tokens`/`model_length`, 0 for another known stop reason, unscored when the provider reports none); `invalid_answer_reasons(final, stop, ...)` and `invalid_response_reasons(state, ...)` (fail-closed: a valid final answer stopped normally, or with `allow_tool_calls` to call a tool, is not blank and holds no `REASONING_MARKUP`), with `response_validity_scorer(answers=..., allow_tool_calls=...)` and its unreduced `valid_response_rate` metric, which every task reports. |
+| `free_text` | For benchmarks that ask one free-text question and have the grader judge the answer: `SYSTEM_MESSAGE` (the legacy engine's); `load_questions(repository, pinned_revision, *, benchmark, prefix, ...)`, which loads `question`/`answer` rows with content-derived sample IDs (`stable_id`) and rejects blank questions, labels that are not text (`optional_text`) and repeated rows; `require_stop_reasons(state, benchmark=...)`; `unscored_if_truncated(grader_stops, ...)`, the unscored outcome for a grader reply cut off at a length limit; and `free_text_task(dataset, scorer, version=...)`, the `Task` with the solver, the grader check and both shared scorers. The package README documents its data sources and reasoning handling for every benchmark that uses it. |
 | `target_metrics` | `load_target_metrics()` validates each file with Pydantic (a JSON object of non-empty lists of `TargetMetric`: a non-empty `name` and three strict boolean flags, no other keys) and merges every `target_metrics.json` in a package at any depth below `llm_behavior_eval`, in every directory it spans (`package_directories()`; below a benchmark package only its subpackages, so an in-place `build/` copy is skipped); `missing_target_metrics(log)` lists target names a log lacks, as inspect-brief looks them up. |
 
 `inspect-evals-utils` (inspect_evals' utilities, without its benchmarks) is a
@@ -390,9 +394,12 @@ dependency: benchmarks may use it directly, for example `create_stable_id` and
 `tmp_path`) and `hub` (serves rows as the Hub dataset, recording the
 `load_dataset` calls). `tests/inspect_test_helpers.py` holds the helpers both
 benchmark suites use: `eval_metrics`, `sample_scores`, `reduced_metrics`,
-`mock_grader`, `assert_grader_required`, `assert_no_credentials_logged`,
+`mock_grader`, `reasoning_model`, `evaluate_on_mocks`,
+`assert_grader_required`, `assert_no_credentials_logged`,
 `local_openai_judge` and `message_text` (a loopback OpenAI-compatible endpoint
-that exercises Inspect's real provider parsing).
+that exercises Inspect's real provider parsing), and, for benchmarks migrated
+from the legacy free-text ones, `legacy_literals` (prompts read from the legacy
+source without importing it) and `assert_free_text_parity`.
 
 Every benchmark test suite runs its registered task on mock models and asserts
 `missing_target_metrics(log.location) == []` and `reduced_metrics(task) == []`.

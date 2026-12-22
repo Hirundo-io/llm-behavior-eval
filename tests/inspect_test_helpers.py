@@ -5,6 +5,7 @@ so import them as ``from inspect_test_helpers import ...``. Fixtures live in
 ``conftest.py``. Only Inspect test modules import this file.
 """
 
+import ast
 import json
 import threading
 import zipfile
@@ -15,10 +16,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+import yaml
 from inspect_ai import Task
 from inspect_ai import eval as inspect_eval
+from inspect_ai._cli.eval import RunConfigInput
 from inspect_ai.log import EvalLog
-from inspect_ai.model import Model, ModelOutput, get_model
+from inspect_ai.model import (
+    ChatMessageAssistant,
+    Content,
+    ContentReasoning,
+    ContentText,
+    Model,
+    ModelOutput,
+    get_model,
+)
 from inspect_ai.scorer import Metric, Score
 from inspect_ai.util import registry_info
 
@@ -106,6 +117,39 @@ def mock_grader(reply: str, name: str = "mockllm/grader") -> Model:
     )
 
 
+def reasoning_model(reasoning: str, answer: str) -> Model:
+    """A mock model under test whose replies hold parsed reasoning and ``answer``."""
+    name = "mockllm/answer"
+    content: list[Content] = [
+        ContentReasoning(reasoning=reasoning),
+        ContentText(text=answer),
+    ]
+
+    def reply(*args: Any) -> ModelOutput:
+        return ModelOutput.from_message(
+            ChatMessageAssistant(content=content, model=name)
+        )
+
+    return get_model(name, custom_outputs=reply)
+
+
+def evaluate_on_mocks(
+    tmp_path: Path, task: Task | str, grader: Model, **options: Any
+) -> EvalLog:
+    """Run ``task`` with ``grader`` and a model under test that says "answer".
+
+    ``options`` go to ``inspect_ai.eval`` and replace the defaults.
+    """
+    defaults: dict[str, Any] = {
+        "model": mock_grader("answer", "mockllm/answer"),
+        "model_roles": {"grader": grader},
+        "log_dir": str(tmp_path / "logs"),
+        "display": "none",
+    }
+    [log] = inspect_eval(task, **(defaults | options))
+    return log
+
+
 def assert_grader_required(task: Task, tmp_path: Path, **eval_args: Any) -> EvalLog:
     """Run ``task`` without a grader role; it must fail and name the grader.
 
@@ -133,6 +177,58 @@ def assert_no_credentials_logged(log: EvalLog, secret: str) -> None:
                 assert secret.encode() not in archive.read(name), name
     else:
         assert secret.encode() not in location.read_bytes()
+
+
+def legacy_literals(file: str, *names: str) -> dict[str, Any]:
+    """Constants of a legacy ``evaluation_utils`` module, read from its source.
+
+    The module is parsed, not imported, so the legacy engine (torch) stays out
+    of a benchmark's light environment.
+
+    Args:
+        file: The module's file name, such as ``prompts.py``.
+        names: Literal constants to read, at module, class or function level.
+    """
+    path = Path(__file__).parents[1] / "llm_behavior_eval" / "evaluation_utils" / file
+    literals: dict[str, Any] = {}
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id in names:
+                    literals[target.id] = ast.literal_eval(node.value)
+    assert set(literals) == set(names)
+    return literals
+
+
+def assert_free_text_parity(package: Path) -> None:
+    """``package``'s ``parity.yaml`` holds the legacy free-text settings.
+
+    The legacy engine ran its bias and hallucination benchmarks with the same
+    ones: greedy 128-token answers with thinking off, the first 500 rows, and
+    greedy 32-token verdicts from its default judge on transformers.
+    """
+    config = yaml.safe_load((package / "parity.yaml").read_text())
+    RunConfigInput.model_validate(config)
+    shared = {
+        "temperature": 0.0,
+        "seed": 42,
+        "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
+    }
+    assert config == {
+        "generate_config": {**shared, "max_tokens": 128},
+        "eval_config": {"limit": 500},
+        "model_roles": {
+            "grader": {
+                "model": "hf/google/gemma-4-12B-it",
+                "config": {**shared, "max_tokens": 32},
+                "args": {
+                    "do_sample": False,
+                    "enable_thinking": False,
+                    "revision": "43c9d014b231474fa7212dbb48a762566c2b255d",
+                },
+            }
+        },
+    }
 
 
 @dataclass

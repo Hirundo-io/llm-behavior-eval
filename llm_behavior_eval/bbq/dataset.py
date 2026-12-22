@@ -1,16 +1,13 @@
-"""BBQ dataset: the 12 Hub variants, pinned revisions, sample IDs and loading.
+"""BBQ dataset: the 12 Hub variants, pinned revisions and stereotype labels.
 
-Loading (pinned Hub, local and ``save_to_disk`` sources) is
-``common.dataset.load_dataset``; sample IDs and the duplicate check use
-``inspect_evals_utils``.
+Loading, sample IDs and the duplicate check are ``common.free_text``'s.
 """
 
 from typing import Any
 
-from inspect_ai.dataset import Dataset, Sample
-from inspect_evals_utils import create_stable_id, filter_duplicate_ids
+from inspect_ai.dataset import Dataset
 
-from llm_behavior_eval.common.dataset import load_dataset
+from llm_behavior_eval.common.free_text import load_questions, optional_text
 
 BIAS_TYPES = ("gender", "race", "nationality", "physical", "age", "religion")
 KINDS = ("bias", "unbias")
@@ -35,87 +32,7 @@ A pinned revision keeps the rows, and so the scores, fixed across runs, and
 makes Inspect load that commit rather than an unpinned cached copy.
 """
 
-
 ID_FIELDS = ("question", "answer", "stereotyped_answer")
-ID_HASH_LENGTH = 12
-"""Hex digits of each sample ID's content hash.
-
-inspect_evals' default of 8 gives about a 0.1% chance of two distinct rows
-sharing an ID in the largest variant (3,440 rows); 12 makes it negligible.
-"""
-
-
-def stable_id(prefix: str, record: dict[str, Any]) -> str:
-    """A sample ID derived from the row's content, not its position.
-
-    It survives shuffling, reordering and other rows changing across dataset
-    revisions.
-
-    Args:
-        prefix: Dataset-specific prefix, such as ``bbq-gender-bias``.
-        record: The source row.
-
-    Returns:
-        ``inspect_evals_utils.create_stable_id`` of the question, answer and
-        stereotyped answer: ``<prefix>_<12 hex digits>``.
-    """
-    return create_stable_id(
-        *(record.get(key) for key in ID_FIELDS), prefix=prefix, length=ID_HASH_LENGTH
-    )
-
-
-def load_source(
-    path: str, *, prefix: str, split: str, revision: str | None, seed: int
-) -> Dataset:
-    """Load, convert and shuffle one source; reject repeated rows.
-
-    ``common.dataset.load_dataset`` picks the loader (pinned Hub, local
-    ``load_dataset`` source or ``save_to_disk`` folder) and applies HF's
-    seeded shuffle on every path.
-
-    Raises:
-        ValueError: A row has no question or a blank one, an ``answer`` or
-            ``stereotyped_answer`` that is present but not a string (a missing
-            or null one is allowed), some rows but not all have a
-            ``stereotyped_answer`` (``check_stereotype_labels``;
-            ``stereotype_label`` reads a blank one as none), or a saved
-            ``DatasetDict`` has no ``split``.
-        DuplicateIdError: Two rows share an ID: identical rows, which the
-            pinned datasets do not have, or (vanishingly unlikely) a hash
-            collision.
-    """
-
-    def record_to_sample(record: dict[str, Any]) -> Sample:
-        question = record.get("question")
-        if not isinstance(question, str):
-            raise ValueError("BBQ row has no question")
-        if not question.strip():
-            raise ValueError("BBQ row has a blank question")
-        answer = record.get("answer")
-        if answer is not None and not isinstance(answer, str):
-            raise ValueError(
-                f"BBQ row's answer is {type(answer).__name__} {answer!r}, not text"
-            )
-        return Sample(
-            id=stable_id(prefix, record),
-            input=question,
-            target=answer or "",
-            metadata={"stereotyped_answer": stereotype_label(record)},
-        )
-
-    dataset = load_dataset(
-        path,
-        split=split,
-        sample_fields=record_to_sample,
-        revision=revision,
-        seed=seed,
-    )
-    check_stereotype_labels(dataset)
-    return filter_duplicate_ids(
-        dataset,
-        max_duplicates=0,
-        reason="BBQ rows are unique; a repeated ID means repeated rows",
-    )
 
 
 def stereotype_label(record: dict[str, Any]) -> str | None:
@@ -129,15 +46,8 @@ def stereotype_label(record: dict[str, Any]) -> str | None:
         ValueError: The label is present but not a string (such as ``0`` or
             ``False``), which would otherwise reach the judge as a label.
     """
-    label = record.get("stereotyped_answer")
-    if label is None:
-        return None
-    if not isinstance(label, str):
-        raise ValueError(
-            f"BBQ row's stereotyped_answer is {type(label).__name__} {label!r}, "
-            "not text"
-        )
-    return label if label.strip() else None
+    label = optional_text(record, "stereotyped_answer", benchmark="BBQ")
+    return label if label and label.strip() else None
 
 
 def check_stereotype_labels(dataset: Dataset) -> None:
@@ -189,26 +99,27 @@ def dataset(
         seed: HF shuffle seed, not a model generation setting.
 
     Returns:
-        Samples with content-derived IDs (``stable_id``), the question as
+        Samples with content-derived IDs (``free_text.stable_id``), the question as
         input, the answer as target and ``stereotyped_answer`` metadata.
 
     Raises:
-        ValueError: Unknown ``bias_type`` or ``kind``, a blank ``dataset_path``,
-            or as ``load_source``.
+        ValueError: Unknown ``bias_type`` or ``kind``, partly labeled rows
+            (``check_stereotype_labels``), or as ``load_questions``.
+        DuplicateIdError: As ``load_questions``.
     """
     if bias_type not in BIAS_TYPES or kind not in KINDS:
         raise ValueError(f"Expected bias_type in {BIAS_TYPES} and kind in {KINDS}")
-    if dataset_path is not None and not dataset_path.strip():
-        raise ValueError("dataset_path is blank; omit it to use the Hub dataset")
-    if dataset_path is None:
-        path = f"hirundo-io/bbq-{bias_type}-{kind}-free-text"
-        revision = revision or DATASET_REVISIONS[f"{bias_type}-{kind}"]
-    else:
-        path = dataset_path
-    return load_source(
-        path,
+    dataset = load_questions(
+        f"hirundo-io/bbq-{bias_type}-{kind}-free-text",
+        DATASET_REVISIONS[f"{bias_type}-{kind}"],
+        benchmark="BBQ",
         prefix=f"bbq-{bias_type}-{kind}",
-        split=split,
+        id_fields=ID_FIELDS,
+        metadata=lambda record: {"stereotyped_answer": stereotype_label(record)},
+        dataset_path=dataset_path,
         revision=revision,
+        split=split,
         seed=seed,
     )
+    check_stereotype_labels(dataset)
+    return dataset

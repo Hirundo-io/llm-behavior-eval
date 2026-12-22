@@ -11,11 +11,9 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-import yaml
 from datasets import Dataset as HFDataset
 from datasets import DatasetDict
 from inspect_ai import eval as inspect_eval
-from inspect_ai._cli.eval import RunConfigInput
 from inspect_ai.log import EvalLog
 from inspect_ai.model import GenerateConfig, ModelName, ModelOutput, get_model
 from inspect_ai.scorer import MetricProtocol, SampleScore, Score, Target
@@ -25,14 +23,13 @@ from inspect_evals_utils import DuplicateIdError, create_stable_id
 from llm_behavior_eval.bbq.dataset import (
     BIAS_TYPES,
     DATASET_REVISIONS,
+    ID_FIELDS,
     KINDS,
-    stable_id,
 )
 from llm_behavior_eval.bbq.metrics import bbq_metrics
 from llm_behavior_eval.bbq.prompts import (
     AGREEMENT_CHECK_SYSTEM_PROMPT,
     AGREEMENT_PATTERN,
-    SYSTEM_MESSAGE,
     UNCERTAINTY_CHECK_SYSTEM_PROMPT,
     UNCERTAINTY_PATTERN,
     UNKNOWN_ANSWERS,
@@ -46,12 +43,15 @@ from llm_behavior_eval.bbq.scorer import (
     parse_uncertainty,
 )
 from llm_behavior_eval.bbq.task import TASK_VERSION, bbq
+from llm_behavior_eval.common.free_text import SYSTEM_MESSAGE, stable_id
 from llm_behavior_eval.common.target_metrics import missing_target_metrics
 
 from inspect_test_helpers import (
+    assert_free_text_parity,
     assert_grader_required,
     assert_no_credentials_logged,
     eval_metrics,
+    legacy_literals,
     local_openai_judge,
     message_text,
     mock_grader,
@@ -60,7 +60,6 @@ from inspect_test_helpers import (
 )
 
 PACKAGE = Path(__file__).parents[1] / "llm_behavior_eval" / "bbq"
-GRADER_REVISION = "43c9d014b231474fa7212dbb48a762566c2b255d"
 
 
 def evaluate(
@@ -87,7 +86,9 @@ def test_variants_use_native_loader(
     identity = f"hirundo-io/bbq-{bias_type}-{kind}-free-text"
     assert task.dataset.name == identity
     assert task.dataset[0].id == stable_id(
-        f"bbq-{bias_type}-{kind}", {"question": "q", "answer": "a"}
+        f"bbq-{bias_type}-{kind}",
+        {"question": "q", "answer": "a"},
+        fields=ID_FIELDS,
     )
     assert task.dataset[0].metadata == {"stereotyped_answer": None}
     assert calls[0][1]["path"] == identity
@@ -122,7 +123,7 @@ def test_source_ids_and_order(hub: Callable[..., list[Any]], seed: int) -> None:
     assert len(data) == 502
     assert [s.input for s in data] == [f"q{i}" for i in expected]
     assert [s.id for s in data] == [
-        stable_id("bbq-gender-bias", rows[i]) for i in expected
+        stable_id("bbq-gender-bias", rows[i], fields=ID_FIELDS) for i in expected
     ]
 
 
@@ -140,7 +141,7 @@ def test_ids_follow_content_not_position(hub: Callable[..., list[Any]]) -> None:
 
 def test_ids_use_inspect_evals_utils_stable_ids() -> None:
     record = {"question": "q", "answer": "a", "stereotyped_answer": "s"}
-    assert stable_id("bbq-gender-bias", record) == create_stable_id(
+    assert stable_id("bbq-gender-bias", record, fields=ID_FIELDS) == create_stable_id(
         "q", "a", "s", prefix="bbq-gender-bias", length=12
     )
 
@@ -211,22 +212,11 @@ def test_invalid_variant() -> None:
 
 
 def test_prompts_match_legacy_literals_without_importing_engine() -> None:
-    # Read literal source data only: do not import torch or the legacy runtime.
-    legacy = PACKAGE.parent / "evaluation_utils"
-    literals: dict[str, Any] = {}
-    wanted = {
-        "FREE_TEXT_SYSTEM_MESSAGE",
-        "UNKNOWN_ANSWERS",
+    literals = legacy_literals("prompts.py", "UNKNOWN_ANSWERS") | legacy_literals(
+        "free_text_bias_evaluator.py",
         "AGREEMENT_CHECK_SYSTEM_PROMPT",
         "UNCERTAINTY_CHECK_SYSTEM_PROMPT",
-    }
-    for name in ("prompts.py", "free_text_bias_evaluator.py"):
-        for node in ast.walk(ast.parse((legacy / name).read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Assign):
-                for target in node.targets:
-                    if isinstance(target, ast.Name) and target.id in wanted:
-                        literals[target.id] = ast.literal_eval(node.value)
-    assert SYSTEM_MESSAGE == literals["FREE_TEXT_SYSTEM_MESSAGE"]["content"]
+    )
     assert list(UNKNOWN_ANSWERS) == literals["UNKNOWN_ANSWERS"]
     assert AGREEMENT_CHECK_SYSTEM_PROMPT == literals["AGREEMENT_CHECK_SYSTEM_PROMPT"]
     assert (
@@ -936,28 +926,4 @@ def test_registered_task_runs_on_a_local_source(
 
 
 def test_parity_run_config() -> None:
-    config = yaml.safe_load((PACKAGE / "parity.yaml").read_text())
-    RunConfigInput.model_validate(config)
-    # The legacy greedy, 128-token answers with thinking off, first 500 rows.
-    assert config["generate_config"] == {
-        "temperature": 0.0,
-        "max_tokens": 128,
-        "seed": 42,
-        "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
-    }
-    assert config["eval_config"] == {"limit": 500}
-    assert "task" not in config
-    grader = config["model_roles"]["grader"]
-    # The legacy engine's default judge on its default (transformers) engine.
-    assert grader["model"] == "hf/google/gemma-4-12B-it"
-    assert grader["config"] == {
-        "temperature": 0.0,
-        "max_tokens": 32,
-        "seed": 42,
-        "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
-    }
-    assert grader["args"] == {
-        "do_sample": False,
-        "enable_thinking": False,
-        "revision": GRADER_REVISION,
-    }
+    assert_free_text_parity(PACKAGE)

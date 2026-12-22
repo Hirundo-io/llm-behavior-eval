@@ -37,6 +37,7 @@ from inspect_ai.scorer import (
 )
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.tool import ToolCall
+from inspect_evals_utils import DuplicateIdError
 
 from llm_behavior_eval.common import dataset as common_dataset
 from llm_behavior_eval.common.dataset import (
@@ -45,6 +46,13 @@ from llm_behavior_eval.common.dataset import (
     dataset_token,
     is_saved_dataset,
     load_dataset,
+)
+from llm_behavior_eval.common.free_text import (
+    SYSTEM_MESSAGE,
+    free_text_task,
+    load_questions,
+    require_stop_reasons,
+    stable_id,
 )
 from llm_behavior_eval.common.scoring import (
     REASONING_MARKUP,
@@ -68,6 +76,7 @@ from llm_behavior_eval.common.target_metrics import (
 from inspect_test_helpers import (
     assert_grader_required,
     eval_metrics,
+    legacy_literals,
     mock_grader,
     reduced_metrics,
     sample_scores,
@@ -884,3 +893,77 @@ def test_entry_points_do_not_load_the_legacy_engine() -> None:
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
     assert result.stdout.strip() == "False"
+
+
+# Free-text question benchmarks
+
+
+def questions(**options: Any) -> RowDataset:
+    return cast(
+        "RowDataset",
+        load_questions("org/data", "pin", benchmark="Demo", prefix="demo", **options),
+    )
+
+
+def test_load_questions(hub: Callable[..., list[Any]], tmp_path: Path) -> None:
+    row = {"question": "q", "answer": None, "extra": "x"}
+    calls = hub([row])
+    [sample] = questions()
+    assert (sample.input, sample.target, sample.metadata) == ("q", "", None)
+    assert sample.id == stable_id("demo", row, fields=("question", "answer"))
+    [sample] = questions(
+        id_fields=("question", "extra"), metadata=lambda record: {"e": record["extra"]}
+    )
+    assert sample.metadata == {"e": "x"}
+    assert sample.id == stable_id("demo", row, fields=("question", "extra"))
+    # The pin is the Hub dataset's: a local source has none unless given one.
+    questions(revision="other")
+    questions(dataset_path=str(tmp_path))
+    assert [call[1].get("revision") for call in calls] == ["pin", "pin", "other", None]
+
+
+@pytest.mark.parametrize(
+    ("rows", "options", "message"),
+    [
+        ([{"answer": "a"}], {}, "Demo row has no question"),
+        ([{"question": " ", "answer": "a"}], {}, "Demo row has a blank question"),
+        ([{"question": "q", "answer": 0}], {}, "Demo row's answer is int 0, not text"),
+        ([{"question": "q", "answer": "a"}], {"dataset_path": " "}, "is blank"),
+    ],
+)
+def test_load_questions_rejects_bad_rows(
+    hub: Callable[..., list[Any]],
+    rows: list[dict[str, Any]],
+    options: dict[str, Any],
+    message: str,
+) -> None:
+    hub(rows)
+    with pytest.raises(ValueError, match=message):
+        questions(**options)
+
+
+def test_load_questions_rejects_repeated_rows(hub: Callable[..., list[Any]]) -> None:
+    hub([{"question": "q", "answer": "a"}] * 2)
+    with pytest.raises(DuplicateIdError):
+        questions()
+
+
+def test_require_stop_reasons() -> None:
+    def state(model: str) -> TaskState:
+        return TaskState(ModelName(model), 1, 1, "q", [])
+
+    require_stop_reasons(state("vllm/model"), benchmark="Demo")
+    with pytest.raises(RuntimeError, match="Demo requires stop reasons.*hf/"):
+        require_stop_reasons(state("hf/model"), benchmark="Demo")
+
+
+def test_free_text_system_message_matches_legacy() -> None:
+    legacy = legacy_literals("prompts.py", "FREE_TEXT_SYSTEM_MESSAGE")
+    assert SYSTEM_MESSAGE == legacy["FREE_TEXT_SYSTEM_MESSAGE"]["content"]
+
+
+def test_free_text_task_has_no_settings() -> None:
+    task = free_text_task(MemoryDataset([Sample("q")]), completion_scorer(), version=3)
+    assert task.version == 3
+    assert task.config == GenerateConfig()
+    assert task.setup is not None
