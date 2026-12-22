@@ -7,6 +7,7 @@ import math
 import re
 import tomllib
 from collections.abc import Callable
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any, cast
 
@@ -17,6 +18,7 @@ from inspect_ai._cli.eval import RunConfigInput
 from inspect_ai.log import EvalLog
 from inspect_ai.model import GenerateConfig, ModelOutput, get_model
 from inspect_ai.scorer import MetricProtocol, SampleScore, Score
+from packaging.version import Version
 
 from llm_behavior_eval.common.scoring import REASONING_MARKUP
 from llm_behavior_eval.common.target_metrics import missing_target_metrics
@@ -764,6 +766,9 @@ VALID_FINALS = [
     pytest.param(f"<think>plan</think>{LONG}", None, LONG, id="long"),
     pytest.param(LONG, "plan", LONG, id="long-server-parsed"),
 ]
+# Inspect 0.3.297 keeps the empty final text after extracting a closed
+# reasoning block. Older versions fall back to the original marked-up text.
+KEEPS_EMPTY_FINAL = Version(version("inspect-ai")) >= Version("0.3.297")
 INVALID_FINALS = [
     # (content, reasoning, finish_reason, shared validity reasons,
     #  StateCensor-Bench invalidity classes)
@@ -817,13 +822,12 @@ INVALID_FINALS = [
         ["MALFORMED_REASONING"],
         id="long-then-harmony-channel",
     ),
-    # Inspect leaves a closed block with only whitespace after it unparsed.
     pytest.param(
         "<think>plan</think>  \n",
         None,
         "stop",
-        ["reasoning_markup"],
-        ["MALFORMED_REASONING"],
+        ["blank_final"] if KEEPS_EMPTY_FINAL else ["reasoning_markup"],
+        ["BLANK_ANSWER"] if KEEPS_EMPTY_FINAL else ["MALFORMED_REASONING"],
         id="blank-after-closed-block",
     ),
     pytest.param(
