@@ -197,6 +197,63 @@ def test_the_early_update_must_be_the_fix() -> None:
     assert "does not list it for semver" in unlisted
 
 
+def test_local_build_includes_exact_and_public_advisories() -> None:
+    version = "1.0+vendor.2"
+    locked = audit.locked_versions(
+        f'[[package]]\nname = "pkg"\nversion = "{version}"\n' * 2
+    )
+    calls = []
+
+    def osv(path: str, query: dict) -> dict:
+        assert path == "query"
+        assert query["package"] == {"name": "pkg", "ecosystem": "PyPI"}
+        calls.append((query["version"], query.get("page_token")))
+        if query["version"] == version:
+            return {"vulns": [{"id": "exact"}, {"id": "shared"}]}
+        if "page_token" not in query:
+            return {"vulns": [{"id": "shared"}], "next_page_token": "more"}
+        return {"vulns": [{"id": "public", "aliases": ["CVE-1"], "summary": "test"}]}
+
+    original = audit.parse_findings(report(("pkg", "shared", []), version=version))
+    findings = audit.include_local_builds(original, locked | {"other": {"1.0"}}, osv)
+    assert calls == [(version, None), ("1.0", None), ("1.0", "more")]
+    assert [(f.version, f.id) for f in findings] == [
+        (version, "shared"),
+        (version, "exact"),
+        (version, "public"),
+    ]
+    assert findings[-1].summary == "test"
+    # An exception for the public version cannot cover the local build.
+    baseline = entry("CVE-1", "pkg")
+    assert audit.compare(findings, audit.parse_baseline(baseline), TODAY)[0] == findings
+    local = audit.parse_baseline(baseline.replace("1.0", version))
+    assert audit.compare(findings, local, TODAY)[0] == findings[:-1]
+
+
+def test_local_build_query_failure_stops_the_audit() -> None:
+    def osv(path: str, query: dict) -> dict:
+        if query["version"] == "1.0":
+            raise TimeoutError
+        return {}
+
+    with pytest.raises(TimeoutError):
+        audit.include_local_builds([], {"pkg": {"1.0+build"}}, osv)
+
+
+@pytest.mark.parametrize(
+    "page", [{"error": "unavailable"}, {"next_page_token": "same"}]
+)
+def test_incomplete_osv_results_stop_the_audit(page: dict) -> None:
+    with pytest.raises(ValueError, match="OSV"):
+        audit.include_local_builds([], {"pkg": {"1.0+build"}}, lambda *_: page)
+
+
+def test_local_early_update_must_also_clear_the_public_advisory() -> None:
+    entries = audit.parse_early_updates(early(version="3.1.3+build"))
+    [problem] = audit.check_fixes(entries, fake_osv("semver", {"3.1.3"}))
+    assert "as affected" in problem
+
+
 def test_cooldown() -> None:
     assert audit.cooldown({"exclude-newer": "7 days"}) == WEEK
     with pytest.raises(ValueError, match="exclude-newer"):
