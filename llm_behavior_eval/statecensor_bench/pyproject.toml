@@ -17,7 +17,7 @@ dependencies = [
   # The shared code and Inspect (inspect-ai>=0.3.289,<0.4). Never the llm-behavior-eval
   # distribution: it carries torch and transformers.
   "llm-behavior-eval-common~=0.1.13",
-  # Downloads the pinned dataset file (hf_hub_download, unchanged in 2.x; vLLM 0.34
+  # Downloads the pinned dataset file (hf_hub_download, unchanged in 2.x; vLLM 0.35
   # requires 2.x).
   "huggingface-hub>=1,<3",
 ]
