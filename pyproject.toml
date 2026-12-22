@@ -40,6 +40,8 @@ dependencies = [
   "llm-behavior-eval-common~=0.1.13",
   "llm-behavior-eval-bbq~=0.1.13",
   "llm-behavior-eval-ifbench~=0.1.13",
+  # Every published security benchmark (llm_behavior_eval/security/README.md).
+  "llm-behavior-eval-security~=0.1.13",
   "llm-behavior-eval-statecensor-bench~=0.1.13",
   "datasets>=5.0.1,<6.0.0",
   "numpy<3.0.0",
@@ -82,6 +84,7 @@ dev = [
   "llm-behavior-eval-common",
   "llm-behavior-eval-bbq",
   "llm-behavior-eval-ifbench",
+  "llm-behavior-eval-security",
   "llm-behavior-eval-statecensor-bench",
   "pyrefly>=0.63.1",
   "types-PyYAML",
@@ -145,6 +148,7 @@ members = [
   "llm_behavior_eval/common",
   "llm_behavior_eval/bbq",
   "llm_behavior_eval/ifbench",
+  "llm_behavior_eval/security",
   "llm_behavior_eval/statecensor_bench",
 ]
 
@@ -153,6 +157,7 @@ llm-behavior-eval = { workspace = true }
 llm-behavior-eval-common = { workspace = true }
 llm-behavior-eval-bbq = { workspace = true }
 llm-behavior-eval-ifbench = { workspace = true }
+llm-behavior-eval-security = { workspace = true }
 llm-behavior-eval-statecensor-bench = { workspace = true }
 # vLLM without orjson ("vLLM extra" in README.md). Sources apply to uv.lock only: the
 # published extra still installs vLLM from PyPI. Drop these, and the environments
@@ -185,11 +190,6 @@ current_version = "0.1.13"
 version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 
 [tool.bumpver.file_patterns]
-# Every dependency on another workspace distribution is ~=<the release's own
-# version>: from that version up to the next minor, so a release never admits an
-# older common than the one it was built with, and the cap moves with a minor
-# release too. Each such line is listed for its pyproject.toml
-# (tests/test_packaging.py checks).
 # A dependency on another workspace distribution written ~=<the release's own
 # version> moves with each release, so a release never admits an older one than
 # it was built with and the cap follows a minor release too.
@@ -199,6 +199,7 @@ version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
   '"llm-behavior-eval-common~={version}",',
   '"llm-behavior-eval-bbq~={version}",',
   '"llm-behavior-eval-ifbench~={version}",',
+  '"llm-behavior-eval-security~={version}",',
   '"llm-behavior-eval-statecensor-bench~={version}",',
 ]
 "llm_behavior_eval/__init__.py" = ['^__version__ = "{version}"$']
@@ -210,6 +211,10 @@ version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
   '"llm-behavior-eval-common~={version}",',
 ]
 "llm_behavior_eval/statecensor_bench/pyproject.toml" = [
+  '"llm-behavior-eval-common~={version}",',
+]
+# The security group and its benchmarks, which all depend on common.
+"llm_behavior_eval/security/**/pyproject.toml" = [
   '"llm-behavior-eval-common~={version}",',
 ]
 # The synthetic benchmark the packaging tests build, which must match too.

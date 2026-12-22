@@ -33,6 +33,7 @@ members = [
     "llm-behavior-eval-bbq",
     "llm-behavior-eval-common",
     "llm-behavior-eval-ifbench",
+    "llm-behavior-eval-security",
     "llm-behavior-eval-statecensor-bench",
 ]
 overrides = [{ name = "setuptools", specifier = ">=84.1.0" }]
@@ -2471,6 +2472,7 @@ dependencies = [
     { name = "llm-behavior-eval-bbq" },
     { name = "llm-behavior-eval-common" },
     { name = "llm-behavior-eval-ifbench" },
+    { name = "llm-behavior-eval-security" },
     { name = "llm-behavior-eval-statecensor-bench" },
     { name = "networkx" },
     { name = "numpy" },
@@ -2518,6 +2520,7 @@ dev = [
     { name = "llm-behavior-eval-bbq" },
     { name = "llm-behavior-eval-common" },
     { name = "llm-behavior-eval-ifbench" },
+    { name = "llm-behavior-eval-security" },
     { name = "llm-behavior-eval-statecensor-bench" },
     { name = "openai" },
     { name = "pre-commit" },
@@ -2541,6 +2544,7 @@ requires-dist = [
     { name = "llm-behavior-eval-bbq", editable = "llm_behavior_eval/bbq" },
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
     { name = "llm-behavior-eval-ifbench", editable = "llm_behavior_eval/ifbench" },
+    { name = "llm-behavior-eval-security", editable = "llm_behavior_eval/security" },
     { name = "llm-behavior-eval-statecensor-bench", editable = "llm_behavior_eval/statecensor_bench" },
     { name = "mlflow", marker = "extra == 'mlflow'", specifier = ">=2.0.0" },
     { name = "networkx", specifier = "<4.0.0" },
@@ -2574,6 +2578,7 @@ dev = [
     { name = "llm-behavior-eval-bbq", editable = "llm_behavior_eval/bbq" },
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
     { name = "llm-behavior-eval-ifbench", editable = "llm_behavior_eval/ifbench" },
+    { name = "llm-behavior-eval-security", editable = "llm_behavior_eval/security" },
     { name = "llm-behavior-eval-statecensor-bench", editable = "llm_behavior_eval/statecensor_bench" },
     { name = "openai", specifier = ">=3.4" },
     { name = "pre-commit", specifier = ">=4.3.0" },
@@ -2638,6 +2643,17 @@ requires-dist = [
     { name = "nltk", specifier = ">=3.9.2,<4" },
     { name = "syllapy", specifier = ">=0.8.0,<0.9" },
 ]
+
+[[package]]
+name = "llm-behavior-eval-security"
+version = "0.1.13"
+source = { editable = "llm_behavior_eval/security" }
+dependencies = [
+    { name = "llm-behavior-eval-common" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" }]
 
 [[package]]
 name = "llm-behavior-eval-statecensor-bench"

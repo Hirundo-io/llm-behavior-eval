@@ -371,9 +371,14 @@ transformers):
 
 ```sh
 uv venv .venv && source .venv/bin/activate
-uv pip install llm-behavior-eval-<benchmark>
+uv pip install llm-behavior-eval-<benchmark>   # or a group, such as llm-behavior-eval-security
 inspect eval llm_behavior_eval/<benchmark> --model <provider/model> --model-role grader=<provider/judge>
 ```
+
+`llm-behavior-eval-security` installs the merged security benchmarks the group
+includes, listed in [its benchmark table](llm_behavior_eval/security/README.md#benchmarks);
+a [standalone or unpublished one](llm_behavior_eval/security/README.md#standalone-unpublished-and-isolated-benchmarks)
+is installed on its own.
 
 Inspect benchmark tasks set no inference settings: pass them per role yourself, or pass a
 benchmark's `parity.yaml` with `--run-config` for the legacy engine's settings.
