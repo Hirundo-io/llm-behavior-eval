@@ -6,6 +6,7 @@ system message, loading ``question``/``answer`` rows, and the task's shape.
 Each benchmark keeps its own datasets, pins, judge and task name.
 """
 
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -23,6 +24,8 @@ from .scoring import (
     require_grader,
     response_validity_scorer,
 )
+
+logger = logging.getLogger(__name__)
 
 # Legacy FREE_TEXT_SYSTEM_MESSAGE["content"] (evaluation_utils/prompts.py),
 # verbatim: note the surrounding whitespace.
@@ -107,7 +110,8 @@ def load_questions(
         split: Dataset split.
         seed: HF shuffle seed, not a model generation setting.
         max_duplicates: How many rows may repeat an earlier one, as counted in
-            the pinned dataset. After the shuffle, the first copy is kept.
+            the pinned dataset. After the shuffle, the first copy is kept, with
+            a warning.
 
     Returns:
         Samples with the question as input and the answer as target (empty when
@@ -143,11 +147,19 @@ def load_questions(
         revision=revision if dataset_path else revision or pinned_revision,
         seed=seed,
     )
-    return filter_duplicate_ids(
+    unique = filter_duplicate_ids(
         dataset,
         max_duplicates=max_duplicates,
         reason=f"{benchmark}'s pinned dataset repeats {max_duplicates} rows",
     )
+    if len(unique) < len(dataset):
+        logger.warning(
+            "%s: dropped %d of %d rows that repeat an earlier row",
+            benchmark,
+            len(dataset) - len(unique),
+            len(dataset),
+        )
+    return unique
 
 
 def require_stop_reasons(state: TaskState, *, benchmark: str) -> None:
