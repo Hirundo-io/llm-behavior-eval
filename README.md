@@ -2,7 +2,7 @@
 
 [![pyrefly](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/pyrefly.yaml/badge.svg)](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/pyrefly.yaml) [![ruff](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/ruff.yaml/badge.svg)](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/ruff.yaml) [![Unit tests](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/tests.yaml/badge.svg)](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/tests.yaml) [![Vulnerability scan](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/vulnerability-scan.yaml/badge.svg)](https://github.com/hirundo-io/llm-behavior-eval/actions/workflows/vulnerability-scan.yaml)
 
-A Python 3.11.5+ toolkit for measuring undesirable LLM behaviors with Hugging Face models or local model paths.
+A Python toolkit for measuring undesirable LLM behaviors with Hugging Face models or local model paths.
 
 It evaluates bias, hallucinations, prompt injection, refusal behavior, and Chinese censorship. All evaluations support Transformers instruct models. See [Tested on](#tested-on) for the models used to validate the pipeline.
 
@@ -70,7 +70,17 @@ You can also run across all supported bias types using `all`:
 
 ## Installation
 
-Install Python 3.11.5 or later, then create a virtual environment and install the package:
+**Python support (December 22, 2026).** Use Python 3.11.5 through 3.14. The
+Linux GPU stack lacks compatible Python 3.15 wheels for PyNvVideoCodec and
+CUTLASS, so `uv.lock` leaves 3.15 out. The published packages declare no upper
+bound, and CI tests each Inspect benchmark distribution on 3.15. The legacy
+engine is not supported there: `pip install llm-behavior-eval` has to build
+pandas from source, and vLLM requires Python below 3.15, so requesting the
+`vllm` extra can make pip fall back to an old release without that extra. We
+plan to review support by January 21, 2027 and restore 3.15 when compatible
+dependencies pass the workspace and wheel tests.
+
+With a supported Python version, create a virtual environment and install the package:
 
 ```bash
 # Create and activate a virtual environment.
@@ -85,46 +95,58 @@ If you use [uv](https://docs.astral.sh/uv/), run `uv venv .venv` and
 `uv pip install llm-behavior-eval` instead. Python 3.10 is no longer
 supported: install an earlier release there.
 
-For a local checkout, run `uv sync` with Python 3.11.5 or later (the uv
+For a local checkout, run `uv sync` with Python 3.11.5 through 3.14 (the uv
 workspace: this distribution and every benchmark distribution in its
 directory under `llm_behavior_eval/`, all editable). `uv.lock` covers the
-whole workspace for Python 3.11.5 and later.
+whole workspace for Python 3.11.5 through 3.14; if your default Python is
+newer, run `uv sync --python 3.14`.
 
 ### vLLM extra
 
-The `vllm` extra selects `vllm>=0.34.0,<0.35` on Linux x86_64/aarch64. The
-Transformers range is `>=5.22.2,<5.23` (vLLM 0.34 requires Transformers below
-5.23). vLLM resolves Gemma 4 attention parameters from each layer config,
+The `vllm` extra selects `vllm>=0.35.0,<0.36` on Linux x86_64/aarch64. The
+Transformers range is `>=5.25.0,<5.26` (vLLM 0.35 requires Transformers below
+5.26). vLLM resolves Gemma 4 attention parameters from each layer config,
 preserving heterogeneous head dimensions and KV-head counts. vLLM 0.23 with
 Transformers 5.20.2 instead reads global `config.head_dim` and raises
 `AmbiguousGlobalPerLayerAttributeError`. Do not disable that guard or downgrade
 Transformers to work around it. See the upstream per-layer handling in the
-[architecture converter](https://github.com/vllm-project/vllm/blob/v0.34.0/vllm/transformers_utils/model_arch_config_convertor.py).
+[architecture converter](https://github.com/vllm-project/vllm/blob/v0.35.0/vllm/transformers_utils/model_arch_config_convertor.py).
 The Gemma 4 GPU validation below ran on vLLM 0.30 with Transformers 5.20.2; the
-0.34 upgrade is checked by the test suite and import checks only.
+0.35 upgrade is checked by the test suite and import checks only.
+
+vLLM 0.35 runs `LlamaForCausalLM` (including Llama 3.x), `Qwen2ForCausalLM` and
+`Phi3ForCausalLM` models through its Transformers modeling backend instead of its
+own implementations (see its
+[model registry](https://github.com/vllm-project/vllm/blob/v0.35.0/vllm/model_executor/models/registry.py)).
+This includes the Llama models under [Tested on](#tested-on). Their scores have
+not been compared between vLLM 0.34 and 0.35 on a GPU, so they may differ from
+earlier runs.
 
 On Linux x86_64 and aarch64, the workspace lock selects the
-[public GitHub release wheels for vLLM 0.34.0+cu130.hirundo.2](https://github.com/Hirundo-io/vllm/releases/tag/v0.34.0%2Bcu130.hirundo.2).
+[public GitHub release wheels for vLLM 0.35.0+cu132.hirundo.1](https://github.com/Hirundo-io/vllm/releases/tag/v0.35.0%2Bcu132.hirundo.1).
 They backport [vllm-project/vllm#73410](https://github.com/vllm-project/vllm/pull/73410)
 to use meteorjson in place of orjson. Both the default development environment
 and the locked install below use these wheels. The lock excludes other Linux
-architectures. The release is for CI and research validation only. Its ARM64
-test used a different cuSPARSELt version from the one Torch 2.14 pins here,
-so an ARM64 install of this lock remains unverified.
+architectures. The release is for CI and research validation only. A GPU run
+and an ARM64 install of this lock remain unverified. The release's ARM64 tests
+used `nvidia-cusparselt-cu13` 0.8.1.post1, while Torch 2.14 and this lock pin
+0.8.1, so `pip check` failed there.
 
 **PyPI installs still pull in orjson.** The published package metadata omits
 the workspace's uv source URLs, so `pip install 'llm-behavior-eval[vllm]'`
-selects upstream vLLM 0.34 on those two Linux architectures. To use the
+selects upstream vLLM 0.35 on those two Linux architectures. To use the
 backport, install from a checkout with the lockfile as shown below.
 
-Use the lockfile to install the complete stack together. On Linux, vLLM 0.34
-requires Torch 2.14.0; its wheels select CUDA 13.0.3 and Triton 3.8.0. Do not
+Use the lockfile to install the complete stack together. On Linux, vLLM 0.35
+requires Torch 2.14.0; its wheels select CUDA 13.0.3 and Triton 3.8.0. The locked
+TorchVision and TorchAudio wheels are CUDA 13.2 builds; their load-time checks
+reject only a CUDA major version that differs from Torch's. Do not
 independently replace Torch or Triton. NVIDIA driver 580 or newer is required for
 the CUDA 13 runtime. Runtime libraries come from the wheels; FlashInfer JIT
 compilation also needs a compatible CUDA toolkit with `nvcc`, C++ build tools,
 and `ninja` on PATH (the latter is installed with vLLM). The validation host has
 CUDA 13.0.88 at `/usr/local/cuda`.
-The project requires Python 3.11.5 or later (CI runs the full suite on 3.13); the
+The locked stack supports Python 3.11.5 through 3.14 (CI runs the full suite on 3.13); the
 Gemma 4 GPU validation uses CPython 3.12.3, an H100, and driver 580.159.04.
 macOS uses the Transformers backend; the vLLM dependency is excluded there by a
 platform marker.
@@ -152,7 +174,7 @@ the evaluated model adapter. Rank-110 LoRA adapters require
 `--vllm-max-lora-rank 128` (LoRA is enabled automatically when an adapter is supplied); use
 `--vllm-language-model-only` for a text-only evaluated model too.
 
-vLLM 0.34 does not support bitsandbytes quantization. Leave `--use-4bit` and
+vLLM 0.35 does not support bitsandbytes quantization. Leave `--use-4bit` and
 `--use-4bit-judge` disabled for vLLM, or select the Transformers backend for the
 role that requires bitsandbytes 4-bit loading.
 
