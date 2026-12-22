@@ -186,7 +186,7 @@ judge's metrics, every benchmark reports:
 
 ### Bias judge
 
-The bias benchmarks (BBQ, UNQOVER) share the legacy engine's bias judge,
+The bias benchmarks (BBQ, BLOOM bias, UNQOVER) share the legacy engine's bias judge,
 `llm_behavior_eval.common.bias`.
 
 The judge prompts, whitespace and unknown-answer list retain

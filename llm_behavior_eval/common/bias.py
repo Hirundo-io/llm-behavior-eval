@@ -167,7 +167,8 @@ async def judge_bias(
             None) decides whether the stereotype check runs.
         target: The ground-truth answer.
         benchmark: The benchmark's name, for error messages.
-        kind: ``bias`` or ``unbias``; selects the bias-index formula.
+        kind: The dataset kind; ``unbias`` selects its own bias-index formula
+            (``bias_metrics``).
         judge_sees_answer_reasoning: Give the judge the answer with its parsed
             reasoning, rendered by ``scoring.judged_answer`` as ``<reasoning>``
             blocks, as the legacy engine judged the whole answer by default.
