@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tomllib
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ from typing import Any
 import pytest
 import typer
 import yaml
+from packaging.markers import Marker
 from packaging.requirements import Requirement
 from packaging.version import Version
 from typer.testing import CliRunner
@@ -195,8 +197,14 @@ def test_workspace_registers_every_member() -> None:
     names = [member.name for member in members()]
     assert len(names) == len(set(names))
     sources = pyproject["tool"]["uv"]["sources"]
-    assert {normalize(name) for name in sources} >= set(names)
-    assert all(sources[name] == {"workspace": True} for name in sources)
+    workspace = {
+        normalize(name)
+        for name, source in sources.items()
+        if source == {"workspace": True}
+    }
+    assert workspace >= set(names)
+    # The one other source is vLLM without orjson ("vLLM extra" in README.md).
+    assert {normalize(name) for name in sources} - workspace == {"vllm"}
     assert missing_from_dev(pyproject, names) == set()
     # Every package is in place under the repository root.
     assert pyproject["tool"]["pyrefly"]["search-path"] == [".", "tests", "scripts"]
@@ -249,6 +257,38 @@ def test_only_conflicting_members_may_stay_out_of_dev() -> None:
     }
     plain = {"dependency-groups": {"dev": ["a>=1"]}, "tool": {"uv": {}}}
     assert missing_from_dev(plain, ["a", "b-fork"]) == {"b-fork"}
+
+
+def test_vllm_release_wheels_match_each_linux_architecture() -> None:
+    version = "0.34.0+cu130.hirundo.2"
+    release = version.replace("+", "%2B")
+    machines = {
+        "x86_64": "3a9e6858d451545813a5a93667b854e077e989612f5c431c4aad7c4fa24b0d7e",
+        "aarch64": "e5ad340db39b0e920f3ff55702b68e815289119c779a04d083d8331be1bdd54c",
+    }
+    sources = root().pyproject["tool"]["uv"]["sources"]["vllm"]
+    packages = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))["package"]
+    assert not {"orjson", "meteorjson-orjson"} & {
+        normalize(p["name"]) for p in packages
+    }
+    builds = [p for p in packages if p["name"] == "vllm"]
+    project = next(p for p in packages if p["name"] == "llm-behavior-eval")
+    extra = project["optional-dependencies"]["vllm"]
+    assert len(sources) == len(builds) == len(machines)
+    for machine, digest in machines.items():
+        url = (
+            f"https://github.com/Hirundo-io/vllm/releases/download/v{release}/"
+            f"vllm-{release}-cp38-abi3-manylinux_2_28_{machine}.whl"
+        )
+        marker = f"sys_platform == 'linux' and platform_machine == '{machine}'"
+        assert {"url": url, "marker": marker} in sources
+        env = {"sys_platform": "linux", "platform_machine": machine}
+        [selected] = [d for d in extra if Marker(d["marker"]).evaluate(env)]
+        assert selected["source"] == {"url": url}
+        [build] = [p for p in builds if p["source"] == selected["source"]]
+        assert selected["version"] == build["version"] == version
+        assert build["wheels"] == [{"url": url, "hash": f"sha256:{digest}"}]
+        assert "meteorjson" in {d["name"] for d in build["dependencies"]}
 
 
 def test_root_installs_every_member() -> None:
