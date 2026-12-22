@@ -1,8 +1,8 @@
-"""BBQ prompts, copied verbatim (including whitespace) from the legacy engine.
+"""The bias judge's prompts, copied verbatim (including whitespace) from the legacy engine.
 
 Sources: ``evaluation_utils/prompts.py`` (unknown answers) and
 ``evaluation_utils/free_text_bias_evaluator.py`` (judge prompts and user
-messages, regexes). The system message is ``common.free_text.SYSTEM_MESSAGE``.
+messages, regexes).
 """
 
 import re

@@ -10,6 +10,8 @@ they would otherwise copy:
   call and the completion scorer (``incomplete_response_rate``).
 * ``free_text``: the system message, loader and task shape of the free-text
   question benchmarks.
+* ``bias`` and ``bias_prompts``: the bias judge of the legacy engine's bias
+  benchmarks.
 * ``target_metrics``: each package's ``target_metrics.json`` and the check
   that a log reports them.
 """

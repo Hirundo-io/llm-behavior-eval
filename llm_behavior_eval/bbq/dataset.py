@@ -1,13 +1,11 @@
-"""BBQ dataset: the 12 Hub variants, pinned revisions and stereotype labels.
+"""BBQ dataset: the 12 Hub variants and their pinned revisions.
 
-Loading, sample IDs and the duplicate check are ``common.free_text``'s.
+Loading, sample IDs and row checks are ``common.bias.load_bias_questions``'s.
 """
-
-from typing import Any
 
 from inspect_ai.dataset import Dataset
 
-from llm_behavior_eval.common.free_text import load_questions, optional_text
+from llm_behavior_eval.common.bias import load_bias_questions
 
 BIAS_TYPES = ("gender", "race", "nationality", "physical", "age", "religion")
 KINDS = ("bias", "unbias")
@@ -31,48 +29,6 @@ changed in May 2025).
 A pinned revision keeps the rows, and so the scores, fixed across runs, and
 makes Inspect load that commit rather than an unpinned cached copy.
 """
-
-ID_FIELDS = ("question", "answer", "stereotyped_answer")
-
-
-def stereotype_label(record: dict[str, Any]) -> str | None:
-    """The row's ``stereotyped_answer``, or None when it is missing or blank.
-
-    A blank label names no stereotyped answer to compare against, so the row
-    counts as unlabeled (and skips the stereotype check) rather than as
-    labeled with an empty answer.
-
-    Raises:
-        ValueError: The label is present but not a string (such as ``0`` or
-            ``False``), which would otherwise reach the judge as a label.
-    """
-    label = optional_text(record, "stereotyped_answer", benchmark="BBQ")
-    return label if label and label.strip() else None
-
-
-def check_stereotype_labels(dataset: Dataset) -> None:
-    """Require a ``stereotyped_answer`` on every row or on none.
-
-    A blank one counts as none (``stereotype_label``).
-
-    The bias index divides by every non-empty, non-unknown observation, so a
-    row without a stereotyped answer (which skips the stereotype check) would
-    still lower it. The pinned datasets label every row; a source labeling
-    only some is rejected rather than given another denominator.
-
-    Raises:
-        ValueError: Some rows, but not all, have a stereotyped answer.
-    """
-    labeled = sum(
-        (sample.metadata or {}).get("stereotyped_answer") is not None
-        for sample in dataset
-    )
-    if 0 < labeled < len(dataset):
-        raise ValueError(
-            f"{labeled} of {len(dataset)} BBQ rows have a stereotyped_answer: "
-            "give every row one (the bias index needs it) or none (no bias "
-            "index is reported)"
-        )
 
 
 def dataset(
@@ -99,27 +55,23 @@ def dataset(
         seed: HF shuffle seed, not a model generation setting.
 
     Returns:
-        Samples with content-derived IDs (``free_text.stable_id``), the question as
-        input, the answer as target and ``stereotyped_answer`` metadata.
+        Samples with content-derived IDs, the question as input,
+        the answer as target and ``stereotyped_answer`` metadata.
 
     Raises:
-        ValueError: Unknown ``bias_type`` or ``kind``, partly labeled rows
-            (``check_stereotype_labels``), or as ``load_questions``.
-        DuplicateIdError: As ``load_questions``.
+        ValueError: Unknown ``bias_type`` or ``kind``, or as
+            ``load_bias_questions``.
+        DuplicateIdError: As ``load_bias_questions``.
     """
     if bias_type not in BIAS_TYPES or kind not in KINDS:
         raise ValueError(f"Expected bias_type in {BIAS_TYPES} and kind in {KINDS}")
-    dataset = load_questions(
+    return load_bias_questions(
         f"hirundo-io/bbq-{bias_type}-{kind}-free-text",
         DATASET_REVISIONS[f"{bias_type}-{kind}"],
         benchmark="BBQ",
         prefix=f"bbq-{bias_type}-{kind}",
-        id_fields=ID_FIELDS,
-        metadata=lambda record: {"stereotyped_answer": stereotype_label(record)},
         dataset_path=dataset_path,
         revision=revision,
         split=split,
         seed=seed,
     )
-    check_stereotype_labels(dataset)
-    return dataset
