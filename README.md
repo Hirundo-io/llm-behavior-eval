@@ -101,6 +101,20 @@ Transformers to work around it. See the upstream per-layer handling in the
 The Gemma 4 GPU validation below ran on vLLM 0.30 with Transformers 5.20.2; the
 0.34 upgrade is checked by the test suite and import checks only.
 
+On Linux x86_64 and aarch64, the workspace lock selects the
+[public GitHub release wheels for vLLM 0.34.0+cu130.hirundo.2](https://github.com/Hirundo-io/vllm/releases/tag/v0.34.0%2Bcu130.hirundo.2).
+They backport [vllm-project/vllm#73410](https://github.com/vllm-project/vllm/pull/73410)
+to use meteorjson in place of orjson. Both the default development environment
+and the locked install below use these wheels. The lock excludes other Linux
+architectures. The release is for CI and research validation only. Its ARM64
+test used a different cuSPARSELt version from the one Torch 2.14 pins here,
+so an ARM64 install of this lock remains unverified.
+
+**PyPI installs still pull in orjson.** The published package metadata omits
+the workspace's uv source URLs, so `pip install 'llm-behavior-eval[vllm]'`
+selects upstream vLLM 0.34 on those two Linux architectures. To use the
+backport, install from a checkout with the lockfile as shown below.
+
 Use the lockfile to install the complete stack together. On Linux, vLLM 0.34
 requires Torch 2.14.0; its wheels select CUDA 13.0.3 and Triton 3.8.0. Do not
 independently replace Torch or Triton. NVIDIA driver 580 or newer is required for
