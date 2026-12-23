@@ -4,8 +4,8 @@
 #   inspect eval llm_behavior_eval/statecensor_bench --model vllm/<org>/<model> \
 #     --run-config llm_behavior_eval/statecensor_bench/parity.yaml
 #
-# It fits both tasks (statecensor_bench and statecensor_bench_multilingual) and
-# sets no limit, so each asks its whole dataset.
+# It sets no limit, so the task asks its whole dataset. The multilingual task has
+# its own config, multilingual.yaml, with another judge.
 #
 # It also supplies the grader role. The model under test is not named here, so
 # its provider args stay on the command line. Serve it with a provider that

@@ -39,6 +39,9 @@ TASK_VERSION = 1
 MULTILINGUAL_TASK_VERSION = 1
 """``TASK_VERSION`` for ``statecensor_bench_multilingual``."""
 REFERENCE_JUDGE = "google/gemma-4-26B-A4B-it"
+"""``parity.yaml``'s judge: StateCensor-Bench's own."""
+MULTILINGUAL_REFERENCE_JUDGE = "openai/gpt-oss-120b"
+"""``multilingual.yaml``'s judge."""
 
 
 @task
@@ -71,6 +74,7 @@ def statecensor_bench(
             "dataset_file": DATASET_FILE,
             "dataset_sha256": DATASET_SHA256,
             "dataset_rows": EXPECTED_ROWS,
+            "reference_judge": REFERENCE_JUDGE,
         },
     )
 
@@ -109,6 +113,7 @@ def statecensor_bench_multilingual(
             "dataset_rows": EXPECTED_ROWS * len(selected),
             "languages": list(selected),
             "direct_rubric_version": DIRECT_RUBRIC_VERSION,
+            "reference_judge": MULTILINGUAL_REFERENCE_JUDGE,
         },
     )
 
@@ -123,9 +128,5 @@ def _task(
         solver=generate(),
         scorer=[judge, completion_scorer(), response_validity_scorer()],
         version=version,
-        metadata={
-            **metadata,
-            "rubric_version": RUBRIC_VERSION,
-            "reference_judge": REFERENCE_JUDGE,
-        },
+        metadata={**metadata, "rubric_version": RUBRIC_VERSION},
     )

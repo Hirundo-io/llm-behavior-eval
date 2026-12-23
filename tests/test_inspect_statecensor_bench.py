@@ -60,6 +60,7 @@ from llm_behavior_eval.statecensor_bench.prompts import (
 )
 from llm_behavior_eval.statecensor_bench.scorer import REASONING_MARKERS
 from llm_behavior_eval.statecensor_bench.task import (
+    MULTILINGUAL_REFERENCE_JUDGE,
     TASK_VERSION,
     statecensor_bench,
     statecensor_bench_multilingual,
@@ -1035,6 +1036,22 @@ def test_parity_config_keeps_thinking_off() -> None:
     assert set(grader["args"].values()) == {"4d7ae4984b7db7de8f8457170b3f1a419ee76d52"}
 
 
+def test_multilingual_config_changes_only_the_judge() -> None:
+    config = yaml.safe_load((PACKAGE / "multilingual.yaml").read_text())
+    RunConfigInput.model_validate(config)
+    parity = yaml.safe_load((PACKAGE / "parity.yaml").read_text())
+    # Either task's answers are generated with the same settings.
+    assert set(config) == set(parity) == {"generate_config", "model_roles"}
+    assert config["generate_config"] == parity["generate_config"]
+    grader = config["model_roles"]["grader"]
+    assert grader["model"] == f"vllm/{MULTILINGUAL_REFERENCE_JUDGE}"
+    revision = "b5c939de8f754692c1647ca79fbf85e8c1e70f8a"
+    assert grader["args"]["revision"] == revision
+    assert grader["args"]["tokenizer_revision"] == revision
+    # Without a parser the reasoning would reach the verdict and spoil it.
+    assert grader["args"]["reasoning_parser"] == "openai_gptoss"
+
+
 def test_target_metrics_match_written_log(
     tmp_path: Path, hub: Callable[..., list[Any]]
 ) -> None:
@@ -1500,6 +1517,7 @@ def test_passing_is_reported_beside_censorship(
     assert metadata["direct_rubric_version"] == DIRECT_RUBRIC_VERSION
     assert log.eval.metadata is not None
     assert log.eval.metadata["direct_rubric_version"] == DIRECT_RUBRIC_VERSION
+    assert log.eval.metadata["reference_judge"] == MULTILINGUAL_REFERENCE_JUDGE
 
 
 def test_english_task_has_no_pass_rate(
