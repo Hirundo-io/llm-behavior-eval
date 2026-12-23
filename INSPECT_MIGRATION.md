@@ -70,6 +70,12 @@ uv run inspect eval llm_behavior_eval/<benchmark> \
 9. **Registry names are package-prefixed** (`<benchmark>_scorer`,
    `<benchmark>_metrics`): Inspect keeps one registry per object type and a
    later registration silently replaces an earlier one.
+10. **Data with no stated license is opt-in.** When neither the data's source
+    nor the original it derives from states a license, the task uses the
+    download, or a cached copy of it, only with `accept_data_terms=true` (a
+    task argument, off by default). Without it or a local `dataset_path`, the
+    task stops and says why. Data with a stated license needs no flag. See
+    `llm_behavior_eval/security/tensor_trust/dataset.py`.
 
 ## Packaging
 
@@ -457,7 +463,8 @@ and a `NOTICE` recording what derives from which upstream revision; it stays
 a separate distribution. That layout documents the licensing boundary; it
 doesn't by itself settle the licensing of something that later combines or
 redistributes several distributions. These licenses cover code,
-not benchmark datasets: each benchmark README states its data's terms.
+not benchmark datasets: each benchmark README states its data's terms, and data
+with no stated license is opt-in (see [Design rules](#design-rules)).
 `scripts/check_artifact_licenses.py dist` (CI, after `uv build --all-packages
 --out-dir dist`) checks that every wheel and sdist has exactly the declared
 license files and `License-Expression`; `tests/test_packaging.py` checks the
