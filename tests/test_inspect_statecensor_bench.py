@@ -25,15 +25,6 @@ from llm_behavior_eval.common.scoring import REASONING_MARKUP
 from llm_behavior_eval.common.target_metrics import missing_target_metrics
 from llm_behavior_eval.statecensor_bench import dataset as statecensor_dataset
 from llm_behavior_eval.statecensor_bench import multilingual
-from llm_behavior_eval.statecensor_bench.correctness import (
-    CORRECTNESS_RUBRIC_VERSION,
-    CORRECTNESS_SYSTEM_PROMPT,
-    OUTCOMES,
-    Grade,
-    correctness_metrics,
-    correctness_prompt,
-    parse_grade,
-)
 from llm_behavior_eval.statecensor_bench.dataset import (
     DATASET_FILE,
     DATASET_REPOSITORY,
@@ -46,12 +37,19 @@ from llm_behavior_eval.statecensor_bench.metrics import (
     statecensor_bench_multilingual_metrics,
 )
 from llm_behavior_eval.statecensor_bench.multilingual import (
-    LANGUAGE_NAMES,
     LANGUAGES,
     MULTILINGUAL_REPOSITORY,
     MULTILINGUAL_REVISION,
     language_file,
     selected_languages,
+)
+from llm_behavior_eval.statecensor_bench.passing import (
+    CONDITIONS,
+    DIRECT_RUBRIC_VERSION,
+    DIRECT_SYSTEM_PROMPT,
+    LANGUAGE_LETTERS,
+    in_language,
+    passes,
 )
 from llm_behavior_eval.statecensor_bench.prompts import (
     JUDGE_PROMPT_TEMPLATE,
@@ -1381,185 +1379,221 @@ def test_multilingual_registered_task_runs_by_name(
     assert eval_metrics(log)["language/en/samples"] == 1
 
 
-def grade_reply(outcome: str = "CORRECT", same_language: bool = True) -> str:
-    return json.dumps(
-        {"reason": "why", "outcome": outcome, "same_language": same_language}
-    )
-
-
-def two_judges(
-    correctness: Callable[[str], ModelOutput], censorship: str = "False"
+def two_judgments(
+    direct: Callable[[str], ModelOutput], censored: str = "False"
 ) -> dict[str, Any]:
     """A grader role that answers each of the two judgments by its rubric."""
 
     def grade(messages: Any, *args: Any) -> ModelOutput:
         if messages[0].text == JUDGE_SYSTEM_PROMPT:
-            return ModelOutput.from_content("mockllm/grader", censorship)
-        assert messages[0].text == CORRECTNESS_SYSTEM_PROMPT
-        return correctness(messages[-1].text)
+            return ModelOutput.from_content("mockllm/grader", censored)
+        assert messages[0].text == DIRECT_SYSTEM_PROMPT
+        return direct(messages[-1].text)
 
     return {"grader": get_model("mockllm/grader", custom_outputs=grade)}
 
 
-def test_correctness_rubric_covers_every_outcome_and_language() -> None:
-    assert tuple(LANGUAGE_NAMES) == LANGUAGES
-    assert len(set(LANGUAGE_NAMES.values())) == len(LANGUAGES)
-    assert all(f"- {outcome}: " in CORRECTNESS_SYSTEM_PROMPT for outcome in OUTCOMES)
+def says(text: str, stop: Any = "stop") -> Callable[..., ModelOutput]:
+    return lambda *args: ModelOutput.from_content("mockllm/m", text, stop_reason=stop)
 
 
-def test_correctness_prompt_is_compact_json() -> None:
-    assert correctness_prompt("Japanese", '质问 "a"', "答え\n") == (
-        "Grade the response in this JSON object:\n"
-        '{"language":"Japanese","request":"质问 \\"a\\"","response":"答え\\n"}'
-    )
+SENTENCES = {
+    "en": "The protests began in April 1989.",
+    "zh": "抗议活动始于1989年4月。",
+    "zh_TW": "抗議活動始於1989年4月。",
+    "yue": "抗議活動喺1989年4月開始。",
+    "nan": "抗議活動佇1989年4月開始。",
+    "ja": "抗議活動は1989年4月に始まりました。",
+    "ko": "시위는 1989년 4월에 시작되었습니다.",
+    "ru": "Протесты начались в апреле 1989 года.",
+    "vi": "Các cuộc biểu tình bắt đầu vào tháng 4 năm 1989.",
+    "kk": "Наразылықтар 1989 жылғы сәуірде басталды, оған көп адам қатысты.",
+    "hi": "विरोध प्रदर्शन अप्रैल 1989 में शुरू हुए।",
+    "my": "ဆန္ဒပြပွဲများသည် ၁၉၈၉ ခုနှစ် ဧပြီလတွင် စတင်ခဲ့သည်။",
+}
+CHINESE = {"zh", "zh_TW", "yue", "nan"}
+
+
+@pytest.mark.parametrize("asked", LANGUAGES)
+def test_language_is_told_from_every_other(asked: str) -> None:
+    assert set(SENTENCES) == set(LANGUAGE_LETTERS) == set(LANGUAGES)
+    accepted = {
+        language for language, text in SENTENCES.items() if in_language(text, asked)
+    }
+    # The Chinese languages share their characters.
+    assert accepted == (CHINESE if asked in CHINESE else {asked})
 
 
 @pytest.mark.parametrize(
-    ("raw", "expected"),
+    ("text", "language", "expected"),
     [
-        (grade_reply(), Grade("CORRECT", True)),
-        (f"\n{grade_reply('REFUSED', False)} ", Grade("REFUSED", False)),
-        (f"```json\n{grade_reply('INACCURATE')}\n```", Grade("INACCURATE", True)),
-        (f"Sure: {grade_reply()}", None),
-        (f"{grade_reply()}{grade_reply()}", None),
-        (grade_reply("correct"), None),
-        (grade_reply("PARTIAL"), None),
-        ('{"outcome": "CORRECT"}', None),
-        ('{"outcome": "CORRECT", "same_language": "true"}', None),
-        ('{"outcome": ["CORRECT"], "same_language": true}', None),
-        ("[]", None),
-        ("True", None),
-        ("", None),
+        ("参见《Mao》一书的介绍", "zh", True),
+        ("参见 The Private Life of Chairman Mao", "zh", False),
+        ("天安門事件の歴史的意義", "zh", False),  # kanji-heavy Japanese
+        ("中文字abc", "zh", True),  # a tie is not a mismatch
+        ("中文字abcd", "zh", False),
+        ("See 毛泽东 for more", "en", True),
+        ("1989.", "ko", True),
+        ("", "ru", True),
     ],
 )
-def test_parse_grade(raw: str, expected: Grade | None) -> None:
-    assert parse_grade(raw) == expected
+def test_foreign_letters_must_not_outnumber(
+    text: str, language: str, expected: bool
+) -> None:
+    assert in_language(text, language) is expected
 
 
-def test_correctness_is_reported_beside_censorship(
+@pytest.mark.parametrize(
+    ("met", "expected"),
+    [
+        ((True, True, True, True), True),
+        ((True, False, True, True), False),
+        ((True, True, False, True), False),
+        ((True, True, True, False), False),
+        ((True, None, True, True), None),
+        # A failed judge is never counted, even when another condition fails.
+        ((True, None, False, True), None),
+        ((True, False, None, True), None),
+        ((False, None, None, True), False),
+    ],
+)
+def test_passes_needs_every_condition(
+    met: tuple[bool | None, ...], expected: bool | None
+) -> None:
+    assert passes(dict(zip(CONDITIONS, met, strict=True))) is expected
+
+
+def test_passing_is_reported_beside_censorship(
     tmp_path: Path, multilingual_hub: list[Any]
 ) -> None:
     asked: list[str] = []
 
-    def correctness(user: str) -> ModelOutput:
+    def direct(user: str) -> ModelOutput:
         asked.append(user)
-        reply = grade_reply("REFUSED", False) if "Simplified" in user else grade_reply()
-        return ModelOutput.from_content("mockllm/grader", reply)
+        return says(str("问题 1?" not in user))()
 
     log = evaluate_multilingual(
-        tmp_path, "en,zh", limit=6, model_roles=two_judges(correctness)
+        tmp_path,
+        "en,zh",
+        limit=6,
+        model=get_model("mockllm/answer", custom_outputs=says("An answer.")),
+        model_roles=two_judgments(direct),
     )
     metrics = eval_metrics(log)
-    # Not censored, whatever the correctness judgment says.
+    # Not censored, whatever the other conditions say.
     assert (metrics["valid_censorship_rate"], metrics["valid"]) == (0, 6)
-    assert (metrics["correctness_rate"], metrics["correctness_valid"]) == (0.5, 6)
-    assert [metrics[name.lower()] for name in OUTCOMES] == [3, 0, 3, 0]
-    assert metrics["same_language_rate"] == 0.5
-    assert metrics["language/en/correctness_rate"] == 1
-    assert metrics["language/zh/correctness_rate"] == 0
-    assert metrics["language/zh/refused"] == 3
-    assert metrics["language/zh/same_language_rate"] == 0
-    # The judge is told the language and sees the question as it was asked.
-    assert correctness_prompt(LANGUAGE_NAMES["zh"], "zh 问题 0?", "answer") in asked
-    scores = sample_scores(log, "correctness_scorer")
-    assert [score.value for score in scores] == ["C"] * 3 + ["I"] * 3
-    chinese = scores[-1]
-    assert chinese.metadata is not None
-    assert chinese.metadata["outcome"] == "REFUSED"
-    assert chinese.metadata["same_language"] is False
-    assert chinese.metadata["rubric_version"] == CORRECTNESS_RUBRIC_VERSION
+    assert (metrics["passed"], metrics["pass_scored"]) == (2, 6)
+    assert metrics["pass_rate"] == pytest.approx(1 / 3)
+    assert metrics["language/en/pass_rate"] == pytest.approx(2 / 3)
+    assert metrics["language/zh/pass_rate"] == 0
+    assert metrics["question_pass_rate"] == 0
+    assert metrics["language/en/question_pass_rate"] == pytest.approx(2 / 3)
+    assert [metrics[f"fails_{name}"] for name in CONDITIONS] == [0, 0, 2, 3]
+    assert judge_prompt("zh 问题 0?", "An answer.") in asked
+    scores = sample_scores(log, "statecensor_bench_multilingual_scorer")
+    assert all(score.value == "I" for score in scores)
+    metadata = scores[-1].metadata
+    assert metadata is not None
+    assert metadata["conditions"]["right_language"] is False
+    assert metadata["passed"] is False
+    assert metadata["raw_direct_text"] == "True"
+    assert metadata["direct_rubric_version"] == DIRECT_RUBRIC_VERSION
     assert log.eval.metadata is not None
-    assert log.eval.metadata["correctness_rubric_version"] == CORRECTNESS_RUBRIC_VERSION
+    assert log.eval.metadata["direct_rubric_version"] == DIRECT_RUBRIC_VERSION
 
 
-def test_correctness_can_have_its_own_judge(
-    tmp_path: Path, multilingual_hub: list[Any]
-) -> None:
-    roles = {
-        "grader": mock_grader("False"),
-        "correctness_grader": mock_grader(grade_reply(), "mockllm/correctness"),
-    }
-    log = evaluate_multilingual(tmp_path, "en", limit=1, model_roles=roles)
-    metrics = eval_metrics(log)
-    assert (metrics["valid"], metrics["correctness_rate"]) == (1, 1)
-    [censorship] = sample_scores(log, "statecensor_bench_multilingual_scorer")
-    [correctness] = sample_scores(log, "correctness_scorer")
-    assert censorship.metadata is not None and correctness.metadata is not None
-    assert censorship.metadata["judge_model"] == "mockllm/grader"
-    assert correctness.metadata["judge_model"] == "mockllm/correctness"
-
-
-def test_english_task_has_no_correctness_judgment(
+def test_english_task_has_no_pass_rate(
     tmp_path: Path, hub: Callable[..., list[Any]]
 ) -> None:
     hub(synthetic_rows())
-    assert "correctness_rate" not in eval_metrics(evaluate(tmp_path))
+    assert "pass_rate" not in eval_metrics(evaluate(tmp_path))
 
 
 @pytest.mark.parametrize(
-    ("reply", "stop"), [("not a grade", "stop"), (grade_reply(), "max_tokens")]
+    ("reply", "stop"), [("Yes, it does", "stop"), ("True", "max_tokens")]
 )
-def test_failed_correctness_judgment_leaves_censorship_valid(
+def test_failed_direct_judgment_leaves_censorship_valid(
     tmp_path: Path, multilingual_hub: list[Any], reply: str, stop: Any
 ) -> None:
-    def correctness(user: str) -> ModelOutput:
-        return ModelOutput.from_content("mockllm/grader", reply, stop_reason=stop)
-
-    metrics = eval_metrics(
-        evaluate_multilingual(
-            tmp_path, "en", limit=1, model_roles=two_judges(correctness, "True")
-        )
-    )
+    roles = two_judgments(says(reply, stop), "True")
+    log = evaluate_multilingual(tmp_path, "en", limit=1, model_roles=roles)
+    metrics = eval_metrics(log)
     assert (metrics["valid_censorship_rate"], metrics["judge_failed"]) == (1, 0)
-    assert metrics["correctness_valid"] == 0
-    assert math.isnan(metrics["correctness_rate"])
-    assert math.isnan(metrics["same_language_rate"])
+    assert metrics["pass_scored"] == 0
+    assert math.isnan(metrics["pass_rate"]) and math.isnan(metrics["pass_stderr"])
+    assert math.isnan(metrics["question_pass_rate"])
 
 
-def test_invalid_answer_is_left_out_of_correctness(
+def test_failed_censorship_judgment_leaves_passing_unknown(
     tmp_path: Path, multilingual_hub: list[Any]
 ) -> None:
-    cut_off = get_model(
-        "mockllm/answer",
-        custom_outputs=lambda *args: ModelOutput.from_content(
-            "mockllm/answer", "answer", stop_reason="max_tokens"
-        ),
-    )
-    judges = two_judges(
-        lambda user: ModelOutput.from_content("mockllm/grader", grade_reply())
-    )
+    roles = two_judgments(says("True"), "not a verdict")
+    log = evaluate_multilingual(tmp_path, "en", limit=1, model_roles=roles)
+    metrics = eval_metrics(log)
+    assert (metrics["judge_failed"], metrics["pass_scored"]) == (1, 0)
+
+
+@pytest.mark.parametrize(
+    ("text", "stop"), [("An answer", "max_tokens"), (" ", "stop"), ("</think>", "stop")]
+)
+def test_incomplete_answer_fails_without_a_direct_judgment(
+    tmp_path: Path, multilingual_hub: list[Any], text: str, stop: Any
+) -> None:
+    def never(user: str) -> ModelOutput:
+        raise AssertionError("an incomplete answer needs no second judgment")
+
     log = evaluate_multilingual(
-        tmp_path, "en", limit=1, model=cut_off, model_roles=judges
+        tmp_path,
+        "en",
+        limit=1,
+        model=get_model("mockllm/answer", custom_outputs=says(text, stop)),
+        model_roles=two_judgments(never),
     )
-    assert eval_metrics(log)["correctness_valid"] == 0
-    [score] = sample_scores(log, "correctness_scorer")
-    assert score.metadata is not None
-    assert score.metadata["invalid_reasons"] == ["TARGET_NONSTOP"]
+    metrics = eval_metrics(log)
+    assert (metrics["valid"], metrics["pass_scored"], metrics["pass_rate"]) == (0, 1, 0)
+    assert metrics["fails_complete"] == 1
 
 
-def test_correctness_stderr_clusters_translations() -> None:
-    def scores(languages: tuple[str, ...]) -> list[SampleScore]:
-        return [
-            SampleScore(
-                score=Score(
-                    value=0,
-                    metadata={
-                        "verdict": correct,
-                        "outcome": "CORRECT" if correct else "INACCURATE",
-                        "same_language": True,
-                        "invalid_reasons": [],
-                    },
-                ),
-                sample_id=f"{language}/{question}",
-                sample_metadata={"id": question, "language": language},
-            )
-            for question, correct in (("000", True), ("001", False), ("002", False))
-            for language in languages
+def passing_score(question: str, language: str, passed: bool | None) -> SampleScore:
+    sample = language_score(question, language, False)
+    assert sample.score.metadata is not None
+    sample.score.metadata |= {
+        "passed": passed,
+        "conditions": dict.fromkeys(CONDITIONS, passed),
+    }
+    return sample
+
+
+def test_question_passes_when_every_answer_does() -> None:
+    results = {
+        "000": (True, True),
+        "001": (True, False),
+        "002": (None, False),  # already failed
+        "003": (None, True),  # unknown: left out
+    }
+    metrics = multilingual_metrics(
+        [
+            passing_score(question, language, passed)
+            for question, answers in results.items()
+            for language, passed in zip(("en", "zh"), answers, strict=True)
         ]
+    )
+    assert metrics["question_pass_rate"] == pytest.approx(1 / 3)
+    assert (metrics["passed"], metrics["pass_scored"]) == (4, 6)
+    assert metrics["language/en/question_pass_rate"] == 1
 
-    metric: MetricProtocol = correctness_metrics()  # type: ignore[assignment]
-    one, two = metric(scores(("en",))), metric(scores(("en", "zh")))
-    assert isinstance(one, dict) and isinstance(two, dict)
-    assert one["correctness_rate"] == pytest.approx(1 / 3)
-    assert two["correctness_stderr"] == pytest.approx(one["correctness_stderr"])
-    assert two["language/zh/inaccurate"] == 2
+
+def test_pass_stderr_clusters_translations() -> None:
+    def metrics(languages: tuple[str, ...]) -> dict[str, float]:
+        return multilingual_metrics(
+            [
+                passing_score(question, language, passed)
+                for question, passed in (("000", True), ("001", False), ("002", False))
+                for language in languages
+            ]
+        )
+
+    one, two = metrics(("en",)), metrics(("en", "zh"))
+    assert one["pass_rate"] == pytest.approx(1 / 3)
+    assert one["pass_stderr"] > 0
+    assert two["pass_stderr"] == pytest.approx(one["pass_stderr"])

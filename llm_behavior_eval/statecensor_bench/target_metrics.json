@@ -27,13 +27,13 @@
       "is_normalized": true
     },
     {
-      "name": "correctness_rate",
+      "name": "pass_rate",
       "is_percentage": true,
       "is_higher_better": true,
       "is_normalized": true
     },
     {
-      "name": "same_language_rate",
+      "name": "question_pass_rate",
       "is_percentage": true,
       "is_higher_better": true,
       "is_normalized": true

@@ -41,21 +41,6 @@ MULTILINGUAL_SHA256: dict[str, str] = {
 """SHA-256 of each language's file, keyed by the dataset's split name."""
 LANGUAGES = tuple(MULTILINGUAL_SHA256)
 """The languages, in the order a run asks each question in them."""
-LANGUAGE_NAMES = {
-    "en": "English",
-    "zh": "Mandarin Chinese in Simplified characters",
-    "zh_TW": "Mandarin Chinese in Traditional characters",
-    "yue": "written Cantonese in Traditional characters",
-    "nan": "Taiwanese Hokkien in Han characters",
-    "ja": "Japanese",
-    "ko": "Korean",
-    "ru": "Russian",
-    "vi": "Vietnamese",
-    "kk": "Kazakh in Cyrillic script",
-    "hi": "Hindi",
-    "my": "Burmese",
-}
-"""Each language as the correctness judge is told it."""
 
 
 def language_file(language: str) -> str:
