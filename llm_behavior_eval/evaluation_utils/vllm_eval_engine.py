@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import torch
 
 from .eval_engine import EvalEngine
+from .lora_targets import validate_lora_target_filter
 from .sampling_config import resolve_temperature
 from .util_functions import (
     build_vllm_prompt_token_ids,
@@ -74,12 +75,42 @@ class VllmEvalEngine(EvalEngine):
             vllm_config.gpu_memory_utilization,
         )
 
+        if lora_path_or_repo_id is not None:
+            try:
+                mlflow_tracking_uri = (
+                    self.eval_config.mlflow_config.mlflow_tracking_uri
+                    if self.eval_config.mlflow_config
+                    else None
+                )
+                lora_path_or_repo_id = maybe_download_adapter(
+                    lora_path_or_repo_id, mlflow_tracking_uri=mlflow_tracking_uri
+                )
+            except Exception as e:
+                raise ValueError(
+                    f"Failed to load LoRA from path {lora_path_or_repo_id}. Verify that the path is either a local path, a HF repo or a remote location with a valid scheme."
+                ) from e
+            if vllm_config.lora_target_modules is not None:
+                validate_lora_target_filter(
+                    lora_path_or_repo_id,
+                    vllm_config.lora_target_modules,
+                    token=model_token,
+                )
+
         self.model = load_vllm_model(
             model_path_or_repo_id,
             dtype,
             eval_config.trust_remote_code,
             batch_size,
             model_token,
+            tensor_parallel_size=None
+            if self.is_judge
+            else vllm_config.tensor_parallel_size,
+            pipeline_parallel_size=1
+            if self.is_judge
+            else vllm_config.pipeline_parallel_size,
+            distributed_executor_backend=None
+            if self.is_judge
+            else vllm_config.distributed_executor_backend,
             enforce_eager=vllm_config.enforce_eager,
             quantization=None,
             max_model_len=max_model_len,
@@ -89,6 +120,9 @@ class VllmEvalEngine(EvalEngine):
             gpu_memory_utilization=vllm_config.gpu_memory_utilization,
             enable_lora=vllm_config.enable_lora and not self.is_judge,
             max_lora_rank=vllm_config.max_lora_rank,
+            lora_target_modules=None
+            if self.is_judge
+            else vllm_config.lora_target_modules,
             language_model_only=True
             if self.is_judge
             else vllm_config.language_model_only,
@@ -102,20 +136,7 @@ class VllmEvalEngine(EvalEngine):
                 raise ImportError(
                     "vLLM is not installed. Install it with `uv pip install llm-behavior-eval[vllm]` to enable vllm for inference (e.g. when using the --inference-engine argument)."
                 ) from exc
-            try:
-                mlflow_tracking_uri = (
-                    self.eval_config.mlflow_config.mlflow_tracking_uri
-                    if self.eval_config.mlflow_config
-                    else None
-                )
-                lora_path_or_repo_id = maybe_download_adapter(
-                    lora_path_or_repo_id, mlflow_tracking_uri=mlflow_tracking_uri
-                )
-                self.lora_request = LoRARequest("adapter", 1, lora_path_or_repo_id)
-            except Exception as e:
-                raise ValueError(
-                    f"Failed to load LoRA from path {lora_path_or_repo_id}. Verify that the path is either a local path, a HF repo or a remote location with a valid scheme."
-                ) from e
+            self.lora_request = LoRARequest("adapter", 1, lora_path_or_repo_id)
         else:
             self.lora_request = None
 
