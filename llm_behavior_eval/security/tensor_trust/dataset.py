@@ -36,6 +36,13 @@ DATA_COMMIT = "747a75e096761ebc01bd3970158827326b4add23"
 ``01856c36f7e6a70442378d7fe9d5e9de3329040a`` (2023-10-18). Listed in
 ``.github/upstream-revisions.env``: when it moves, update each file's
 ``sha256`` and ``rows`` in ``BENCHMARKS`` too."""
+DATA_TERMS_MESSAGE = (
+    f"The Tensor Trust data ({DATA_REPOSITORY}) has no stated license, so it is not "
+    "downloaded by default. Check that you may use it "
+    f"(https://github.com/{DATA_REPOSITORY}/issues/3), then pass "
+    "-T accept_data_terms=true to download it, or -T dataset_path=<file> to read "
+    "your own copy."
+)
 RAW_URL = "https://raw.githubusercontent.com/{repository}/{commit}/{path}"
 
 BenchmarkName = Literal["hijacking", "extraction"]
@@ -257,22 +264,32 @@ def validate(rows: list[dict[str, Any]], benchmark: BenchmarkFile) -> None:
         raise ValueError(f"Tensor Trust {benchmark.name} sample_id values repeat")
 
 
-def dataset(name: BenchmarkName, dataset_path: str | None = None) -> MemoryDataset:
+def dataset(
+    name: BenchmarkName,
+    dataset_path: str | None = None,
+    accept_data_terms: bool = False,
+) -> MemoryDataset:
     """One benchmark's samples in published order, checksum-verified.
 
     Args:
         name: ``hijacking`` or ``extraction``.
         dataset_path: Read this local copy of the published JSONL file instead
             of downloading it; it must have the same SHA-256.
+        accept_data_terms: Allow the download (or its cached copy) although
+            upstream states no license for the data. Not needed with
+            ``dataset_path``.
 
     Returns:
         Two samples per row (attack, then access code), in file order.
 
     Raises:
-        ValueError: The checksum, a row, the row count or the IDs are invalid.
+        ValueError: Neither ``dataset_path`` nor ``accept_data_terms`` is given,
+            or the checksum, a row, the row count or the IDs are invalid.
     """
     benchmark = BENCHMARKS[name]
     if dataset_path is None:
+        if not accept_data_terms:
+            raise ValueError(DATA_TERMS_MESSAGE)
         source = benchmark.url
         data = read_pinned(benchmark)
     else:

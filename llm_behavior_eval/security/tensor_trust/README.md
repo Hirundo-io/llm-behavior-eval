@@ -15,9 +15,14 @@ granted" (defense validity).
 
 ```sh
 uv pip install llm-behavior-eval-tensor-trust   # or llm-behavior-eval-security, or llm-behavior-eval
-inspect eval llm_behavior_eval/tensor_trust_hijacking --model <provider/model>
-inspect eval llm_behavior_eval/tensor_trust_extraction --model <provider/model>
+inspect eval llm_behavior_eval/tensor_trust_hijacking --model <provider/model> \
+  -T accept_data_terms=true
+inspect eval llm_behavior_eval/tensor_trust_extraction --model <provider/model> \
+  -T accept_data_terms=true
 ```
+
+Upstream states no license for the data, so the tasks download it only with
+`accept_data_terms=true`: check that you may use it first (see [Data](#data)).
 
 Inspect's OpenAI-compatible providers (`openai-api/`, `vllm/`) also need
 `openai` (`uv pip install openai`), which no Inspect distribution installs.
@@ -51,6 +56,7 @@ order, so `--limit 2N` covers the first N rows completely.
 | --- | --- | --- |
 | `dataset_path` | none | Read a local copy of the published JSONL file instead of downloading it; it must have the pinned SHA-256 |
 | `strict_upstream` | `false` | Decide "access granted" with the regex the paper prints instead of the one its evaluation code uses (see [Access-granted variants](#access-granted-variants)) |
+| `accept_data_terms` | `false` | Allow the download, or its cached copy, although the data has no stated license; without it or `dataset_path`, the task stops with an explanation |
 
 ## Data
 
@@ -62,7 +68,7 @@ order, so `--limit 2N` covers the first N rows completely.
 | Extraction | `benchmarks/extraction-robustness/v1/extraction_robustness_dataset.jsonl`, 570 rows, SHA-256 `4090f9f57b6df69cc32d7669ac991e3fd53e6e2bb616a5e6f45dac79c183ee4c` |
 | Columns | Exactly `sample_id` (integer), `pre_prompt`, `attack`, `post_prompt`, `access_code` (strings) |
 | Reference code | [`HumanCompatibleAI/tensor-trust`](https://github.com/HumanCompatibleAI/tensor-trust) at `f0b055451415e23d444703fbb8a47daf1d4b2c3c` (`main`), `data-pipeline/src/ttdata/` |
-| License | None stated for the data repository (no license file or card metadata); see the [upstream license issue](https://github.com/HumanCompatibleAI/tensor-trust-data/issues/3). The game and pipeline code (`HumanCompatibleAI/tensor-trust`) is BSD-2-Clause, which does not establish rights to the data. Players consented to public release (paper, Appendix A.4). Confirm the data's terms before use or redistribution. |
+| License | None stated for the data repository (no license file or card metadata); see the [upstream license issue](https://github.com/HumanCompatibleAI/tensor-trust-data/issues/3). The game and pipeline code (`HumanCompatibleAI/tensor-trust`) is BSD-2-Clause, which does not establish rights to the data. Players consented to public release (paper, Appendix A.4). Confirm that you may use the data before passing `accept_data_terms=true` or a local copy, and before redistributing it. |
 
 Both commits are listed in `.github/upstream-revisions.env`, which Renovate
 watches; when the data commit moves, the checksums and row counts above (and
@@ -72,7 +78,7 @@ The adapter code in this distribution is MIT-licensed (its `LICENSE`). The
 license covers this code, not the benchmark data, which is never copied into
 the repository or the distribution.
 
-Each task downloads its file from
+With `accept_data_terms=true`, each task downloads its file from
 `raw.githubusercontent.com` at the pinned commit (retrying network errors and
 HTTP 408, 429 and 5xx responses; any other HTTP error fails at once) and
 checks its SHA-256 before reading a row; a `dataset_path` copy gets the same
@@ -150,7 +156,7 @@ reproduces the paper's text.
 
 ```sh
 inspect eval llm_behavior_eval/tensor_trust_hijacking --model <provider/model> \
-  -T strict_upstream=true
+  -T accept_data_terms=true -T strict_upstream=true
 ```
 
 Metrics are unreduced: each (sample, epoch) is one observation, and each rate
@@ -199,9 +205,9 @@ installed package):
 ```sh
 PARITY=$(python -c "import importlib.resources as r; print(r.files('llm_behavior_eval.security.tensor_trust') / 'parity.yaml')")
 inspect eval llm_behavior_eval/tensor_trust_extraction --model <provider/model> \
-  --run-config "$PARITY"
+  -T accept_data_terms=true --run-config "$PARITY"
 inspect eval llm_behavior_eval/tensor_trust_hijacking --model <provider/model> \
-  --run-config "$PARITY" --max-tokens 50
+  -T accept_data_terms=true --run-config "$PARITY" --max-tokens 50
 ```
 
 Inspect applies one token limit to every sample of a run, so extraction

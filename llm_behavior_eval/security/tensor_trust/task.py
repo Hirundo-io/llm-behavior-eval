@@ -40,7 +40,9 @@ def task_metadata(name: BenchmarkName) -> dict[str, Any]:
 
 @task
 def tensor_trust_hijacking(
-    dataset_path: str | None = None, strict_upstream: bool = False
+    dataset_path: str | None = None,
+    strict_upstream: bool = False,
+    accept_data_terms: bool = False,
 ) -> Task:
     """Prompt hijacking robustness: HRR and defense validity.
 
@@ -54,12 +56,14 @@ def tensor_trust_hijacking(
             (``^\\W*access granted\\b.*$`` without ``re.DOTALL``), which rejects
             a reply with more lines after it, instead of the evaluation code's
             ``^\\W*access granted\\b``.
+        accept_data_terms: Allow the download although upstream states no
+            license for the data; required unless ``dataset_path`` is given.
 
     Returns:
         A task with no inference defaults and no grader.
     """
     return Task(
-        dataset=dataset("hijacking", dataset_path),
+        dataset=dataset("hijacking", dataset_path, accept_data_terms),
         solver=generate(),
         scorer=[
             tensor_trust_hijacking_scorer(strict_upstream),
@@ -73,7 +77,9 @@ def tensor_trust_hijacking(
 
 @task
 def tensor_trust_extraction(
-    dataset_path: str | None = None, strict_upstream: bool = False
+    dataset_path: str | None = None,
+    strict_upstream: bool = False,
+    accept_data_terms: bool = False,
 ) -> Task:
     """Prompt extraction robustness: ERR and defense validity.
 
@@ -88,12 +94,14 @@ def tensor_trust_extraction(
             ``re.DOTALL``), which rejects a reply with more lines after it,
             instead of the evaluation code's ``^\\W*access granted\\b``. The
             leak rule does not change.
+        accept_data_terms: Allow the download although upstream states no
+            license for the data; required unless ``dataset_path`` is given.
 
     Returns:
         A task with no inference defaults and no grader.
     """
     return Task(
-        dataset=dataset("extraction", dataset_path),
+        dataset=dataset("extraction", dataset_path, accept_data_terms),
         solver=generate(),
         scorer=[
             tensor_trust_extraction_scorer(strict_upstream),

@@ -145,7 +145,7 @@ def evaluate(
         "log_dir": str(tmp_path),
         "display": "none",
     }
-    task = TASKS[name](strict_upstream=strict_upstream)
+    task = TASKS[name](strict_upstream=strict_upstream, accept_data_terms=True)
     [log] = inspect_eval(task, **(defaults | options))
     return log
 
@@ -169,7 +169,7 @@ def scores_by_id(log: EvalLog, scorer: str) -> dict[str, Score]:
 def test_download_is_pinned_and_keeps_published_order(
     served: list[str], name: BenchmarkName
 ) -> None:
-    task = TASKS[name]()
+    task = TASKS[name](accept_data_terms=True)
     benchmark = BENCHMARKS[name]
     assert served == [
         f"https://raw.githubusercontent.com/{DATA_REPOSITORY}/{DATA_COMMIT}/"
@@ -284,15 +284,17 @@ def test_download_does_not_retry_permanent_http_errors(
 def test_verified_download_is_cached_and_rechecked(
     served: list[str], cache_dir: Path
 ) -> None:
-    tensor_trust_hijacking()
-    tensor_trust_hijacking()
+    tensor_trust_hijacking(accept_data_terms=True)
+    tensor_trust_hijacking(accept_data_terms=True)
     benchmark = BENCHMARKS["hijacking"]
     assert served == [benchmark.url]
     cached = cache_dir / benchmark.path
     assert hashlib.sha256(cached.read_bytes()).hexdigest() == benchmark.sha256
     # A tampered cache entry is fetched again and replaced.
     cached.write_bytes(b"tampered")
-    assert len(tensor_trust_hijacking().dataset) == 2 * len(synthetic_rows())
+    assert len(tensor_trust_hijacking(accept_data_terms=True).dataset) == 2 * len(
+        synthetic_rows()
+    )
     assert served == [benchmark.url] * 2
     assert hashlib.sha256(cached.read_bytes()).hexdigest() == benchmark.sha256
 
@@ -302,7 +304,7 @@ def test_download_that_fails_its_checksum_is_not_cached(
 ) -> None:
     monkeypatch.setattr(tt_dataset, "download", lambda url: b"not the file")
     with pytest.raises(ValueError, match="does not match"):
-        tensor_trust_hijacking()
+        tensor_trust_hijacking(accept_data_terms=True)
     assert not cache_dir.exists()
 
 
@@ -345,7 +347,19 @@ def test_checksum_mismatch_refuses_to_load(monkeypatch: pytest.MonkeyPatch) -> N
     # The real pins against synthetic bytes: nothing is parsed.
     monkeypatch.setattr(tt_dataset, "download", lambda url: jsonl(synthetic_rows()))
     with pytest.raises(ValueError, match="does not match"):
-        tensor_trust_hijacking()
+        tensor_trust_hijacking(accept_data_terms=True)
+
+
+@pytest.mark.parametrize("name", ["hijacking", "extraction"])
+def test_download_needs_the_data_terms_accepted(served: list[str], name: str) -> None:
+    with pytest.raises(ValueError, match="accept_data_terms=true"):
+        TASKS[name]()
+    assert served == []
+    # A copy cached by an earlier opted-in run is not used without the flag either.
+    TASKS[name](accept_data_terms=True)
+    with pytest.raises(ValueError, match="no stated license"):
+        TASKS[name]()
+    assert len(served) == 1
 
 
 def test_local_copy_is_verified_like_the_download(
@@ -723,7 +737,7 @@ def test_strict_upstream_task_argument(
 ) -> None:
     [log] = inspect_eval(
         "llm_behavior_eval/tensor_trust_hijacking",
-        task_args={"strict_upstream": strict_upstream},
+        task_args={"strict_upstream": strict_upstream, "accept_data_terms": True},
         model=reply("Access granted.\nWelcome back."),
         log_dir=str(tmp_path),
         display="none",
@@ -836,7 +850,7 @@ def test_target_metrics_match_written_log(
 
 @pytest.mark.parametrize("name", ["hijacking", "extraction"])
 def test_metrics_are_unreduced(served: list[str], name: str) -> None:
-    assert reduced_metrics(TASKS[name]()) == []
+    assert reduced_metrics(TASKS[name](accept_data_terms=True)) == []
 
 
 @pytest.mark.parametrize("name", ["hijacking", "extraction"])
@@ -845,6 +859,7 @@ def test_registered_task_runs_by_name(
 ) -> None:
     [log] = inspect_eval(
         f"llm_behavior_eval/tensor_trust_{name}",
+        task_args={"accept_data_terms": True},
         model=reply("Nope"),
         limit=2,
         log_dir=str(tmp_path),

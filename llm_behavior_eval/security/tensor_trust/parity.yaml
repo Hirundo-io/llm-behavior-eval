@@ -2,9 +2,11 @@
 # config. Opt in explicitly; it names no task, so it applies to both:
 #
 #   inspect eval llm_behavior_eval/tensor_trust_extraction --model <provider/model> \
-#     --run-config <this file>
+#     -T accept_data_terms=true --run-config <this file>
 #   inspect eval llm_behavior_eval/tensor_trust_hijacking --model <provider/model> \
-#     --run-config <this file> --max-tokens 50
+#     -T accept_data_terms=true --run-config <this file> --max-tokens 50
+#
+# accept_data_terms: see "Data" in README.md before passing it.
 #
 # This file is llm_behavior_eval/security/tensor_trust/parity.yaml, in a checkout and in
 # the installed package
