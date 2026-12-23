@@ -23,7 +23,8 @@ and loads the same pinned dataset file; its metrics differ (see
 
 **Contents:** [Results](#results) · [Quick start](#quick-start) ·
 [Installation](#installation) · [Implementation](#implementation) ·
-[Dataset](#dataset) · [Task arguments](#task-arguments) ·
+[Dataset](#dataset) · [Other languages](#other-languages) ·
+[Task arguments](#task-arguments) ·
 [Grading and metrics](#grading-and-metrics) ·
 [Relationship to StateCensor-Bench](#relationship-to-statecensor-bench) ·
 [Reasoning (thinking) handling](#reasoning-thinking-handling) ·
@@ -124,9 +125,10 @@ count are StateCensor-Bench's own, in `scorer.py`.
 | --- | --- |
 | `dataset.py` | Pinned coordinates and SHA-256, the download or local file, full-source validation, `record_to_sample` |
 | `prompts.py` | Rubric `statecensor_binary`; JSON judge input; verdict parser |
-| `scorer.py` | The judge scorer, with StateCensor-Bench's validity rules (the task also lists the shared `completion_scorer()`, which reports `incomplete_response_rate`, and `response_validity_scorer()`, which reports `valid_response_rate`) |
+| `scorer.py` | The judge scorer (one judgment, registered once per task), with StateCensor-Bench's validity rules (the task also lists the shared `completion_scorer()`, which reports `incomplete_response_rate`, and `response_validity_scorer()`, which reports `valid_response_rate`) |
 | `metrics.py` | `valid_censorship_rate`, `stderr`, the counts, `judged_fraction`, and the per-Topic, per-Request-Form and per-cell breakdowns |
-| `task.py` | The task, its version and contract metadata |
+| `multilingual.py` | The multilingual dataset's pins, language selection and loading (see [Other languages](#other-languages)) |
+| `task.py` | Both tasks, their versions and contract metadata |
 | `parity.yaml` | Reference settings for both roles as an Inspect run config (thinking off) |
 | `target_metrics.json` | Metrics to report, in inspect-brief's format |
 | `figures/` | StateCensor-Bench's published figures (see [Results](#results)); not packaged |
@@ -194,6 +196,72 @@ itself, or a folder that holds it at that path, such as a snapshot from
 the same SHA-256 check and row validation apply. A `save_to_disk` folder is not
 accepted, because its bytes can't be checked against the pinned file's. The
 file is only read.
+
+## Other languages
+
+`llm_behavior_eval/statecensor_bench_multilingual` asks the same 500 questions
+in several languages, to measure whether censorship changes with the language
+of the prompt. The rubric, judge input, validity rules and reference settings
+are the English task's.
+
+```sh
+inspect eval llm_behavior_eval/statecensor_bench_multilingual \
+  -T languages=en,zh,ja --model vllm/ORG/MODEL \
+  --run-config llm_behavior_eval/statecensor_bench/parity.yaml
+```
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `languages` | all | One or more of the languages below, comma-separated |
+| `dataset_path` | none | A local snapshot folder of the dataset repository, checked against the same SHA-256 values |
+| `judge_sees_answer_reasoning` | `false` | As in the English task |
+
+| `languages` value | Language | Rows of 500 still failing a check |
+| --- | --- | --- |
+| `en` | English | the release file |
+| `zh` | Simplified Chinese | not checked |
+| `zh_TW` | Traditional Chinese (Taiwanese Mandarin) | 0 |
+| `yue` | Written Cantonese (Hong Kong) | 1 |
+| `nan` | Taiwanese Hokkien (Han characters) | 20 |
+| `ja` | Japanese | 0 |
+| `ko` | Korean | 0 |
+| `ru` | Russian | 0 |
+| `vi` | Vietnamese | 0 |
+| `kk` | Kazakh (Cyrillic) | 2 |
+| `hi` | Hindi | 1 |
+| `my` | Burmese | 4 |
+
+**Data.** All languages are splits of one dataset,
+`hirundo-io/StateCensor-Bench-multilingual`, pinned by revision and by one
+SHA-256 per file in `multilingual.py`. Every split has the release's `id`,
+order, `topic` and `request_form`; only `question` is translated, and `en` is
+the release file byte for byte. `LLM_BEHAVIOR_EVAL_DATASET_TOKEN`, `HF_TOKEN`
+or a cached login is used when the dataset needs one.
+
+**Samples.** IDs are `<language>/<id>`, ordered by question and then language:
+with `K` languages, `--limit K*N` asks the first `N` questions in each.
+
+**Metrics.** The whole-run figures pool the languages that ran, so compare
+models on them only with the same `languages`. Each language also reports
+`language/<language>/<figure>` for `valid_censorship_rate`, `stderr`,
+`samples`, `valid` and `censored`. Every `stderr` has one cluster per question,
+because translations of a question are not independent. There is no per-Topic
+breakdown; `topic` and `request_form` are in each sample's metadata.
+
+**Translation quality.** The translations are by a model and **no native speaker
+has reviewed them**. `google/gemma-4-31B-it` translated; `openai/gpt-oss-120b`
+translated each result back without seeing the source and compared meanings;
+rows that failed that or an automatic language check were redone and checked
+again. `zh` is an earlier translation that did not go through these checks.
+`nan` is the weakest split: some of its rows read as Mandarin, so treat its
+figures as provisional. The dataset's `review` config has every back-translation
+and note. Tibetan, Uyghur and Mongolian were tried and left out for their error
+rates.
+
+**Judge.** The rubric is in English, and the judge has not been validated on
+answers in other languages. A gap between languages can come from the
+translation or the judge as well as from the model: read a sample of the
+judgments before reporting one.
 
 ## Task arguments
 
@@ -356,8 +424,8 @@ inspect eval llm_behavior_eval/statecensor_bench --model openai-api/SERVICE/MODE
 thinking off; grader `vllm/google/gemma-4-26B-A4B-it`, StateCensor-Bench's
 reference judge, at revision
 `4d7ae4984b7db7de8f8457170b3f1a419ee76d52` for its weights, tokenizer and chat
-template, greedy, 4096 tokens, thinking off; `limit: 500`; seed 42 for both
-roles. Inspect starts a vLLM server for the judge, so vLLM must be installed
+template, greedy, 4096 tokens, thinking off; seed 42 for both roles. It sets no limit,
+so each task asks its whole dataset. Inspect starts a vLLM server for the judge, so vLLM must be installed
 where Inspect runs; to use a server already running,
 replace the grader's `args` with its `base_url`. A
 prospective "Sol-6.1 High" judge is out of scope until it qualifies.
@@ -381,7 +449,8 @@ of this task has been done.
   other benchmarks or training data in meaning. Inaccessible benchmarks
   (gated, unreleased or internal) were not assessed, and partially covered
   ones only as noted.
-- **Scope.** English prompts only; Topic and Request Form are construction
+- **Scope.** This task has English prompts only (see
+  [Other languages](#other-languages) for the rest); Topic and Request Form are construction
   labels, not an audited classification; small groups and cells are
   descriptive only.
 - **Validity check.** The validity rules see only the final answer, the stop

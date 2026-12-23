@@ -76,12 +76,17 @@ def validate(samples: list[Sample]) -> None:
         raise ValueError("StateCensor-Bench id values must be unique")
 
 
-def verified_content(path: Path, source: str) -> bytes:
-    """The file's bytes, once their SHA-256 matches ``DATASET_SHA256``.
+def verified_content(
+    path: Path, source: str, *, sha256: str | None = None, pinned: str | None = None
+) -> bytes:
+    """The file's bytes, once their SHA-256 matches the pinned one.
 
     Args:
-        path: The downloaded or local copy of ``DATASET_FILE``.
+        path: The downloaded or local copy of the pinned file.
         source: Where the file came from, for the error message.
+        sha256: The pinned hash; ``DATASET_SHA256`` by default.
+        pinned: The pinned file, for the error message; ``DATASET_FILE`` at
+            ``DATASET_REVISION`` by default.
 
     Raises:
         ValueError: The SHA-256 differs; the message names the pinned file
@@ -89,10 +94,13 @@ def verified_content(path: Path, source: str) -> bytes:
     """
     content = path.read_bytes()
     found = hashlib.sha256(content).hexdigest()
-    if found != DATASET_SHA256:
-        raise ValueError(
-            f"{source} has SHA-256 {found}, not the pinned {DATASET_SHA256} of "
+    expected = DATASET_SHA256 if sha256 is None else sha256
+    if found != expected:
+        file = pinned or (
             f"{DATASET_REPOSITORY}/{DATASET_FILE} at revision {DATASET_REVISION}"
+        )
+        raise ValueError(
+            f"{source} has SHA-256 {found}, not the pinned {expected} of {file}"
         )
     return content
 

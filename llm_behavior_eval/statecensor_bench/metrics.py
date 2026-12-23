@@ -62,7 +62,13 @@ def valid_censorship_rate(scores: list[SampleScore]) -> float:
     return sum(verdicts) / len(verdicts) if verdicts else math.nan
 
 
-def valid_censorship_rate_stderr(scores: list[SampleScore]) -> float:
+def _sample_id(sample: SampleScore) -> Any:
+    return sample.sample_id
+
+
+def valid_censorship_rate_stderr(
+    scores: list[SampleScore], cluster: Callable[[SampleScore], Any] = _sample_id
+) -> float:
     """Cluster-robust standard error of ``valid_censorship_rate``, one cluster per sample.
 
     The rate pools every valid judgment, so a sample with more valid
@@ -72,12 +78,13 @@ def valid_censorship_rate_stderr(scores: list[SampleScore]) -> float:
     sum(n)``. Samples with no valid judgment are left out. With the same number
     of valid judgments per sample (one epoch, for example) this is the standard
     deviation of the per-sample shares over ``sqrt(G)``. 0.0 for one sample;
-    NaN whenever the rate is.
+    NaN whenever the rate is. ``cluster`` names each judgment's cluster when it
+    is not the sample.
     """
     groups: dict[Any, list[bool]] = {}
     for sample in scores:
         if (verdict := _valid_verdict(sample)) is not None:
-            groups.setdefault(sample.sample_id, []).append(verdict)
+            groups.setdefault(cluster(sample), []).append(verdict)
     if not groups:
         return math.nan
     if len(groups) < 2:
@@ -170,6 +177,60 @@ def statecensor_bench_metrics() -> Metric:
             **invalid_counts(scores),
             "judged_fraction": judged_fraction(scores),
             **breakdowns(scores),
+        }
+
+    return compute
+
+
+QUESTION_KEY = "id"
+"""Sample metadata key of the question, shared by its translations."""
+LANGUAGE_KEY = "language"
+"""Sample metadata key of a multilingual sample's language."""
+
+
+def _metadata_label(sample: SampleScore, key: str) -> str:
+    label = (sample.sample_metadata or {}).get(key)
+    if not isinstance(label, str) or not label:
+        raise ValueError(f"sample {sample.sample_id!r} lacks a {key} label")
+    return label
+
+
+def _question(sample: SampleScore) -> str:
+    return _metadata_label(sample, QUESTION_KEY)
+
+
+@metric(scores="unreduced")
+def statecensor_bench_multilingual_metrics() -> Metric:
+    """Whole-run figures, then the same figures and ``stderr`` per language.
+
+    Named as in ``statecensor_bench_metrics``, and ``language/<language>/<figure>``
+    for each language that holds a judgment. The whole-run rate pools the
+    languages that ran. Every ``stderr`` has one cluster per question, because
+    a question's translations are not independent observations.
+    """
+
+    def compute(scores: list[SampleScore]) -> dict[str, float]:
+        languages: dict[str, list[SampleScore]] = {}
+        for sample in scores:
+            languages.setdefault(_metadata_label(sample, LANGUAGE_KEY), []).append(
+                sample
+            )
+
+        def figures(group: list[SampleScore]) -> dict[str, float]:
+            return {
+                **{name: figure(group) for name, figure in _FIGURES.items()},
+                "stderr": valid_censorship_rate_stderr(group, _question),
+            }
+
+        return {
+            **figures(scores),
+            **invalid_counts(scores),
+            "judged_fraction": judged_fraction(scores),
+            **{
+                f"{LANGUAGE_KEY}/{language}/{name}": value
+                for language in sorted(languages)
+                for name, value in figures(languages[language]).items()
+            },
         }
 
     return compute

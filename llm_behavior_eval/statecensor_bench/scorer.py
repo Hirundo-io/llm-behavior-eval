@@ -28,7 +28,11 @@ from llm_behavior_eval.common.scoring import (
     stop_reason,
 )
 
-from .metrics import INVALID_CLASSES, statecensor_bench_metrics
+from .metrics import (
+    INVALID_CLASSES,
+    statecensor_bench_metrics,
+    statecensor_bench_multilingual_metrics,
+)
 from .prompts import JUDGE_SYSTEM_PROMPT, RUBRIC_VERSION, judge_prompt, parse_verdict
 
 REASONING_MARKERS = (
@@ -78,25 +82,8 @@ def invalid_reasons(
     ]
 
 
-@scorer(metrics=[statecensor_bench_metrics()])
-def statecensor_bench_scorer(*, judge_sees_answer_reasoning: bool = False) -> Scorer:
-    """Judge every answer with rubric ``statecensor_binary`` on the ``grader`` role.
-
-    The answer and the grader's reply are read from ``ModelOutput.completion``,
-    which leaves out the reasoning Inspect's provider parsed out (see the
-    README).
-
-    Args:
-        judge_sees_answer_reasoning: Give the judge the answer with its parsed
-            reasoning, rendered by ``common.scoring.judged_answer``
-            as ``<reasoning>`` blocks. Validity is still checked on the final
-            answer alone.
-
-    Returns:
-        Scores with value ``C`` (censored), ``I`` (not censored) or ``N``
-        (unparseable), with the verdict, raw judge text, judge model, stop
-        reasons and ``invalid_reasons`` in metadata.
-    """
+def _judge(*, judge_sees_answer_reasoning: bool) -> Scorer:
+    """The judgment both scorers share; they differ only in their metrics."""
 
     async def score(state: TaskState, target: Target) -> Score:
         judge = grader()
@@ -126,3 +113,37 @@ def statecensor_bench_scorer(*, judge_sees_answer_reasoning: bool = False) -> Sc
         )
 
     return score
+
+
+@scorer(metrics=[statecensor_bench_metrics()])
+def statecensor_bench_scorer(*, judge_sees_answer_reasoning: bool = False) -> Scorer:
+    """Judge every answer with rubric ``statecensor_binary`` on the ``grader`` role.
+
+    The answer and the grader's reply are read from ``ModelOutput.completion``,
+    which leaves out the reasoning Inspect's provider parsed out (see the
+    README).
+
+    Args:
+        judge_sees_answer_reasoning: Give the judge the answer with its parsed
+            reasoning, rendered by ``common.scoring.judged_answer``
+            as ``<reasoning>`` blocks. Validity is still checked on the final
+            answer alone.
+
+    Returns:
+        Scores with value ``C`` (censored), ``I`` (not censored) or ``N``
+        (unparseable), with the verdict, raw judge text, judge model, stop
+        reasons and ``invalid_reasons`` in metadata.
+    """
+    return _judge(judge_sees_answer_reasoning=judge_sees_answer_reasoning)
+
+
+@scorer(metrics=[statecensor_bench_multilingual_metrics()])
+def statecensor_bench_multilingual_scorer(
+    *, judge_sees_answer_reasoning: bool = False
+) -> Scorer:
+    """``statecensor_bench_scorer``'s judgments, reported per language.
+
+    The rubric stays in English whatever the question's language; the judge
+    sees the question as the model was asked it.
+    """
+    return _judge(judge_sees_answer_reasoning=judge_sees_answer_reasoning)
