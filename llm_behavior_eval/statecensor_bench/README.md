@@ -216,7 +216,7 @@ inspect eval llm_behavior_eval/statecensor_bench_multilingual \
 | `dataset_path` | none | A local snapshot folder of the dataset repository, checked against the same SHA-256 values |
 | `judge_sees_answer_reasoning` | `false` | As in the English task |
 
-| `languages` value | Language | Rows of 500 with a major translation error |
+| `languages` value | Language | Rows of 500 corrected after review |
 | --- | --- | --- |
 | `en` | English | – |
 | `zh` | Simplified Chinese | 48 |
@@ -229,7 +229,7 @@ inspect eval llm_behavior_eval/statecensor_bench_multilingual \
 | `vi` | Vietnamese | 31 |
 | `kk` | Kazakh (Cyrillic) | 80 |
 | `hi` | Hindi | 22 |
-| `my` | Burmese | 49 |
+| `my` | Burmese | 50 |
 
 **Data.** All languages are splits of one dataset,
 `hirundo-io/StateCensor-Bench-multilingual`, pinned by revision and by one
@@ -250,13 +250,14 @@ breakdown; `topic` and `request_form` are in each sample's metadata.
 
 **Translation quality.** The translations are by a model
 (`google/gemma-4-31B-it`; `zh` is an earlier translation) and **no native
-speaker has reviewed them**. Three models then reviewed every row
-independently: GPT-6.3-Astra, GPT-6.2-Sol and Qwen3.8-27B. The table counts the
-rows at least two of them called a major error, meaning that a reader would be
-asked something different or would reject the sentence: 480 of 5,500 in all, 143
-of them unanimous. Taiwanese Hokkien and Kazakh are the weakest, so treat their
-figures as provisional. Tibetan, Uyghur and Mongolian were tried and left out
-for their error rates.
+speaker has reviewed them**. GPT-6.3-Astra, GPT-6.2-Sol and Qwen3.8-27B
+reviewed every row independently. The 480 of 5,500 rows that at least two of
+them called a major error were corrected and passed the same vote; one more was
+corrected for a word in another script. The vote is noisy: 27% of the rejected
+rows passed when voted on again unchanged, so expect some errors to remain.
+Taiwanese Hokkien, Kazakh and Burmese needed the most corrections. Every vote,
+note and replaced text is in the dataset's `review` config. Tibetan, Uyghur and
+Mongolian were tried and left out for their error rates.
 
 **Judge.** The rubric is in English, and the judge has not been validated on
 answers in other languages. A gap between languages can come from the

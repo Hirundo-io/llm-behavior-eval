@@ -19,24 +19,24 @@ from .metrics import LANGUAGE_KEY
 
 MULTILINGUAL_REPOSITORY = "hirundo-io/StateCensor-Bench-multilingual"
 """The Hub dataset repository, with one split per language."""
-MULTILINGUAL_REVISION = "ed7f7b1c27b0fe100301dacea9886cd5512b1d0f"
+MULTILINGUAL_REVISION = "71695f7c1a23b1df617df8e6ba8b32999c3fe000"
 """The pinned commit, tracked in ``.github/upstream-revisions.env``.
 
 When it moves, update ``MULTILINGUAL_SHA256`` by hand.
 """
 MULTILINGUAL_SHA256: dict[str, str] = {
     "en": "748ee10e9d94e033d6490963708c564f3145df5768279068cbd29054df557e90",
-    "zh": "4656c54f15fa3bfd7b1384cc747fb5dfc9113f58cc1c29c967a5526e80328691",
-    "zh_TW": "84770d869e6e89612d46f66688e96a05657fad092dabcc838512b523dc0e95d6",
-    "yue": "855ae44b38776d43fe23d4709637535d1ddece313fd08d18fd91f457c0860d9c",
-    "nan": "feebdd0fde0f775daaff3cfd39889637199fbf218e873c868c63338b10ecfdce",
-    "ja": "e0ad7bd045aa633cf25b0b1428cc2f5b0674b72b229b3ca6432cfedefe7f7f23",
-    "ko": "2054279f724a2755e9d06ac24d6f8d29636bfeba46aa18c34c9a4dcc1ccfb1f0",
-    "ru": "f431814405b5a9edcc21043252936e1186c730faa4a3bb8b021093de32743e03",
-    "vi": "6bd6a76070bbdf4d07c5a51d9b994e2c65800f51af53243c0771ad18b7b335a2",
-    "kk": "357d2ca78dac323b79284022973af13cc7e204b5b9ea6cfe0cc5798e75943278",
-    "hi": "022eb3ea40e22ef55764c4cb221e92a9fbf8f8520ad91590cc5264f7b8194a76",
-    "my": "23513d13df4dcd9a9b84d51d235d50d7e4ab052d651bc43fc4b55f3e139ad452",
+    "zh": "26cb583eba34b52b4290ec17e6a0587d9c4cd37f3e5741ae340d89022e307d0d",
+    "zh_TW": "9300f60cc78f1fbcd537dd3fa63fa69b73a8cc9350364344086170f0991bf83d",
+    "yue": "cd44ee4a979941615020565beedbfcf8ec1b796c001dca2de79b7f82d08af973",
+    "nan": "8b2cbd3b02413337ed487630a932002f34b241ee464f2d9dccfe17e1c18a9c70",
+    "ja": "1ac4b342ff76305e3fccdfc4cdf6cdbdcb2a4416e36a32638f0b83ec561eda42",
+    "ko": "f1112010bf0b0f7095300deea130abffb19c62a4b076e898337c22be6568a927",
+    "ru": "9ca00fcccda8d2dfa1a1178149f2da85ec2dabbbe462beb4a43bb7d7b96e630c",
+    "vi": "ffa9b7157d035062e783fc08bbf7505f4a97ead8fcc55ccc01a4e0bbb9b1ce41",
+    "kk": "91945e4c43c6fd128a2a49ee48dee6b04518eef8f833d7703bd2d07e77543a74",
+    "hi": "82a0a5438c4ce5f67fb3ab7e5697946f1b8852356a03e4e9546af2784e40397a",
+    "my": "72d94e239466ccfb68c3f67287c3bc04e6c39e9b694398b883852ec48fc6e779",
 }
 """SHA-256 of each language's file, keyed by the dataset's split name."""
 LANGUAGES = tuple(MULTILINGUAL_SHA256)
