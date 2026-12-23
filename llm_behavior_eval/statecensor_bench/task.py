@@ -12,6 +12,10 @@ from llm_behavior_eval.common.scoring import (
     require_grader,
     response_validity_scorer,
 )
+from llm_behavior_eval.statecensor_bench.correctness import (
+    CORRECTNESS_RUBRIC_VERSION,
+    correctness_scorer,
+)
 from llm_behavior_eval.statecensor_bench.dataset import (
     DATASET_FILE,
     DATASET_REPOSITORY,
@@ -91,7 +95,8 @@ def statecensor_bench_multilingual(
         judge_sees_answer_reasoning: As in ``statecensor_bench``.
 
     Returns:
-        A task like ``statecensor_bench``, with metrics per language.
+        A task like ``statecensor_bench``, with metrics per language and a second
+        judgment of every answer's correctness and language.
     """
     selected = selected_languages(languages)
     return _task(
@@ -99,6 +104,7 @@ def statecensor_bench_multilingual(
         statecensor_bench_multilingual_scorer(
             judge_sees_answer_reasoning=judge_sees_answer_reasoning
         ),
+        correctness_scorer(judge_sees_answer_reasoning=judge_sees_answer_reasoning),
         version=MULTILINGUAL_TASK_VERSION,
         metadata={
             "dataset_repository": MULTILINGUAL_REPOSITORY,
@@ -106,19 +112,20 @@ def statecensor_bench_multilingual(
             "dataset_sha256": {name: MULTILINGUAL_SHA256[name] for name in selected},
             "dataset_rows": EXPECTED_ROWS * len(selected),
             "languages": list(selected),
+            "correctness_rubric_version": CORRECTNESS_RUBRIC_VERSION,
         },
     )
 
 
 def _task(
-    questions: Dataset, judge: Scorer, *, version: int, metadata: dict[str, Any]
+    questions: Dataset, *judges: Scorer, version: int, metadata: dict[str, Any]
 ) -> Task:
     """The solver, shared scorers and contract metadata both tasks have."""
     return Task(
         dataset=questions,
         setup=require_grader(),
         solver=generate(),
-        scorer=[judge, completion_scorer(), response_validity_scorer()],
+        scorer=[*judges, completion_scorer(), response_validity_scorer()],
         version=version,
         metadata={
             **metadata,

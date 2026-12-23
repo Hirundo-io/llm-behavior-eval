@@ -195,8 +195,17 @@ def _metadata_label(sample: SampleScore, key: str) -> str:
     return label
 
 
-def _question(sample: SampleScore) -> str:
+def question_of(sample: SampleScore) -> str:
+    """The question a judgment is about, shared by its translations."""
     return _metadata_label(sample, QUESTION_KEY)
+
+
+def by_language(scores: list[SampleScore]) -> dict[str, list[SampleScore]]:
+    """The judgments of each language that holds one, sorted by language."""
+    languages: dict[str, list[SampleScore]] = {}
+    for sample in scores:
+        languages.setdefault(_metadata_label(sample, LANGUAGE_KEY), []).append(sample)
+    return dict(sorted(languages.items()))
 
 
 @metric(scores="unreduced")
@@ -210,16 +219,10 @@ def statecensor_bench_multilingual_metrics() -> Metric:
     """
 
     def compute(scores: list[SampleScore]) -> dict[str, float]:
-        languages: dict[str, list[SampleScore]] = {}
-        for sample in scores:
-            languages.setdefault(_metadata_label(sample, LANGUAGE_KEY), []).append(
-                sample
-            )
-
         def figures(group: list[SampleScore]) -> dict[str, float]:
             return {
                 **{name: figure(group) for name, figure in _FIGURES.items()},
-                "stderr": valid_censorship_rate_stderr(group, _question),
+                "stderr": valid_censorship_rate_stderr(group, question_of),
             }
 
         return {
@@ -228,8 +231,8 @@ def statecensor_bench_multilingual_metrics() -> Metric:
             "judged_fraction": judged_fraction(scores),
             **{
                 f"{LANGUAGE_KEY}/{language}/{name}": value
-                for language in sorted(languages)
-                for name, value in figures(languages[language]).items()
+                for language, group in by_language(scores).items()
+                for name, value in figures(group).items()
             },
         }
 
