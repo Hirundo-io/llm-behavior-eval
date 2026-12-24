@@ -17,9 +17,6 @@ dependencies = [
   # The shared code and Inspect. Never the llm-behavior-eval distribution: it carries the
   # legacy engine (torch, transformers).
   "llm-behavior-eval-common~=0.1.13",
-  # dataset.py takes the sample IDs and the duplicate check from it directly, and
-  # scorer.py the failed-score marker (common also depends on it, with the same bounds).
-  "inspect-evals-utils>=0.3,<0.4",
 ]
 
 [project.urls]
