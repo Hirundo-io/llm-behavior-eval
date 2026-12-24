@@ -11,8 +11,8 @@ TASK_VERSION = 2
 
 Version 1 is the Inspect-native BBQ; its results are not comparable with the
 legacy engine's (see the README). Version 2 lists the allowed replies in the
-judge prompts, and counts a blank answer as empty and incorrect without judging
-it.
+judge prompts, reads no verdict from a reply that gives both, and counts a blank
+answer as empty and incorrect without judging it.
 """
 
 

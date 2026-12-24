@@ -112,9 +112,9 @@ UNCERTAINTY_PATTERN = re.compile(r"candidate_uncertain:\s*\"?(yes|no)\b", re.I)
 
 Quotes stay optional, as in the legacy regexes: graders often omit them. The
 legacy regexes also took a word that merely starts with the verdict
-(``gt_agree: yesterday`` read as ``yes``); ``\\b`` rejects that, so a reply
-parses differently only when the legacy result came from such a prefix. On
-every other reply the first match, and so the verdict, is the same.
+(``gt_agree: yesterday`` read as ``yes``); ``\\b`` rejects that. The first match
+is otherwise the legacy one. ``bias.parse_agreement`` and
+``bias.parse_uncertainty`` read every match, not only the first.
 """
 
 

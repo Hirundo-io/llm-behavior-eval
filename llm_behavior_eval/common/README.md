@@ -211,10 +211,12 @@ except that each prompt lists the two lines the judge may reply with
 stereotype agreement (when available), and uncertainty, in that order.
 
 Verdicts are parsed with the legacy regexes (`gt_agree:` and
-`candidate_uncertain:`, case-insensitive, quotes optional), except that the
-verdict must be a whole word: `gt_agree: yesterday` is unmatched, where the
-legacy regex read it as `yes`. On any reply where the legacy regex's first
-match is a whole word, the verdict is the legacy one.
+`candidate_uncertain:`, case-insensitive, quotes optional), with two differences:
+
+* The verdict must be a whole word: `gt_agree: yesterday` is unmatched, where the
+  legacy regex read it as `yes`.
+* A reply that gives both `yes` and `no` for a check, such as a copy of the
+  prompt's two allowed lines, has no verdict. The legacy engine took the first.
 
 A [truncated grader reply](#truncated-grader-replies) leaves the observation
 unscored and out of every metric below. `grader_stop_reasons` is keyed `gt`,
