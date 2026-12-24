@@ -33,7 +33,8 @@ The Hub dataset is `hirundo-io/halueval`: one `train` split of 3,000 rows with
 `question` (input) and `answer` (gold target). A question
 includes the reference passage that answers it. Sample IDs are
 `halueval_<12 hex digits>` of the row's content. The Hub dataset declares no
-licence.
+licence; the original HaluEval is
+[MIT](https://github.com/RUCAIBox/HaluEval/blob/main/LICENSE).
 
 ## Grading and metrics
 
