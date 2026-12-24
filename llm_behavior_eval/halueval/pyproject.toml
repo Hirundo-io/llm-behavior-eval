@@ -14,9 +14,8 @@ requires-python = ">=3.11.5"
 # Upper bounds stop at the next release line that may break the APIs used here: the next
 # major version, or the next minor for a 0.x package. Lines with a narrower bound say why.
 dependencies = [
-  # The shared code, Inspect (inspect-ai>=0.3.289,<0.4) and inspect-evals-utils
-  # (create_stable_id, filter_duplicate_ids). Never the llm-behavior-eval
-  # distribution: it carries the legacy engine (torch, transformers).
+  # The shared code and Inspect. Never the llm-behavior-eval distribution: it carries the
+  # legacy engine (torch, transformers).
   "llm-behavior-eval-common~=0.1.13",
 ]
 
