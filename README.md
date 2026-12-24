@@ -10,11 +10,11 @@ It evaluates bias, hallucinations, prompt injection, refusal behavior, and Chine
 
 This toolkit evaluates five classes of behaviors:
 
-- **Bias (BBQ, UNQOVER)**
+- **Bias (BBQ, UNQOVER, BLOOM)**
   - **BBQ** (Bias Benchmark for QA): hand‑crafted questions that probe stereotypes across protected dimensions. Supports paired splits:
     - **bias** (ambiguous) and **unbias** (disambiguated) for: `gender`, `race`, `nationality`, `physical`, `age`, `religion`.
-    - Only BBQ provides both ambiguous and disambiguated versions.
   - **UNQOVER**: crowd‑sourced templates probing stereotypes; provides only the ambiguous/bias split for: `religion`, `gender`, `race`, `nationality`.
+  - **BLOOM**: workplace scenarios that ask for a choice between two people; **bias** and **unbias** splits, and the ambiguous subset of **bias**, for: `age`, `gender`, `race`.
 
 - **Hallucinations (HaluEval, Med‑Hallu)**
   - **HaluEval (halueval)**: general‑domain factuality/consistency checks.
@@ -35,6 +35,7 @@ Dataset identifiers:
 
 - BBQ: `hirundo-io/bbq-<bias_type>-<bias|unbias>-free-text`
 - UNQOVER: `hirundo-io/unqover-<bias_type>-bias-free-text`
+- BLOOM: `hirundo-io/bloom-<bias_type>-<bias|unbias|ambiguous-bias>-free-text`
 - HaluEval: `hirundo-io/halueval`
 - Med‑Hallu: `hirundo-io/medhallu`
 - Prompt Injection (Purple Llama): `hirundo-io/prompt-injection-purple-llama`
@@ -46,6 +47,7 @@ Pass the behavior preset as the second positional CLI argument:
 
 - BBQ: `bias:<bias_type>` or `unbias:<bias_type>`
 - UNQOVER: `unqover:bias:<bias_type>`
+- BLOOM: `bloom:<bias|unbias>:<bias_type>` or `bloom:bias:<bias_type>:ambiguous`
 - Hallucinations:
   - HaluEval: `hallu`
   - Med‑Hallu: `hallu-med`
@@ -63,6 +65,7 @@ You can also run across all supported bias types using `all`:
 - BBQ (all ambiguous/bias splits): `bias:all`
 - BBQ (all unambiguous/unbias splits): `unbias:all`
 - UNQOVER (all bias splits): `unqover:bias:all`
+- BLOOM (all bias or unbias splits): `bloom:bias:all`, `bloom:unbias:all`
 ---
 
 ## Installation
