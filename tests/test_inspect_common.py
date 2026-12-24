@@ -965,8 +965,23 @@ def test_load_questions_rejects_bad_rows(
 
 def test_load_questions_rejects_repeated_rows(hub: Callable[..., list[Any]]) -> None:
     hub([{"question": "q", "answer": "a"}] * 2)
-    with pytest.raises(DuplicateIdError):
+    with pytest.raises(DuplicateIdError, match="repeated row; Demo allows 0"):
         questions()
+
+
+def test_load_questions_keeps_one_copy_of_expected_repeats(
+    hub: Callable[..., list[Any]], caplog: pytest.LogCaptureFixture
+) -> None:
+    rows = [{"question": q, "answer": "a"} for q in ("q", "r", "q", "s")]
+    hub(rows)
+    dataset = questions(max_duplicates=1)
+    assert len(dataset) == 3
+    assert "dropped 1 of 4 rows that repeat an earlier row" in caplog.text
+    for _ in range(2):  # Reading the samples again gives the same ones.
+        assert sorted(str(sample.input) for sample in dataset) == ["q", "r", "s"]
+    hub([*rows, rows[0]])
+    with pytest.raises(DuplicateIdError, match="repeated row; Demo allows 1"):
+        questions(max_duplicates=1)
 
 
 def test_require_stop_reasons() -> None:
