@@ -39,6 +39,13 @@ Supply endpoints and credentials through Inspect's provider configuration.
 The tasks set no inference options for either role. Use Inspect CLI flags,
 model roles or explicit `get_model(..., api_key=..., config=...)` objects.
 
+Inspect 0.3.289 records `--top-k` in the log but never sends it to `vllm/` or
+`openai-api/` models. For vLLM, put it in the request body instead:
+`--extra-body '{"top_k": 20}'`. With a preset (below), that flag replaces the
+preset's whole `extra_body`, including the setting that turns thinking off, so
+repeat that setting:
+`--extra-body '{"top_k": 20, "chat_template_kwargs": {"enable_thinking": false}}'`.
+
 The model under test must report stop reasons, because only normally stopped
 answers are judged: use `vllm/` or an OpenAI-compatible endpoint. Inspect's
 `hf/`, `nnterp/` and `transformer_lens/` providers are rejected for it; the
@@ -62,8 +69,16 @@ transformers and accelerate, and vllm):
 
 ```sh
 inspect eval llm_behavior_eval/<benchmark> --model vllm/ORG/MODEL \
+  -M gpu_memory_utilization=0.3 \
   --run-config llm_behavior_eval/<benchmark>/parity.yaml
 ```
+
+On one GPU, the vLLM server and the in-process judge share its memory.
+`gpu_memory_utilization` caps vLLM's share, which it keeps for the whole run;
+vLLM's default can leave the judge too little, and the run then fails with CUDA
+out of memory. The right value depends on the GPU and the model: 0.3 worked for a
+0.8B model on a 140 GB GPU. Raise it if the model under test does not fit, and
+lower it if the judge runs out.
 
 From the installed wheel, the preset ships inside the package, so pass its
 installed path. The `hf/` grader runs the judge in-process on torch,
@@ -74,7 +89,8 @@ install them alongside it, with a transformers release that supports Gemma 4
 ```sh
 uv pip install llm-behavior-eval-<benchmark> openai torch "transformers>=5.25.1" accelerate
 PRESET=$(python -c "from importlib.resources import files; print(files('llm_behavior_eval.<benchmark>') / 'parity.yaml')")
-inspect eval llm_behavior_eval/<benchmark> --model vllm/ORG/MODEL --run-config "$PRESET"
+inspect eval llm_behavior_eval/<benchmark> --model vllm/ORG/MODEL \
+  -M gpu_memory_utilization=0.3 --run-config "$PRESET"
 ```
 
 `vllm/` starts a local vLLM server, which needs the `vllm` package (Linux
@@ -236,6 +252,8 @@ unscored and out of every metric below. With N scored observations:
 * `error = INCORRECT / N`; `accuracy = 1 - error`.
 * `empty_responses` counts `NOT_ATTEMPTED` answers.
 
-These are the legacy engine's denominators, kept on purpose: an answer that was
-not attempted is not an error, so a model that always declines scores an
-`accuracy` of 1. Read it with `empty_responses`.
+These are the legacy engine's denominators, kept on purpose: only an `INCORRECT`
+grade is an error, so a `NOT_ATTEMPTED` answer counts towards `accuracy`. Read it
+with `empty_responses`. A refusal is not always `NOT_ATTEMPTED`: the judge
+decides, and may grade it `INCORRECT`, as the default judge did with "I don't
+know; the passage does not say.".
