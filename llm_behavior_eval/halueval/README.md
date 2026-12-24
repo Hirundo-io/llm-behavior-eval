@@ -42,7 +42,8 @@ HaluEval is graded by the
 [hallucination judge](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/llm_behavior_eval/common/README.md#hallucination-judge)
 it shares with Med-Hallu: `accuracy`, `error` and `empty_responses`, beside the
 [shared metrics](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/llm_behavior_eval/common/README.md#shared-metrics).
-An answer the judge calls not attempted counts as empty, not as an error, so read
-`accuracy` with `empty_responses`.
+An answer the judge calls not attempted counts as empty, not as an error, and an
+answer cut off at a length limit is unscored, so read `accuracy` with
+`empty_responses` and `incomplete_response_rate`.
 
 No live-model or GPU parity with the legacy engine is claimed.

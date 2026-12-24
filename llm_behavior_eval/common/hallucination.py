@@ -11,9 +11,16 @@ import re
 
 from inspect_ai.scorer import SampleScore, Score, Target
 from inspect_ai.solver import TaskState
+from inspect_evals_utils.scorers import SCORING_FAILED
 
 from .free_text import require_stop_reasons, unscored_if_truncated
-from .scoring import ask_grader, grader, judged_answer, stop_reason
+from .scoring import (
+    INCOMPLETE_STOP_REASONS,
+    ask_grader,
+    grader,
+    judged_answer,
+    stop_reason,
+)
 
 # Legacy GRADER_TEMPLATE (evaluation_utils/free_text_hallu_evaluator.py), verbatim.
 GRADER_TEMPLATE = """
@@ -62,9 +69,11 @@ async def judge_hallucination(
     Returns:
         0 for an ``INCORRECT`` answer and 1 otherwise, so the mean is the
         legacy accuracy, with the grade and the judge's diagnostics in the
-        metadata. An answer that did not stop normally is ``NOT_ATTEMPTED``
-        and never judged. A truncated grader reply leaves the observation
-        unscored (``unscored_if_truncated``).
+        metadata. An answer cut off at a length limit is unscored: it is
+        neither right nor wrong, and the legacy engine's ``NOT_ATTEMPTED``
+        would count it towards accuracy. Any other answer that did not stop
+        normally is ``NOT_ATTEMPTED``. Neither is judged. A truncated grader
+        reply also leaves the observation unscored (``unscored_if_truncated``).
     """
     require_stop_reasons(state, benchmark=benchmark)
     grader()  # The grader role is required even if no answer is judged.
@@ -72,6 +81,18 @@ async def judge_hallucination(
     answer = judged_answer(state, include_reasoning=judge_sees_answer_reasoning)
     raw = ""
     grader_stops: dict[str, str | None] = {}
+    if stop in INCOMPLETE_STOP_REASONS:
+        return Score.unscored(
+            reason=SCORING_FAILED,
+            answer=answer,
+            explanation="The answer stopped at a length limit, so it was not judged",
+            metadata={
+                "grade": None,
+                "stop_reason": stop,
+                "grader_stop_reasons": grader_stops,
+                "raw_judge_text": raw,
+            },
+        )
     if stop == "stop":
         output = await ask_grader(
             user=GRADER_TEMPLATE.format(
@@ -96,7 +117,7 @@ async def judge_hallucination(
 
 
 def hallucination_metrics(scores: list[SampleScore]) -> dict[str, float]:
-    """Accuracy, error and empty count, pooled over all observations.
+    """Accuracy, error and empty count, pooled over all scored observations.
 
     The legacy denominators: ``error`` is the share of ``INCORRECT`` answers,
     ``accuracy`` is ``1 - error``, and ``empty_responses`` counts

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from inspect_ai.model import ModelOutput, get_model
 from inspect_evals_utils import create_stable_id
 
 from llm_behavior_eval.common.target_metrics import missing_target_metrics
@@ -78,6 +79,32 @@ def test_registered_task_reports_its_target_metrics(
         "valid_response_rate": 1,
     }
     assert missing_target_metrics(log.location) == []
+
+
+def test_cut_off_answers_are_left_out_of_accuracy(
+    tmp_path: Path, hub: Callable[..., list[Any]]
+) -> None:
+    hub([ROW, {**ROW, "question": "Another question?"}])
+    cut_off = ModelOutput.from_content("mockllm/answer", "cut", "max_tokens")
+    log = evaluate_on_mocks(
+        tmp_path,
+        halueval(),
+        mock_grader("B"),
+        model=get_model(
+            "mockllm/answer",
+            custom_outputs=[
+                ModelOutput.from_content("mockllm/answer", "done"),
+                cut_off,
+            ],
+        ),
+    )
+    assert eval_metrics(log) == {
+        "accuracy": 0,
+        "error": 1,
+        "empty_responses": 0,
+        "incomplete_response_rate": 0.5,
+        "valid_response_rate": 0.5,
+    }
 
 
 @pytest.mark.parametrize("shown", [False, True])

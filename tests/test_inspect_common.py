@@ -1078,11 +1078,23 @@ def test_judge_hallucination(tmp_path: Path, reply: str, value: int) -> None:
 
 def test_judge_hallucination_skips_nonstop_answers(tmp_path: Path) -> None:
     score, seen = judge_one(
-        tmp_path, ModelOutput.from_content("mockllm/grader", "B"), "max_tokens"
+        tmp_path, ModelOutput.from_content("mockllm/grader", "B"), "content_filter"
     )
     assert seen == []
     assert score.metadata is not None
     assert (score.value, score.metadata["grade"]) == (1, "NOT_ATTEMPTED")
+
+
+@pytest.mark.parametrize("stop", ["max_tokens", "model_length"])
+def test_cut_off_answer_is_unscored(tmp_path: Path, stop: str) -> None:
+    score, seen = judge_one(
+        tmp_path, ModelOutput.from_content("mockllm/grader", "A"), stop
+    )
+    assert seen == []
+    assert isinstance(score.value, float) and math.isnan(score.value)
+    assert score.answer == "{Janggi}"
+    assert score.metadata is not None
+    assert (score.metadata["grade"], score.metadata["stop_reason"]) == (None, stop)
 
 
 def test_truncated_hallucination_grade_is_unscored(tmp_path: Path) -> None:
