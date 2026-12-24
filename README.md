@@ -324,9 +324,11 @@ Programmatic example: see [`examples/mlflow_example.py`](./examples/mlflow_examp
 
 ## Inspect Viz charts (optional)
 
-Export aggregate radar charts from native Inspect logs and optionally log the HTML
-to an existing MLflow run with the independent
+Build any native Inspect Viz view or component, export interactive HTML, and
+optionally log artifacts to an existing MLflow run with the independent
 [Inspect Viz integration](llm_behavior_eval/inspect_viz_mlflow/README.md).
+The integration includes an aggregate radar CLI and a
+[repository agent skill](.agents/skills/inspect-viz-mlflow/SKILL.md).
 
 ## Output
 

@@ -4,6 +4,9 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import inspect_viz
+import inspect_viz.input
+import pandas as pd
 import pytest
 from inspect_ai import Task
 from inspect_ai import eval as inspect_eval
@@ -13,7 +16,25 @@ from inspect_ai.model import ModelOutput, get_model
 from inspect_ai.scorer import accuracy, exact, mean, stderr
 from typer.testing import CliRunner
 
-from llm_behavior_eval.inspect_viz_mlflow import ChartSelection, export_chart, log_chart
+from llm_behavior_eval import inspect_viz_mlflow as wrapper
+from llm_behavior_eval.inspect_viz_mlflow import (
+    ChartSelection,
+    Component,
+    Data,
+    Param,
+    Selection,
+    export_chart,
+    export_component,
+    export_page,
+    inputs,
+    layout,
+    log_chart,
+    mark,
+    plot,
+    table,
+    transform,
+    view,
+)
 from llm_behavior_eval.inspect_viz_mlflow.charts import (
     _metric_axes,
     _select_logs,
@@ -163,3 +184,164 @@ def test_explicit_mlflow_run_and_failed_upload(
     assert "HTML retained at" in result.output
     assert output.is_file()
     assert calls[-1] == ("existing-run", str(output), "plots")
+
+
+def _native_views() -> dict[str, Component]:
+    """Build each documented native view from small, non-sensitive data."""
+    evals = pd.DataFrame(
+        [
+            {
+                "model": f"model-{model}",
+                "model_display_name": f"Model {model}",
+                "model_organization_name": "Example",
+                "model_release_date": pd.Timestamp(2026, 1, model + 1),
+                "task_name": f"task-{task}",
+                "task_display_name": f"Task {task}",
+                "task_id": f"task-{task}",
+                "score_headline_name": "exact",
+                "score_headline_metric": "mean",
+                "score_headline_value": (model + task + 1) / 5,
+                "score_headline_stderr": 0.05,
+                "score_exact_mean": (model + task + 1) / 5,
+                "score_exact_accuracy": 0.5,
+                "score_exact_stderr": 0.05,
+                "hint": task == 0,
+            }
+            for model in range(2)
+            for task in range(3)
+        ]
+    )
+    one_task = evals[evals["task_name"] == "task-0"]
+    samples = pd.DataFrame(
+        [
+            {
+                "model": f"model-{model}",
+                "task_id": "task-0",
+                "id": f"sample-{sample}",
+                "sample_id": f"sample-{sample}",
+                "score": float(sample % 2),
+                "total_time": float(sample + 1),
+                "working_time": float(sample + 1),
+                "model_usage": "{}",
+            }
+            for model in range(2)
+            for sample in range(3)
+        ]
+    )
+    messages = pd.DataFrame(
+        {
+            "order": [1, 2],
+            "id": ["sample-0", "sample-1"],
+            "tool_call_function": ["lookup", "calculate"],
+            "limit": ["", ""],
+        }
+    )
+    aggregate = Data.from_dataframe(evals)
+    sample_data = Data.from_dataframe(samples)
+    return {
+        "scores_by_task": view.scores_by_task(aggregate),
+        "scores_by_model": view.scores_by_model(Data.from_dataframe(one_task)),
+        "scores_by_factor": view.scores_by_factor(
+            aggregate, "hint", ("No hint", "Hint")
+        ),
+        "scores_by_limit": view.scores_by_limit(
+            Data.from_dataframe(
+                view.scores_by_limit_df(
+                    samples.copy(), score="score", limit="total_time", steps=3
+                )
+            )
+        ),
+        "scores_timeline": view.scores_timeline(aggregate),
+        "scores_heatmap": view.scores_heatmap(aggregate),
+        "scores_radar_by_task": view.scores_radar_by_task(
+            Data.from_dataframe(view.scores_radar_by_task_df(evals))
+        ),
+        "scores_radar_by_metric": view.scores_radar_by_metric(
+            Data.from_dataframe(
+                view.scores_radar_by_metric_df(
+                    one_task, scorer="exact", metrics=["mean", "accuracy", "stderr"]
+                )
+            )
+        ),
+        "sample_tool_calls": view.sample_tool_calls(Data.from_dataframe(messages)),
+        "sample_heatmap": view.sample_heatmap(sample_data, score_value="score"),
+        "heatmap": view.heatmap(
+            sample_data, x_value="id", y_value="model", color_value="score"
+        ),
+    }
+
+
+def test_exports_all_native_views(tmp_path: Path) -> None:
+    for name, component in _native_views().items():
+        output = export_component(component, tmp_path / f"{name}.html")
+        html = output.read_text(encoding="utf-8")
+        assert html.startswith("<!doctype html>"), name
+        assert "mosaic-widget" in html, name
+
+
+def test_native_api_is_not_a_reimplemented_catalog() -> None:
+    assert wrapper.viz is inspect_viz
+    for name in inspect_viz.__all__:
+        if name != "__version__":
+            assert getattr(wrapper, name) is getattr(inspect_viz, name)
+    for name in ("view", "plot", "mark", "table", "layout", "interactor", "transform"):
+        assert getattr(wrapper, name) is getattr(inspect_viz, name)
+    assert wrapper.inputs is inspect_viz.input
+
+
+def test_custom_components_and_shared_page(tmp_path: Path) -> None:
+    data = Data.from_dataframe(
+        pd.DataFrame({"group": ["A", "B"], "score": [0.25, 0.75], "origin": [0.0, 0.0]})
+    )
+    selection = Selection.single()
+    controls = layout.hconcat(
+        inputs.select(data, column="group", target=selection, label="Group"),
+        inputs.search(data, column="group", target=selection, label="Search"),
+        inputs.checkbox(label="Enabled", target=Param(True)),
+        inputs.checkbox_group(options=["A", "B"], target=Param(["A"]), label="Groups"),
+        inputs.radio_group(options=["A", "B"], target=Param("A"), label="Mode"),
+        inputs.slider(target=Param(1), min=0, max=2, step=1, label="Scale"),
+    )
+    chart = plot.plot(
+        mark.link(data, x="group", y1="origin", y2="score", filter_by=selection),
+        mark.dot(data, x="group", y=transform.avg("score"), filter_by=selection),
+        title="Custom score plot",
+        width=450,
+        grid=True,
+    )
+    grid = table.table(data, columns=["group", "score"], filter_by=selection)
+    dashboard = layout.vconcat(controls, layout.vspace(10), chart, grid)
+    output = export_component(
+        dashboard,
+        tmp_path / "dashboard.html",
+        extra_head='<meta name="visual-test" content="custom">',
+    )
+    html = output.read_text(encoding="utf-8")
+    assert '<meta name="visual-test" content="custom">' in html
+    assert "Custom score plot" in html
+    page = export_page([controls, chart, grid], tmp_path / "page.html")
+    assert page.read_text(encoding="utf-8").count('id="iv-esm"') == 1
+    with pytest.raises(ValueError, match="at least one"):
+        export_page([], tmp_path / "empty.html")
+
+
+def test_component_upload_is_explicit_and_retains_local_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    component = inputs.checkbox(label="Example", target=Param(True))
+    calls: list[tuple[str, str, str]] = []
+
+    class Client:
+        def log_artifact(self, run_id: str, filename: str, artifact_path: str) -> None:
+            calls.append((run_id, filename, artifact_path))
+            raise RuntimeError("upload unavailable")
+
+    monkeypatch.setitem(sys.modules, "mlflow", SimpleNamespace(MlflowClient=Client))
+    local = export_component(component, tmp_path / "local.html")
+    assert local.is_file()
+    assert calls == []
+    output = tmp_path / "upload.html"
+    with pytest.raises(RuntimeError, match="upload unavailable"):
+        export_component(component, output, run_id="existing-run", artifact_path="viz")
+    assert output.is_file()
+    assert calls == [("existing-run", str(output), "viz")]

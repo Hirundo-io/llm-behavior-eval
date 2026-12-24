@@ -16,13 +16,14 @@ from inspect_ai.log import (
     read_eval_log,
 )
 from inspect_viz import Data
-from inspect_viz.plot import write_html
 from inspect_viz.view import (
     scores_radar_by_metric,
     scores_radar_by_metric_df,
     scores_radar_by_task,
     scores_radar_by_task_df,
 )
+
+from .components import export_component
 
 Normalization = Literal["absolute", "percentile", "min_max"]
 
@@ -317,6 +318,4 @@ def export_chart(
         chart = scores_radar_by_task(
             Data.from_dataframe(radar), title=f"Scores ({selection.normalization})"
         )
-    output.parent.mkdir(parents=True, exist_ok=True)
-    write_html(output, chart)
-    return output
+    return export_component(chart, output)

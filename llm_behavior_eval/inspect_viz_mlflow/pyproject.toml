@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "inspect-viz-mlflow"
 version = "0.1.13"
-description = "Export Inspect Viz radar charts to HTML and optionally log them to MLflow."
+description = "Export native Inspect Viz views and components to HTML and optionally log them to MLflow."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
