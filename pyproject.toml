@@ -86,6 +86,7 @@ dev = [
   "llm-behavior-eval-ifbench",
   "llm-behavior-eval-security",
   "llm-behavior-eval-statecensor-bench",
+  "llm-behavior-eval-tensor-trust",
   "pyrefly>=0.63.1",
   "types-PyYAML",
   "types-tqdm",
@@ -152,6 +153,7 @@ members = [
   "llm_behavior_eval/bbq",
   "llm_behavior_eval/ifbench",
   "llm_behavior_eval/security",
+  "llm_behavior_eval/security/tensor_trust",
   "llm_behavior_eval/statecensor_bench",
 ]
 
@@ -162,6 +164,7 @@ llm-behavior-eval-bbq = { workspace = true }
 llm-behavior-eval-ifbench = { workspace = true }
 llm-behavior-eval-security = { workspace = true }
 llm-behavior-eval-statecensor-bench = { workspace = true }
+llm-behavior-eval-tensor-trust = { workspace = true }
 # vLLM without orjson ("vLLM extra" in README.md). Sources apply to uv.lock only: the
 # published extra still installs vLLM from PyPI. Drop these, and the environments
 # narrowing above, once a vLLM release without orjson fits the extra's range.
@@ -219,6 +222,10 @@ version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 # The security group and its benchmarks, which all depend on common.
 "llm_behavior_eval/security/**/pyproject.toml" = [
   '"llm-behavior-eval-common~={version}",',
+]
+# The group's dependencies on its benchmarks.
+"llm_behavior_eval/security/pyproject.toml" = [
+  '"llm-behavior-eval-tensor-trust~={version}",',
 ]
 # The synthetic benchmark the packaging tests build, which must match too.
 "tests/example_benchmark/pyproject.toml" = [
