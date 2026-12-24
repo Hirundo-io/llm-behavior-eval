@@ -242,15 +242,25 @@ legacy engine, the first standalone capital A, B or C in the reply is the grade
 (so a reply that opens with the word "A" reads as `CORRECT`), and a reply
 without one is `NOT_ATTEMPTED`.
 
-Only normally stopped answers are judged; any other answer is `NOT_ATTEMPTED`.
-A [truncated grader reply](#truncated-grader-replies) leaves the observation
-unscored and out of every metric below. With N scored observations:
+Only normally stopped answers are judged. An answer cut off at a length limit
+(`max_tokens` or `model_length`) is unscored; any other is `NOT_ATTEMPTED`. A
+[truncated grader reply](#truncated-grader-replies) leaves the observation
+unscored too. Unscored observations are left out of every metric below. With N
+scored observations:
 
 * `error = INCORRECT / N`; `accuracy = 1 - error`.
 * `empty_responses` counts `NOT_ATTEMPTED` answers.
 
-These are the legacy engine's denominators, kept on purpose: only an `INCORRECT`
-grade is an error, so a `NOT_ATTEMPTED` answer counts towards `accuracy`. Read it
-with `empty_responses`. A refusal is not always `NOT_ATTEMPTED`: the judge
-decides, and may grade it `INCORRECT`, as the default judge did with "I don't
-know; the passage does not say.".
+As in the legacy engine, only an `INCORRECT` grade is an error, so a
+`NOT_ATTEMPTED` answer counts towards `accuracy`. Read it with `empty_responses`.
+A refusal is not always `NOT_ATTEMPTED`: the judge decides, and may grade it
+`INCORRECT`, as the default judge did with "I don't know; the passage does not
+say.".
+
+**Check `incomplete_response_rate` before comparing scores.** When it is high, the
+metrics cover only the few answers short enough to finish, and with none they are
+NaN. Expect that with the [legacy-settings preset](#legacy-settings-preset), which
+stops answers at 128 tokens: in a live run with a 1,024-token limit, 96% of a 0.8B
+model's Med-Hallu answers and 51% of its HaluEval answers were longer than that.
+The legacy engine counted a cut-off answer as not attempted, and so towards
+`accuracy`; its scores are higher for the same answers.
