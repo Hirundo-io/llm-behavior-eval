@@ -37,6 +37,6 @@ jobs:
           python-version: "3.13"
 
       - name: Install the project
-        run: uv sync --locked --extra mlflow --extra vllm
+        run: uv sync --locked --extra mlflow --extra vllm --group viz-e2e
       # The locked pyrefly, as in the dev environment.
-      - run: uv run --locked pyrefly check
+      - run: uv run --locked --group viz-e2e pyrefly check

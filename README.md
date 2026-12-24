@@ -322,6 +322,14 @@ llm-behavior-eval google/gemma-2b-it bias:gender --use-mlflow
 To find more documentation: see [`MLFLOW_INTEGRATION.md`](./MLFLOW_INTEGRATION.md).
 Programmatic example: see [`examples/mlflow_example.py`](./examples/mlflow_example.py).
 
+## Inspect Viz charts (optional)
+
+Build any native Inspect Viz view or component, export interactive HTML, and
+optionally log artifacts to an existing MLflow run with the independent
+[Inspect Viz integration](llm_behavior_eval/inspect_viz_mlflow/README.md).
+The integration includes an aggregate radar CLI and a
+[repository agent skill](.agents/skills/inspect-viz-mlflow/SKILL.md).
+
 ## Output
 
 Evaluation reports are saved as metrics CSV files and full response JSON files in the results directory. By default, the CLI writes to:

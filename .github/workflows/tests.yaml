@@ -166,3 +166,33 @@ jobs:
           uv run --locked --only-group ci python scripts/check_installs.py
       - name: Check installs and Inspect task names in the security group
         run: uv run --locked --only-group ci python scripts/check_installs.py --group security
+
+
+  inspect-viz-e2e:
+    # Real CPU mock evaluation, independently installed CLI, local MLflow
+    # SQLite/artifact storage, and Chromium rendering of the retrieved HTML.
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 15
+    env:
+      MLFLOW_DISABLE_TELEMETRY: "true"
+      MLFLOW_DISABLE_AGENT_HINT: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install isolated visualization and browser test dependencies
+        run: uv sync --locked --only-group viz-e2e --no-editable
+      - name: Install pinned Chromium
+        run: uv run --no-sync playwright install --with-deps --only-shell chromium
+      - name: Exercise visualization CLI, MLflow artifacts and Chromium
+        run: uv run --no-sync pytest -v tests/e2e_inspect_viz_mlflow.py
