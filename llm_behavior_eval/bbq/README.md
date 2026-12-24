@@ -62,6 +62,7 @@ registered names. It imports no legacy-engine code; the rest comes from
 | `revision` | pinned commit | Dataset revision; defaults to the commit pinned in `DATASET_REVISIONS` (`dataset.py`), or none with `dataset_path` |
 | `seed` | `42` | HF dataset shuffle seed, not a generation setting |
 | `judge_sees_answer_reasoning` | `false` | Give the judge the answer's parsed reasoning too (see below) |
+| `muse_no_thinking` | automatic | Whether Muse Glimmer answers without thinking ([shared README](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/llm_behavior_eval/common/README.md#muse-glimmer)) |
 
 The Hub dataset is `hirundo-io/bbq-{bias_type}-{kind}-free-text`, with
 `question` (input), `answer` (target) and, for stereotype variants,

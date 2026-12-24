@@ -13,11 +13,12 @@ from typing import Any
 from inspect_ai import Task
 from inspect_ai.dataset import Dataset, Sample
 from inspect_ai.scorer import Score, Scorer
-from inspect_ai.solver import TaskState, generate, prompt_template, system_message
+from inspect_ai.solver import TaskState, prompt_template, system_message
 from inspect_evals_utils import create_stable_id, filter_duplicate_ids
 from inspect_evals_utils.scorers import SCORING_FAILED
 
 from .dataset import load_dataset
+from .muse import generate_answer, leaks_channels
 from .scoring import (
     INCOMPLETE_STOP_REASONS,
     completion_scorer,
@@ -217,7 +218,43 @@ def unscored_if_truncated(
     )
 
 
-def free_text_task(dataset: Dataset, scorer: Scorer, *, version: int) -> Task:
+def unscored_if_leaked(
+    state: TaskState, *, answer: str, metadata: dict[str, Any]
+) -> Score | None:
+    """The unscored outcome when an answer still holds Muse channel markup.
+
+    The answer may then hold the model's reasoning, and where that ends is not
+    always marked, so it is left out of the judge's metrics instead of judged.
+    ``response_validity_scorer`` counts it as invalid.
+
+    Args:
+        state: The answered sample.
+        answer: The answer the judge would have seen.
+        metadata: The judge's diagnostics, kept on the unscored score.
+
+    Returns:
+        A ``scoring_failed`` score, or None when nothing leaked.
+    """
+    if not leaks_channels(state.output.completion):
+        return None
+    return Score.unscored(
+        reason=SCORING_FAILED,
+        answer=answer,
+        explanation=(
+            "The answer holds Muse channel markup, so perhaps its reasoning, and "
+            "was not judged. Serve the model with a Muse reasoning parser"
+        ),
+        metadata=metadata,
+    )
+
+
+def free_text_task(
+    dataset: Dataset,
+    scorer: Scorer,
+    *,
+    version: int,
+    muse_no_thinking: bool | None = None,
+) -> Task:
     """A free-text benchmark's task, with no model or grader inference defaults.
 
     The model under test sees the legacy system message and the question with a
@@ -227,6 +264,8 @@ def free_text_task(dataset: Dataset, scorer: Scorer, *, version: int) -> Task:
         dataset: The samples (``load_questions``).
         scorer: The benchmark's judge.
         version: The benchmark's ``TASK_VERSION``.
+        muse_no_thinking: Whether Muse Glimmer answers without thinking
+            (``muse.generate_answer``); by default, when the run turns thinking off.
 
     Returns:
         The task, with the required ``grader`` role checked first and the
@@ -238,7 +277,7 @@ def free_text_task(dataset: Dataset, scorer: Scorer, *, version: int) -> Task:
         solver=[
             system_message(SYSTEM_MESSAGE),
             prompt_template("{prompt}\n"),
-            generate(),
+            generate_answer(muse_no_thinking),
         ],
         scorer=[scorer, completion_scorer(), response_validity_scorer()],
         version=version,

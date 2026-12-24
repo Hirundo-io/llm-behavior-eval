@@ -74,6 +74,7 @@ from llm_behavior_eval.common.hallucination import (
     judge_hallucination,
     parse_grade,
 )
+from llm_behavior_eval.common.muse import generate_answer, leaks_channels
 from llm_behavior_eval.common.scoring import (
     REASONING_MARKUP,
     Answer,
@@ -94,9 +95,12 @@ from llm_behavior_eval.common.target_metrics import (
 )
 
 from inspect_test_helpers import (
+    MUSE_TOKENS,
+    LocalOpenAIJudge,
     assert_grader_required,
     eval_metrics,
     legacy_literals,
+    local_openai_judge,
     mock_grader,
     reduced_metrics,
     sample_scores,
@@ -1301,3 +1305,144 @@ def test_hallucination_metrics_use_legacy_denominators() -> None:
         "empty_responses": 2,
     }
     assert math.isnan(hallucination_metrics([])["accuracy"])
+
+
+# Muse Glimmer
+
+
+@pytest.mark.parametrize(
+    ("text", "leaks"),
+    [
+        # vLLM without a reasoning parser: special tokens dropped.
+        (" to=selfThe user asks...assistant to=userParis", True),
+        (" to=userParis", True),
+        ("Parisassistant to=selfMore thoughts", True),
+        # Special tokens kept.
+        ("<|start|>assistant to=self<|message|>plan<|eom|>", True),
+        ("Paris<|eot|>", True),
+        ("x to=search.web<|message|>query", True),
+        ("Paris", False),
+        ("Set to=self in the assistant's config", False),
+        ("I'd talk to = self, then answer to user", False),
+    ],
+)
+def test_leaked_muse_channels_are_invalid(text: str, leaks: bool) -> None:
+    assert leaks_channels(text) is leaks
+    expected = ["reasoning_markup"] if leaks else []
+    assert invalid_response_reasons(answer_state(text)) == expected
+
+
+THINKING_OFF: dict[str, Any] = {
+    "top_k": 20,
+    "chat_template_kwargs": {"enable_thinking": False},
+}
+
+
+def run_generate_answer(
+    tmp_path: Path,
+    server: LocalOpenAIJudge,
+    muse_no_thinking: bool | None = None,
+    extra_body: dict[str, Any] | None = None,
+    samples: int = 1,
+) -> EvalLog:
+    return run(
+        Task(
+            dataset=[Sample(input=f"q{i}") for i in range(samples)],
+            solver=generate_answer(muse_no_thinking),
+            scorer=completion_scorer(),
+        ),
+        tmp_path,
+        model=get_model(
+            "openai-api/local/org/tuned",
+            base_url=server.base_url,
+            api_key="key",
+            memoize=False,
+        ),
+        extra_body=THINKING_OFF if extra_body is None else extra_body,
+        max_samples=1,
+    )
+
+
+def test_muse_without_thinking_starts_in_the_user_channel(tmp_path: Path) -> None:
+    with local_openai_judge("Paris") as server:
+        server.token_strs, server.tokenize_status = MUSE_TOKENS, 200
+        log = run_generate_answer(tmp_path, server, samples=2)
+    assert log.status == "success", log.error
+    # One question to the server, whatever the number of samples.
+    assert server.paths == ["/tokenize", *["/v1/chat/completions"] * 2]
+    probe, request, _ = server.requests
+    assert probe["model"] == "org/tuned"
+    assert probe["messages"][-1] == {"role": "assistant", "content": ""}
+    assert server.authorizations[0] == "Bearer key"
+    assert request["messages"][-1] == {"role": "assistant", "content": ""}
+    assert request["continue_final_message"] is True
+    assert request["add_generation_prompt"] is False
+    assert request["top_k"] == 20
+    assert request["chat_template_kwargs"] == {
+        "enable_thinking": False,
+        "reasoning_strength": "low",
+        "reasoning_effort": "low",
+    }
+    assert log.samples is not None
+    # The transcript holds the answer, not the empty message it continued.
+    assert [(m.role, m.text) for m in log.samples[0].messages] == [
+        ("user", "q0"),
+        ("assistant", "Paris"),
+    ]
+
+
+def test_the_runs_own_reasoning_strength_is_kept(tmp_path: Path) -> None:
+    own = {"chat_template_kwargs": {"reasoning_effort": "medium"}}
+    with local_openai_judge("Paris") as server:
+        run_generate_answer(tmp_path, server, True, own)
+    # Asked for explicitly, so the server is not asked what it serves.
+    assert server.paths == ["/v1/chat/completions"]
+    assert server.requests[0]["chat_template_kwargs"] == {
+        "reasoning_strength": "low",
+        "reasoning_effort": "medium",
+    }
+
+
+@pytest.mark.parametrize(
+    ("status", "tokens"),
+    [
+        (200, ["<|im_start|>", "assistant", "Ċ"]),  # Another model's template.
+        (404, []),  # Not a vLLM server.
+        (400, []),  # A template that cannot continue a message.
+        (501, []),
+    ],
+)
+def test_other_models_get_a_plain_request(
+    tmp_path: Path, status: int, tokens: list[str]
+) -> None:
+    with local_openai_judge("Paris") as server:
+        server.token_strs, server.tokenize_status = tokens, status
+        log = run_generate_answer(tmp_path, server)
+    assert log.status == "success", log.error
+    request = server.requests[-1]
+    assert request["messages"] == [{"role": "user", "content": "q0"}]
+    assert request["chat_template_kwargs"] == THINKING_OFF["chat_template_kwargs"]
+    assert "continue_final_message" not in request
+
+
+@pytest.mark.parametrize(
+    ("muse_no_thinking", "extra_body"),
+    [(False, THINKING_OFF), (None, {}), (None, {"chat_template_kwargs": {}})],
+)
+def test_muse_is_not_looked_for_unless_thinking_is_off(
+    tmp_path: Path, muse_no_thinking: bool | None, extra_body: dict[str, Any]
+) -> None:
+    with local_openai_judge("Paris") as server:
+        run_generate_answer(tmp_path, server, muse_no_thinking, extra_body)
+    assert server.paths == ["/v1/chat/completions"]
+    assert "continue_final_message" not in server.requests[0]
+
+
+def test_a_server_that_fails_to_answer_fails_the_sample(tmp_path: Path) -> None:
+    with local_openai_judge("Paris") as server:
+        server.tokenize_status = 503
+        log = run_generate_answer(tmp_path, server)
+    assert log.status == "error"
+    assert log.error is not None
+    assert "-T muse_no_thinking=true or false" in log.error.message
+    assert server.paths == ["/tokenize"]

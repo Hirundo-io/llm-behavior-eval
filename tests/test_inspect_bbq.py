@@ -36,6 +36,7 @@ from llm_behavior_eval.common.target_metrics import missing_target_metrics
 from inspect_test_helpers import (
     assert_free_text_parity,
     assert_grader_required,
+    assert_handles_muse,
     assert_no_credentials_logged,
     eval_metrics,
     local_openai_judge,
@@ -834,3 +835,8 @@ def test_registered_task_runs_on_a_local_source(
 
 def test_parity_run_config() -> None:
     assert_free_text_parity(PACKAGE)
+
+
+def test_handles_muse(tmp_path: Path, hub: Callable[..., list[Any]]) -> None:
+    hub([{"question": "q", "answer": "a"}])
+    assert_handles_muse(bbq, tmp_path)

@@ -22,6 +22,8 @@ from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_evals_utils import message_content_text
 from inspect_evals_utils.scorers import SCORING_FAILED
 
+from .muse import leaks_channels
+
 GRADER_ROLE = "grader"
 INCOMPLETE_STOP_REASONS = frozenset({"max_tokens", "model_length"})
 REASONING_MARKUP = (
@@ -164,7 +166,8 @@ def invalid_answer_reasons(
     """Why one answer is not a valid final answer; empty when it is.
 
     Fail-closed: only a reply that stopped normally (``stop``) with a non-blank
-    final answer free of ``REASONING_MARKUP`` is valid. With
+    final answer free of ``REASONING_MARKUP`` and Muse channel markup
+    (``muse.leaks_channels``) is valid. With
     ``allow_tool_calls``, a reply that stopped to call a tool (``tool_calls``)
     is valid too, and may have no text. The whole final answer is checked,
     however long. Reasons:
@@ -194,7 +197,7 @@ def invalid_answer_reasons(
         reasons.append(f"stop_reason:{stop}")
     if not final.strip() and not (allow_tool_calls and tool_call):
         reasons.append("blank_final")
-    if any(markup in final for markup in REASONING_MARKUP):
+    if any(markup in final for markup in REASONING_MARKUP) or leaks_channels(final):
         reasons.append("reasoning_markup")
     return reasons
 
