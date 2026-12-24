@@ -1,11 +1,6 @@
 """Optional MLflow artifact upload, independent of evaluation runs."""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from pathlib import Path
+from pathlib import Path
 
 
 def log_chart(output: Path, run_id: str, artifact_path: str = "plots") -> None:

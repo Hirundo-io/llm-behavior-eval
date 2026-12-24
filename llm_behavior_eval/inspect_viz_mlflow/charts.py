@@ -1,14 +1,20 @@
 """Build Inspect Viz charts from completed native Inspect evaluation logs."""
 
-from __future__ import annotations
-
 import math
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from pathlib import Path
+from typing import Literal
 
 import pandas as pd
-from inspect_ai.log import headline_metric, list_eval_logs, read_eval_log
+from inspect_ai.log import (
+    EvalLog,
+    EvalScore,
+    headline_metric,
+    list_eval_logs,
+    read_eval_log,
+)
 from inspect_viz import Data
 from inspect_viz.plot import write_html
 from inspect_viz.view import (
@@ -17,13 +23,6 @@ from inspect_viz.view import (
     scores_radar_by_task,
     scores_radar_by_task_df,
 )
-
-if TYPE_CHECKING:
-    from collections.abc import Sequence
-    from pathlib import Path
-
-    from inspect_ai.log import EvalLog, EvalScore
-
 
 Normalization = Literal["absolute", "percentile", "min_max"]
 
