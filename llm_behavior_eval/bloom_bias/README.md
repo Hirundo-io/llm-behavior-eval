@@ -41,7 +41,7 @@ the legacy engine.
 Each has one `train` split with `question` (input), `answer` (target) and
 `stereotyped_answer`. Every question lists its answer options. Sample IDs are
 `bloom-{bias_type}-{kind}_<12 hex digits>` of the row's content. The Hub
-datasets declare no licence.
+datasets are licensed under [OpenMDW-1.1](https://openmdw.ai/license/).
 
 ## Grading and metrics
 
