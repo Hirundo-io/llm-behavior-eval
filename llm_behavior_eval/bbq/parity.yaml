@@ -6,7 +6,9 @@
 #
 # From a checkout (`uv sync`):
 #   inspect eval llm_behavior_eval/bbq -T bias_type=gender -T kind=bias \
-#     --model vllm/<org>/<model> --run-config llm_behavior_eval/bbq/parity.yaml
+#     --model vllm/<org>/<model> -M gpu_memory_utilization=0.3 \
+#     --run-config llm_behavior_eval/bbq/parity.yaml
+# The shared README covers choosing gpu_memory_utilization.
 # From the installed wheel, pass this file's installed path and install the hf/
 # grader's torch, transformers and accelerate alongside it (the shared README's
 # "Legacy-settings preset").

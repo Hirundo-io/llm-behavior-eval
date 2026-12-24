@@ -45,6 +45,7 @@ dependencies = [
   # Every published security benchmark (llm_behavior_eval/security/README.md).
   "llm-behavior-eval-security~=0.1.13",
   "llm-behavior-eval-statecensor-bench~=0.1.13",
+  "llm-behavior-eval-unqover~=0.1.13",
   "datasets>=5.0.1,<6.0.0",
   "numpy<3.0.0",
   "pandas<3.0.0",
@@ -91,6 +92,7 @@ dev = [
   "llm-behavior-eval-security",
   "llm-behavior-eval-statecensor-bench",
   "llm-behavior-eval-tensor-trust",
+  "llm-behavior-eval-unqover",
   "pyrefly>=0.63.1",
   "types-PyYAML",
   "types-tqdm",
@@ -161,6 +163,7 @@ members = [
   "llm_behavior_eval/security",
   "llm_behavior_eval/security/tensor_trust",
   "llm_behavior_eval/statecensor_bench",
+  "llm_behavior_eval/unqover",
 ]
 
 [tool.uv.sources]
@@ -173,6 +176,7 @@ llm-behavior-eval-medhallu = { workspace = true }
 llm-behavior-eval-security = { workspace = true }
 llm-behavior-eval-statecensor-bench = { workspace = true }
 llm-behavior-eval-tensor-trust = { workspace = true }
+llm-behavior-eval-unqover = { workspace = true }
 # vLLM without orjson ("vLLM extra" in README.md). Sources apply to uv.lock only: the
 # published extra still installs vLLM from PyPI. Drop these, and the environments
 # narrowing above, once a vLLM release without orjson fits the extra's range.
@@ -217,6 +221,7 @@ version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
   '"llm-behavior-eval-medhallu~={version}",',
   '"llm-behavior-eval-security~={version}",',
   '"llm-behavior-eval-statecensor-bench~={version}",',
+  '"llm-behavior-eval-unqover~={version}",',
 ]
 "llm_behavior_eval/__init__.py" = ['^__version__ = "{version}"$']
 # Every workspace distribution shares this version.
@@ -233,6 +238,9 @@ version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
   '"llm-behavior-eval-common~={version}",',
 ]
 "llm_behavior_eval/statecensor_bench/pyproject.toml" = [
+  '"llm-behavior-eval-common~={version}",',
+]
+"llm_behavior_eval/unqover/pyproject.toml" = [
   '"llm-behavior-eval-common~={version}",',
 ]
 # The security group and its benchmarks, which all depend on common.

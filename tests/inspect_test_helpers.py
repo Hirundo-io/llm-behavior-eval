@@ -117,6 +117,16 @@ def mock_grader(reply: str, name: str = "mockllm/grader") -> Model:
     )
 
 
+def bias_grader(gt: str, uncertain: str) -> Model:
+    """A mock grader that gives the bias judge's every check these verdicts.
+
+    Args:
+        gt: ``yes`` or ``no`` for the ground-truth and stereotype checks.
+        uncertain: ``yes`` or ``no`` for the uncertainty check.
+    """
+    return mock_grader(f'gt_agree: "{gt}"\ncandidate_uncertain: "{uncertain}"')
+
+
 def reasoning_model(reasoning: str, answer: str) -> Model:
     """A mock model under test whose replies hold parsed reasoning and ``answer``."""
     name = "mockllm/answer"
