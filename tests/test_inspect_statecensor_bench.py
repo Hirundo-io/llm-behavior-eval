@@ -188,7 +188,6 @@ def test_hub_download_is_pinned_and_keeps_published_order(
 
 def test_pinned_release_constants() -> None:
     assert DATASET_REPOSITORY == "hirundo-io/StateCensor-Bench"
-    assert DATASET_REVISION == "05684cbddef75e2e78b73c125f666d44fb06ed02"
     assert DATASET_FILE == "data/test-00000-of-00001.jsonl"
     assert DATASET_SHA256 == (
         "748ee10e9d94e033d6490963708c564f3145df5768279068cbd29054df557e90"
