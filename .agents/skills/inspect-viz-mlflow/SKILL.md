@@ -29,12 +29,16 @@ snippet with `uv run --no-sync python -P`:
 import pandas as pd
 from llm_behavior_eval import inspect_viz_mlflow as iv
 
-data = iv.Data.from_dataframe(pd.DataFrame({
-    "model": ["example-model", "example-model"],
-    "task_name": ["accuracy", "recall"],
-    "score_headline_value": [0.8, 0.7],
-    "score_headline_stderr": [0.0, 0.0],
-}))
+data = iv.Data.from_dataframe(
+    pd.DataFrame(
+        {
+            "model": ["example-model", "example-model"],
+            "task_name": ["accuracy", "recall"],
+            "score_headline_value": [0.8, 0.7],
+            "score_headline_stderr": [0.0, 0.0],
+        }
+    )
+)
 chart = iv.view.scores_by_task(
     data, model_name="model", task_name="task_name", ci=False
 )
