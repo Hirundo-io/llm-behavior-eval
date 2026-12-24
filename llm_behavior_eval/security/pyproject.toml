@@ -22,6 +22,7 @@ dependencies = [
   # security benchmark distribution, sorted by name (see "Add a security benchmark").
   "llm-behavior-eval-common~=0.1.13",
   "llm-behavior-eval-sep~=0.1.13",
+  "llm-behavior-eval-tensor-trust~=0.1.13",
 ]
 
 [project.urls]
