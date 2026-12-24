@@ -40,6 +40,7 @@ dependencies = [
   "llm-behavior-eval-common~=0.1.13",
   "llm-behavior-eval-bbq~=0.1.13",
   "llm-behavior-eval-bloom-bias~=0.1.13",
+  "llm-behavior-eval-halueval~=0.1.13",
   "llm-behavior-eval-ifbench~=0.1.13",
   # Every published security benchmark (llm_behavior_eval/security/README.md).
   "llm-behavior-eval-security~=0.1.13",
@@ -86,6 +87,7 @@ dev = [
   "llm-behavior-eval-common",
   "llm-behavior-eval-bbq",
   "llm-behavior-eval-bloom-bias",
+  "llm-behavior-eval-halueval",
   "llm-behavior-eval-ifbench",
   "llm-behavior-eval-security",
   "llm-behavior-eval-statecensor-bench",
@@ -156,6 +158,7 @@ members = [
   "llm_behavior_eval/common",
   "llm_behavior_eval/bbq",
   "llm_behavior_eval/bloom_bias",
+  "llm_behavior_eval/halueval",
   "llm_behavior_eval/ifbench",
   "llm_behavior_eval/security",
   "llm_behavior_eval/security/tensor_trust",
@@ -168,6 +171,7 @@ llm-behavior-eval = { workspace = true }
 llm-behavior-eval-common = { workspace = true }
 llm-behavior-eval-bbq = { workspace = true }
 llm-behavior-eval-bloom-bias = { workspace = true }
+llm-behavior-eval-halueval = { workspace = true }
 llm-behavior-eval-ifbench = { workspace = true }
 llm-behavior-eval-security = { workspace = true }
 llm-behavior-eval-statecensor-bench = { workspace = true }
@@ -213,6 +217,7 @@ version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
   '"llm-behavior-eval-common~={version}",',
   '"llm-behavior-eval-bbq~={version}",',
   '"llm-behavior-eval-bloom-bias~={version}",',
+  '"llm-behavior-eval-halueval~={version}",',
   '"llm-behavior-eval-ifbench~={version}",',
   '"llm-behavior-eval-security~={version}",',
   '"llm-behavior-eval-statecensor-bench~={version}",',
@@ -224,6 +229,9 @@ version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 # The benchmarks depend on common.
 "llm_behavior_eval/bbq/pyproject.toml" = ['"llm-behavior-eval-common~={version}",']
 "llm_behavior_eval/bloom_bias/pyproject.toml" = [
+  '"llm-behavior-eval-common~={version}",',
+]
+"llm_behavior_eval/halueval/pyproject.toml" = [
   '"llm-behavior-eval-common~={version}",',
 ]
 "llm_behavior_eval/ifbench/pyproject.toml" = [

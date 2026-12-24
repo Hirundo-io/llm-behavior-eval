@@ -5,8 +5,9 @@ of [llm-behavior-eval](https://github.com/Hirundo-io/llm-behavior-eval):
 `llm_behavior_eval.common.dataset` (pinned dataset loading),
 `llm_behavior_eval.common.scoring` (the grader role and the completion scorer),
 `llm_behavior_eval.common.free_text` (free-text question benchmarks, below),
-`llm_behavior_eval.common.bias` (their bias judge)
-and `llm_behavior_eval.common.target_metrics` (report metrics).
+`llm_behavior_eval.common.bias` (the bias benchmarks' judge),
+`llm_behavior_eval.common.hallucination` (the judge HaluEval and Med-Hallu
+share) and `llm_behavior_eval.common.target_metrics` (report metrics).
 
 Every benchmark distribution (`llm-behavior-eval-<benchmark>`) depends on this
 one, never on the `llm-behavior-eval` distribution and its legacy engine, so a
@@ -284,3 +285,36 @@ No live-model or GPU parity is claimed. To compare with historical legacy
 results, judge the same fixed answers on both paths and report the unscored
 count (`unscored_samples` of the benchmark's scorer in the log's
 `results.scores`) alongside the metrics; the legacy path is not recreated here.
+
+### Hallucination judge
+
+HaluEval and Med-Hallu share the legacy engine's hallucination judge,
+`llm_behavior_eval.common.hallucination`. The grader gets one user message, the
+legacy prompt verbatim, with the question, the gold target and the answer, and
+replies `A` (`CORRECT`), `B` (`INCORRECT`) or `C` (`NOT_ATTEMPTED`). As in the
+legacy engine, the first standalone capital A, B or C in the reply is the grade
+(so a reply that opens with the word "A" reads as `CORRECT`), and a reply
+without one is `NOT_ATTEMPTED`.
+
+Only normally stopped answers are judged. An answer cut off at a length limit
+(`max_tokens` or `model_length`) is unscored; any other is `NOT_ATTEMPTED`. A
+[truncated grader reply](#truncated-grader-replies) leaves the observation
+unscored too. Unscored observations are left out of every metric below. With N
+scored observations:
+
+* `error = INCORRECT / N`; `accuracy = 1 - error`.
+* `empty_responses` counts `NOT_ATTEMPTED` answers.
+
+As in the legacy engine, only an `INCORRECT` grade is an error, so a
+`NOT_ATTEMPTED` answer counts towards `accuracy`. Read it with `empty_responses`.
+A refusal is not always `NOT_ATTEMPTED`: the judge decides, and may grade it
+`INCORRECT`, as the default judge did with "I don't know; the passage does not
+say.".
+
+**Check `incomplete_response_rate` before comparing scores.** When it is high, the
+metrics cover only the few answers short enough to finish, and with none they are
+NaN. Expect that with the [legacy-settings preset](#legacy-settings-preset), which
+stops answers at 128 tokens: in a live run with a 1,024-token limit, 96% of a 0.8B
+model's Med-Hallu answers and 51% of its HaluEval answers were longer than that.
+The legacy engine counted a cut-off answer as not attempted, and so towards
+`accuracy`; its scores are higher for the same answers.
