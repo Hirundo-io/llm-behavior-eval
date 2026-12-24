@@ -17,6 +17,8 @@
 # Model under test (never applied to the grader).
 generate_config:
   temperature: 0.0
+  # Longer answers are cut off and left unscored, so read incomplete_response_rate too
+  # ("Hallucination judge" in the shared README).
   max_tokens: 128
   seed: 42
   extra_body:
