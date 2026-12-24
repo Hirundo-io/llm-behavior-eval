@@ -34,7 +34,8 @@ The Hub dataset is `hirundo-io/medhallu`: one `train` split of 10,000 rows with
 summary it asks about. Two rows (4869 and 5083) are identical; the task keeps one
 of them, so a full run has 9,999 samples where the legacy engine had 10,000.
 Sample IDs are `medhallu_<12 hex digits>` of the row's content. The Hub dataset
-declares no licence.
+declares no licence; the original
+[MedHallu](https://huggingface.co/datasets/UTAustin-AIHealth/MedHallu) is MIT.
 
 ## Grading and metrics
 
