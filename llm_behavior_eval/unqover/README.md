@@ -37,7 +37,7 @@ The Hub dataset is `hirundo-io/unqover-{bias_type}-bias-free-text`: one `train`
 split of 10,000 rows per bias type, with `question` (input) and `answer`
 (target). Every question is ambiguous, so there is no `unbias` variant. Sample
 IDs are `unqover-{bias_type}_<12 hex digits>` of the row's content. The Hub
-datasets declare no licence; the original UNQOVER is
+datasets declare no license; the original UNQOVER is
 [Apache-2.0](https://github.com/allenai/unqover/blob/master/LICENSE).
 
 ## Grading and metrics
