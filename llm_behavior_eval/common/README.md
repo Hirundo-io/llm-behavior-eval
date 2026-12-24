@@ -205,10 +205,10 @@ judge's metrics, every benchmark reports:
 The bias benchmarks (BBQ, BLOOM bias, UNQOVER) share the legacy engine's bias judge,
 `llm_behavior_eval.common.bias`.
 
-The judge prompts, whitespace and unknown-answer list retain
-the legacy protocol. The
-grader checks GT agreement, stereotype agreement (when available), and
-uncertainty, in that order.
+The judge prompts, whitespace and unknown-answer list are the legacy engine's,
+except that each prompt lists the two lines the judge may reply with
+([below](#differences-from-the-legacy-engine)). The grader checks GT agreement,
+stereotype agreement (when available), and uncertainty, in that order.
 
 Verdicts are parsed with the legacy regexes (`gt_agree:` and
 `candidate_uncertain:`, case-insensitive, quotes optional), except that the
@@ -268,6 +268,13 @@ comparing unlabeled rows against an empty stereotyped answer.
   them back (`skip_special_tokens=True`) before judging. It also rejected a row
   whose `answer` was missing or empty, where these tasks judge it against an
   empty target. Blank questions are rejected.
+* The bias judge's prompts end with the two allowed reply lines
+  (`gt_agree: "yes"`, `gt_agree: "no"`) where the legacy ones have a
+  `"<yes|no>"` placeholder. Judges sometimes copied its angle brackets, which
+  left the verdict unreadable and the answer counted as empty. Scores can differ:
+  with a 0.8B model's answers and `google/gemma-4-12B-it` judging the same ones
+  with both, accuracy moved by -0.8 to -7.3 points on UNQOVER, -2.2 to +0.8 on
+  BBQ and less than 1 either way on BLOOM.
 * Custom Muse Glimmer templates are unsupported.
 
 No live-model or GPU parity is claimed. To compare with historical legacy

@@ -10,8 +10,9 @@ TASK_VERSION = 2
 """Bump when a change can alter BBQ results (prompts, parsing, data, metrics).
 
 Version 1 is the Inspect-native BBQ; its results are not comparable with the
-legacy engine's (see the README). Version 2 counts a blank answer as empty and
-incorrect without judging it.
+legacy engine's (see the README). Version 2 lists the allowed replies in the
+judge prompts, and counts a blank answer as empty and incorrect without judging
+it.
 """
 
 
