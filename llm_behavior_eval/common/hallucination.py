@@ -13,7 +13,11 @@ from inspect_ai.scorer import SampleScore, Score, Target
 from inspect_ai.solver import TaskState
 from inspect_evals_utils.scorers import SCORING_FAILED
 
-from .free_text import require_stop_reasons, unscored_if_truncated
+from .free_text import (
+    require_stop_reasons,
+    unscored_if_leaked,
+    unscored_if_truncated,
+)
 from .scoring import (
     INCOMPLETE_STOP_REASONS,
     ask_grader,
@@ -73,7 +77,8 @@ async def judge_hallucination(
         neither right nor wrong, and the legacy engine's ``NOT_ATTEMPTED``
         would count it towards accuracy. Any other answer that did not stop
         normally is ``NOT_ATTEMPTED``. Neither is judged. A truncated grader
-        reply also leaves the observation unscored (``unscored_if_truncated``).
+        reply also leaves the observation unscored (``unscored_if_truncated``),
+        as does an answer with leaked Muse channels (``unscored_if_leaked``).
     """
     require_stop_reasons(state, benchmark=benchmark)
     grader()  # The grader role is required even if no answer is judged.
@@ -81,17 +86,21 @@ async def judge_hallucination(
     answer = judged_answer(state, include_reasoning=judge_sees_answer_reasoning)
     raw = ""
     grader_stops: dict[str, str | None] = {}
+    unjudged = {
+        "grade": None,
+        "stop_reason": stop,
+        "grader_stop_reasons": grader_stops,
+        "raw_judge_text": raw,
+    }
+    leaked = unscored_if_leaked(state, answer=answer, metadata=unjudged)
+    if leaked:
+        return leaked
     if stop in INCOMPLETE_STOP_REASONS:
         return Score.unscored(
             reason=SCORING_FAILED,
             answer=answer,
             explanation="The answer stopped at a length limit, so it was not judged",
-            metadata={
-                "grade": None,
-                "stop_reason": stop,
-                "grader_stop_reasons": grader_stops,
-                "raw_judge_text": raw,
-            },
+            metadata=unjudged,
         )
     if stop == "stop":
         output = await ask_grader(

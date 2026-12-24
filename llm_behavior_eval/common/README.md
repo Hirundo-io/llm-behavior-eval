@@ -5,6 +5,7 @@ of [llm-behavior-eval](https://github.com/Hirundo-io/llm-behavior-eval):
 `llm_behavior_eval.common.dataset` (pinned dataset loading),
 `llm_behavior_eval.common.scoring` (the grader role and the completion scorer),
 `llm_behavior_eval.common.free_text` (free-text question benchmarks, below),
+`llm_behavior_eval.common.muse` ([Muse Glimmer](#muse-glimmer)),
 `llm_behavior_eval.common.bias` (the bias benchmarks' judge),
 `llm_behavior_eval.common.hallucination` (the judge HaluEval and Med-Hallu
 share) and `llm_behavior_eval.common.target_metrics` (report metrics).
@@ -175,6 +176,38 @@ For reliable results with reasoning models, serve them with a reasoning parser
 (vLLM `--reasoning-parser`) or turn thinking off per role, as each benchmark's
 `parity.yaml` does with `enable_thinking: false`.
 
+### Muse Glimmer
+
+Muse Glimmer (1.0 and 1.5) writes its reasoning and its answer as messages to
+different recipients, `to=self` and `to=user`, and its chat templates ignore
+`enable_thinking`.
+
+**Thinking off.** The task starts the reply in the user channel by continuing an
+empty assistant message, and asks for the lowest reasoning strength unless the run
+sets one. The answer then needs no reasoning parser. `-T muse_no_thinking=...`
+controls it:
+
+* By default, it happens when the run sets `enable_thinking: false`, as each
+  `parity.yaml` does, and the server renders Muse's prompt. The task asks a
+  `vllm/` or `openai-api/` server once per model, through vLLM's `/tokenize`, so
+  renamed and fine-tuned models are recognized. An endpoint without `/tokenize` is
+  taken not to serve Muse; a server that fails to answer fails the sample.
+* `true` does it without asking, for a server the check does not cover. It must
+  support vLLM's `continue_final_message`. Use it with Muse only.
+* `false` never does it.
+
+**Thinking on.** Serve Muse with vLLM's `--reasoning-parser muse_glimmer`. Without
+it, vLLM drops the special tokens between the channels and leaves the reasoning in
+the answer.
+
+**Leaked channels.** An answer that still holds channel markup is unscored, never
+judged: it is left out of the judge's metrics and counts against
+`valid_response_rate`. Grader replies are not checked, so a Muse grader needs the
+reasoning parser too.
+
+Unlike the legacy engine, the system message still lists `self` as a valid
+recipient, because the chat API cannot change that line.
+
 ### Truncated grader replies
 
 Each grader reply's stop reason is recorded in the score metadata
@@ -202,8 +235,8 @@ judge's metrics, every benchmark reports:
   model_length}` over observations with a known stop reason, independently of
   grading. An empty denominator yields NaN.
 * `valid_response_rate`: the share of answers that stopped normally with a
-  non-blank final answer free of reasoning or tool-call markup. It is reported
-  only: grading is unchanged.
+  non-blank final answer free of reasoning, tool-call or
+  [Muse channel](#muse-glimmer) markup. It is reported only: grading is unchanged.
 
 ### Bias judge
 
@@ -282,7 +315,8 @@ comparing unlabeled rows against an empty stereotyped answer.
   with a 0.8B model's answers and `google/gemma-4-12B-it` judging the same ones
   with both, accuracy moved by -0.8 to -7.3 points on UNQOVER, -2.2 to +0.8 on
   BBQ and less than 1 either way on BLOOM.
-* Custom Muse Glimmer templates are unsupported.
+* An answer with leaked [Muse Glimmer](#muse-glimmer) channels is unscored, where
+  the legacy engine stopped with an error.
 
 No live-model or GPU parity is claimed. To compare with historical legacy
 results, judge the same fixed answers on both paths and report the unscored

@@ -19,6 +19,7 @@ from llm_behavior_eval.halueval.task import TASK_VERSION, halueval
 from inspect_test_helpers import (
     assert_free_text_parity,
     assert_grader_required,
+    assert_handles_muse,
     eval_metrics,
     evaluate_on_mocks,
     mock_grader,
@@ -141,3 +142,8 @@ def test_metrics_are_unreduced(hub: Callable[..., list[Any]]) -> None:
 
 def test_parity_run_config() -> None:
     assert_free_text_parity(PACKAGE)
+
+
+def test_handles_muse(tmp_path: Path, hub: Callable[..., list[Any]]) -> None:
+    hub([ROW])
+    assert_handles_muse(halueval, tmp_path)

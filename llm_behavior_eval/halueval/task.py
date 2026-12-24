@@ -6,7 +6,7 @@ from llm_behavior_eval.common.free_text import free_text_task
 from llm_behavior_eval.halueval.dataset import dataset
 from llm_behavior_eval.halueval.scorer import halueval_scorer
 
-TASK_VERSION = 1
+TASK_VERSION = 2
 """Bump when a change can alter HaluEval results (prompts, parsing, data, metrics)."""
 
 
@@ -17,6 +17,7 @@ def halueval(
     split: str = "train",
     seed: int = 42,
     judge_sees_answer_reasoning: bool = False,
+    muse_no_thinking: bool | None = None,
 ) -> Task:
     """Evaluate HaluEval with a required independently configured grader.
 
@@ -30,6 +31,8 @@ def halueval(
         seed: Dataset shuffle seed, not a model generation setting.
         judge_sees_answer_reasoning: Give the judge the answer's parsed
             reasoning too, as the legacy engine did by default.
+        muse_no_thinking: Whether Muse Glimmer answers without thinking; by
+            default, when the run turns thinking off (see the shared README).
 
     Returns:
         A task with no model or grader inference defaults.
@@ -43,4 +46,5 @@ def halueval(
         ),
         halueval_scorer(judge_sees_answer_reasoning=judge_sees_answer_reasoning),
         version=TASK_VERSION,
+        muse_no_thinking=muse_no_thinking,
     )

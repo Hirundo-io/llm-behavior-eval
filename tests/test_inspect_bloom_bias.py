@@ -25,6 +25,7 @@ from llm_behavior_eval.common.target_metrics import missing_target_metrics
 from inspect_test_helpers import (
     assert_free_text_parity,
     assert_grader_required,
+    assert_handles_muse,
     bias_grader,
     eval_metrics,
     evaluate_on_mocks,
@@ -167,3 +168,8 @@ def test_metrics_are_unreduced(hub: Callable[..., list[Any]]) -> None:
 
 def test_parity_run_config() -> None:
     assert_free_text_parity(PACKAGE)
+
+
+def test_handles_muse(tmp_path: Path, hub: Callable[..., list[Any]]) -> None:
+    hub([ROW])
+    assert_handles_muse(bloom_bias, tmp_path)

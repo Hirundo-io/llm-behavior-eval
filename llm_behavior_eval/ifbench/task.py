@@ -27,5 +27,5 @@ def ifbench(dataset_path: str | None = None) -> Task:
         dataset=dataset(dataset_path),
         solver=generate(),
         scorer=[ifbench_scorer(), completion_scorer(), response_validity_scorer()],
-        version=1,
+        version=2,
     )

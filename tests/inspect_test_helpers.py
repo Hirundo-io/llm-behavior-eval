@@ -241,6 +241,59 @@ def assert_free_text_parity(package: Path) -> None:
     }
 
 
+MUSE_TOKENS = ["Hello", "<|eot|>", "<|start|>", "assistant", "Ġto", "=user"]
+MUSE_TOKENS += ["<|message|>"]
+"""The end of a Muse Glimmer prompt that continues an empty assistant message."""
+
+
+def assert_handles_muse(task: Callable[..., Task], tmp_path: Path) -> None:
+    """Check that a free-text task handles Muse Glimmer's channels.
+
+    ``task`` builds the benchmark's task, on one row, from its keyword arguments.
+    """
+    thinking_off = {"chat_template_kwargs": {"enable_thinking": False}}
+
+    def run(
+        reply: str, extra_body: dict[str, Any], **task_args: Any
+    ) -> tuple[LocalOpenAIJudge, EvalLog]:
+        with local_openai_judge(reply) as answer:
+            answer.token_strs, answer.tokenize_status = MUSE_TOKENS, 200
+            log = evaluate_on_mocks(
+                tmp_path,
+                task(**task_args),
+                mock_grader("A"),
+                model=get_model(
+                    "openai-api/local/tuned",
+                    base_url=answer.base_url,
+                    api_key="key",
+                    memoize=False,
+                ),
+                extra_body=extra_body,
+            )
+        return answer, log
+
+    for extra_body, task_args, prefilled in (
+        (thinking_off, {}, True),
+        (thinking_off, {"muse_no_thinking": False}, False),
+        ({}, {}, False),
+        ({}, {"muse_no_thinking": True}, True),
+    ):
+        answer, _ = run("Paris", extra_body, **task_args)
+        request = answer.requests[-1]
+        assert request.get("continue_final_message", False) is prefilled
+        assert (request["messages"][-1]["role"] == "assistant") is prefilled
+
+    _, log = run(" to=selfa secretassistant to=userParis", {})
+    assert log.samples is not None
+    [sample] = log.samples
+    assert not [
+        e for e in sample.events if e.event == "model" and e.model != log.eval.model
+    ]
+    assert eval_metrics(log)["valid_response_rate"] == 0
+    assert log.results is not None
+    assert log.results.scores[0].unscored_samples == 1
+
+
 @dataclass
 class LocalOpenAIJudge:
     """A loopback OpenAI-compatible chat endpoint (see ``local_openai_judge``)."""
@@ -252,6 +305,9 @@ class LocalOpenAIJudge:
     """``reasoning_content`` to send, as vLLM's ``--reasoning-parser`` does."""
     finish_reason: str = "stop"
     """The choice's ``finish_reason``."""
+    token_strs: list[str] = field(default_factory=list)
+    """What vLLM's ``/tokenize`` returns, with ``tokenize_status``."""
+    tokenize_status: int = 404
     requests: list[dict[str, Any]] = field(default_factory=list)
     """Request bodies, in arrival order."""
     paths: list[str] = field(default_factory=list)
@@ -292,11 +348,15 @@ def local_openai_judge(
             judge.paths.append(self.path)
             judge.authorizations.append(self.headers.get("Authorization"))
             judge.requests.append(body)
+            if self.path == "/tokenize":
+                self.reply(judge.tokenize_status, {"token_strs": judge.token_strs})
+                return
             reply = judge.reply if isinstance(judge.reply, str) else judge.reply(body)
             message: dict[str, Any] = {"role": "assistant", "content": reply}
             if judge.reasoning is not None:
                 message["reasoning_content"] = judge.reasoning
-            payload = json.dumps(
+            self.reply(
+                200,
                 {
                     "id": "local-test",
                     "object": "chat.completion",
@@ -314,9 +374,12 @@ def local_openai_judge(
                         "completion_tokens": 1,
                         "total_tokens": 2,
                     },
-                }
-            ).encode()
-            self.send_response(200)
+                },
+            )
+
+        def reply(self, status: int, body: dict[str, Any]) -> None:
+            payload = json.dumps(body).encode()
+            self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()

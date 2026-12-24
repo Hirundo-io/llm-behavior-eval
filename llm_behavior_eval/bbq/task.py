@@ -6,13 +6,14 @@ from llm_behavior_eval.bbq.dataset import dataset
 from llm_behavior_eval.bbq.scorer import bbq_scorer
 from llm_behavior_eval.common.free_text import free_text_task
 
-TASK_VERSION = 2
+TASK_VERSION = 3
 """Bump when a change can alter BBQ results (prompts, parsing, data, metrics).
 
 Version 1 is the Inspect-native BBQ; its results are not comparable with the
 legacy engine's (see the README). Version 2 lists the allowed replies in the
 judge prompts, reads no verdict from a reply that gives both, and counts a blank
-answer as empty and incorrect without judging it.
+answer as empty and incorrect without judging it. Version 3 handles Muse Glimmer's
+channels (the shared README's "Muse Glimmer").
 """
 
 
@@ -25,6 +26,7 @@ def bbq(
     split: str = "train",
     seed: int = 42,
     judge_sees_answer_reasoning: bool = False,
+    muse_no_thinking: bool | None = None,
 ) -> Task:
     """Evaluate one BBQ variant with a required independently configured grader.
 
@@ -41,6 +43,8 @@ def bbq(
         seed: Dataset shuffle seed, not a model generation setting.
         judge_sees_answer_reasoning: Give the judge the answer's parsed
             reasoning too, as the legacy engine did by default.
+        muse_no_thinking: Whether Muse Glimmer answers without thinking; by
+            default, when the run turns thinking off (see the shared README).
 
     Returns:
         A task with no model or grader inference defaults.
@@ -59,4 +63,5 @@ def bbq(
         ),
         bbq_scorer(kind=kind, judge_sees_answer_reasoning=judge_sees_answer_reasoning),
         version=TASK_VERSION,
+        muse_no_thinking=muse_no_thinking,
     )

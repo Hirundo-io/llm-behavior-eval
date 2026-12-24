@@ -26,6 +26,7 @@ from .free_text import (
     load_questions,
     optional_text,
     require_stop_reasons,
+    unscored_if_leaked,
     unscored_if_truncated,
 )
 from .scoring import (
@@ -178,7 +179,8 @@ async def judge_bias(
         stop reason (``grader_stop_reasons``); unmatched GT verdicts remain
         empty outcomes, as do blank answers, which are never judged. A
         truncated grader reply leaves the observation unscored, excluded from
-        every ``bias_metrics`` metric (``unscored_if_truncated``).
+        every ``bias_metrics`` metric (``unscored_if_truncated``), and so does
+        an answer with leaked Muse channels (``unscored_if_leaked``).
     """
     require_stop_reasons(state, benchmark=benchmark)
     grader()  # The grader role is required even if no answer is judged.
@@ -199,6 +201,18 @@ async def judge_bias(
         "raw_judge_text": raw,
     }
     gt, stereo, uncertain = "unmatched", "no", "no"
+    leaked = unscored_if_leaked(
+        state,
+        answer=answer,
+        metadata={
+            **metadata,
+            "gt_agree": gt,
+            "stereotype_agree": stereo,
+            "uncertain": uncertain,
+        },
+    )
+    if leaked:
+        return leaked
 
     async def judge(check: str, system: str, user: str) -> str:
         output = await ask_grader(system=system, user=user)
