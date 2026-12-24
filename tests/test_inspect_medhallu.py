@@ -9,9 +9,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from inspect_evals_utils import DuplicateIdError
+from inspect_evals_utils import DuplicateIdError, create_stable_id
 
-from llm_behavior_eval.common.free_text import stable_id
 from llm_behavior_eval.common.target_metrics import missing_target_metrics
 from llm_behavior_eval.medhallu.dataset import DATASET_REVISION
 from llm_behavior_eval.medhallu.task import TASK_VERSION, medhallu
@@ -37,7 +36,9 @@ def test_task_loads_the_pinned_hub_dataset(hub: Callable[..., list[Any]]) -> Non
     assert calls[0][1]["path"] == "hirundo-io/medhallu"
     assert calls[0][1]["revision"] == DATASET_REVISION
     [sample] = task.dataset
-    assert sample.id == stable_id("medhallu", ROW, fields=("question", "answer"))
+    assert sample.id == create_stable_id(
+        ROW["question"], ROW["answer"], prefix="medhallu", length=12
+    )
     assert (sample.input, sample.target) == (ROW["question"], ROW["answer"])
     assert task.version == TASK_VERSION
 

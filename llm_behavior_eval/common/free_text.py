@@ -150,7 +150,7 @@ def load_questions(
     unique = filter_duplicate_ids(
         dataset,
         max_duplicates=max_duplicates,
-        reason=f"{benchmark}'s pinned dataset repeats {max_duplicates} rows",
+        reason=f"a repeated ID means a repeated row; {benchmark} allows {max_duplicates}",
     )
     if len(unique) < len(dataset):
         logger.warning(
