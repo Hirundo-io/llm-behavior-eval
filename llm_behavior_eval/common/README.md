@@ -147,7 +147,8 @@ OpenAI-compatible provider):
 * **Closing tag only.** Chat templates such as Qwen3's and DeepSeek-R1's open
   `<think>` in the prompt, so the reply has only `</think>`. Without a server
   reasoning parser it is not parsed: the judge sees the answer's reasoning, and
-  a verdict in the grader's reasoning can be read before its final one.
+  a verdict in the grader's reasoning is read too, so it can replace or cancel
+  the final one.
 * **Unclosed block.** A reply that ends inside `<think>` is not parsed. An
   answer that ran out of tokens is not judged anyway (its stop reason is
   `max_tokens`), and a grader reply that did leaves the observation unscored.
