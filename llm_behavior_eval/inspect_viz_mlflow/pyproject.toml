@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llm-behavior-eval-inspect-viz-mlflow"
+version = "0.1.13"
+description = "Export Inspect Viz radar charts to HTML and optionally log them to MLflow."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Hirundo", email = "dev@hirundo.io" }]
+requires-python = ">=3.11.5"
+dependencies = [
+  "inspect-ai>=0.3.289,<0.4",
+  "inspect-viz>=0.4.3,<0.5",
+  "pandas>=2.2.2,<3",
+  "typer>=0.29.3,<0.30",
+]
+
+[project.optional-dependencies]
+mlflow = ["mlflow-skinny>=3,<4"]
+
+[project.scripts]
+inspect-viz-mlflow = "llm_behavior_eval.inspect_viz_mlflow.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Hirundo-io/llm-behavior-eval"
+
+[tool.llm-behavior-eval]
+unpublished = "Standalone integration under development; not yet approved for publication."
+
+[tool.setuptools]
+packages = ["llm_behavior_eval.inspect_viz_mlflow"]
+package-dir = { "llm_behavior_eval.inspect_viz_mlflow" = "." }
+include-package-data = false

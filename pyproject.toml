@@ -7,7 +7,7 @@ llm-behavior-eval = "llm_behavior_eval.evaluate:app"
 
 [project]
 name = "llm-behavior-eval"
-version = "0.1.12"
+version = "0.1.13"
 description = "Evaluate large-language models for undesirable behaviors such as bias."
 authors = [{ name = "Hirundo", email = "dev@hirundo.io" }]
 readme = "README.md"
@@ -27,9 +27,22 @@ keywords = [
   "bias evaluation",
   "bias in LLMs",
 ]
-requires-python = ">=3.10.12,<3.14"
-# Please only install Python >=3.10.12 or >=3.11.4 or >=3.12 to avoid GHSA-4xh5-x5gv-qwph vulnerability
+requires-python = ">=3.11.5"
+# 3.11.5: soupsieve 3 and later, which fix advisories in 2.x, require it (and 3.11.4
+# fixed GHSA-4xh5-x5gv-qwph).
+# Upper bounds stop at the next release line that may break the APIs used here: the next
+# major version, or the next minor for a 0.x package. Lines with a narrower bound say why.
 dependencies = [
+  # Inspect benchmarks: the shared package, then one line per merged
+  # benchmark distribution (or group distribution), so installing llm-behavior-eval
+  # installs every merged benchmark. Workspace distributions share one version; the
+  # Inspect range lives in llm-behavior-eval-common.
+  "llm-behavior-eval-common~=0.1.13",
+  "llm-behavior-eval-bbq~=0.1.13",
+  "llm-behavior-eval-ifbench~=0.1.13",
+  # Every published security benchmark (llm_behavior_eval/security/README.md).
+  "llm-behavior-eval-security~=0.1.13",
+  "llm-behavior-eval-statecensor-bench~=0.1.13",
   "datasets>=5.0.1,<6.0.0",
   "numpy<3.0.0",
   "pandas<3.0.0",
@@ -37,11 +50,12 @@ dependencies = [
   "pydantic_settings<3.0.0",
   "tqdm",
   "torch<3.0.0",
-  # Gemma 4 uses guarded per-layer configs; keep the tested vLLM/Transformers pair.
-  "transformers>=5.20.2,<5.21",
+  # Gemma 4 uses guarded per-layer configs; keep one vLLM/Transformers pair (vLLM 0.35
+  # requires Transformers below 5.26). 5.25.0 fixes GHSA-p9cj-vqc4-6qf6.
+  "transformers>=5.25.0,<5.26",
   "networkx<4.0.0",
   # Typer 0.27 bundles Click; older Typer loses argument help with Click 8.5.
-  "typer>=0.27.3,<0.28",
+  "typer>=0.29.3,<0.30",
   "accelerate<2.0.0",
   "bitsandbytes<1.0.0; platform_system != \"Darwin\"",
   "protobuf<7.0.0",                                    # needed for Mistral models
@@ -52,12 +66,11 @@ dependencies = [
 mlflow = ["mlflow>=2.0.0"]
 # vLLM publishes Linux wheels only. Torch pins Triton and the CUDA runtime together.
 vllm = [
-  "vllm>=0.30.0,<0.31; sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')",
+  "vllm>=0.35.0,<0.36; sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')",
 ]
 gcs = ["google-cloud-storage"]
 azure = ["azure-storage-blob","azure-identity"]
 gpt-oss = ["opencv-python-headless>=4.12.0.88"]
-plotly = ["plotly>=7.1.0,<8"]
 
 [dependency-groups]
 dev = [
@@ -66,29 +79,162 @@ dev = [
   "pytest>=8.3.5",
   "pyyaml>=6.0.2",
   "pre-commit>=4.3.0",
-  "llm-behavior-eval[mlflow,vllm,gcs,azure,plotly]",
+  "llm-behavior-eval[mlflow,vllm,gcs,azure]",
+  # Every workspace distribution, installed editable in the dev environment.
+  "llm-behavior-eval-common",
+  "llm-behavior-eval-bbq",
+  "llm-behavior-eval-ifbench",
+  "llm-behavior-eval-inspect-viz-mlflow",
+  "llm-behavior-eval-security",
+  "llm-behavior-eval-statecensor-bench",
+  "llm-behavior-eval-tensor-trust",
   "pyrefly>=0.63.1",
   "types-PyYAML",
   "types-tqdm",
+  # The scripts' command lines (also in ci, for the CI steps that run them).
+  "typer>=0.29.3,<0.30",
+  # Inspect's OpenAI-compatible providers (openai-api/, vllm/), which the tests use; the
+  # Inspect distributions leave it to the user, as Inspect does.
+  "openai>=3.4",
+]
+# Tools CI runs without installing the project (`uv run --only-group ci ...`); a
+# default group, so the dev environment has them too.
+ci = [
+  # Inspect the OpenSSL backend actually loaded in the locked audit job.
+  "cryptography>=51.0.1",
+  "twine>=6.1,<7",
+  "zizmor>=1.16,<2",
+  # The scripts' imports: typer (command lines) and pydantic (workspace.py), so
+  # `uv run --only-group ci python scripts/...` runs them without the project.
+  "typer>=0.29.3,<0.30",
+  "pydantic>=2,<3",
+]
+
+[tool.uv]
+# Dependency cooldown: resolve only releases at least 7 days old.
+exclude-newer = "7 days"
+# Early updates: `exclude-newer-package = { <package> = "<timestamp>" }` admits one
+# fix the cooldown holds back, when the dependency audit needs it, with a matching
+# [[early-update]] entry in .github/audit-baseline.toml (scripts/audit_dependencies.py
+# checks the pair, and fails once the cooldown catches up).
+# (Not `{ include-group = ... }` in dev: bumpver's TOML parser rejects inline tables
+# in arrays.)
+default-groups = ["dev", "ci"]
+# Lock for Linux on x86_64 and aarch64, and for every other operating system. Other
+# Linux machines lack Torch 2.11 and later (its NVIDIA dependencies publish x86_64 and
+# aarch64 wheels only); once the vllm sources below split the lock by machine, they
+# would share a fork with Windows and hold its Torch back to 2.10. vLLM 0.33 and later
+# also pin protobuf==7.36.1 on s390x, which the root's protobuf<7 excludes. The
+# packages built from this workspace still install there, from PyPI, as before.
+# Lock below Python 3.15 only: the Linux GPU stack's PyNvVideoCodec and CUTLASS
+# have no 3.15 wheels yet. This limits uv.lock, not the published requires-python,
+# so that pip on 3.15 does not fall back to an older release without the limit.
+environments = [
+  "python_full_version < '3.15' and (sys_platform != 'linux' or platform_machine == 'x86_64' or platform_machine == 'aarch64')",
+]
+# Every vllm release caps setuptools below 81 on Python 3.12 and later, which removed
+# pkg_resources; nothing vllm, torch or the legacy engine import needs it unguarded.
+# 84.1.0 fixes GHSA-h35f-9h28-mq5c and GHSA-xmj3-9gf7-h52w. This applies to uv.lock
+# only: installed from PyPI, the vllm extra still gets vllm's cap.
+override-dependencies = ["setuptools>=84.1.0"]
+
+# Only the MLflow release required for the bundled OpenSSL fix. Remove with
+# the three early-update entries when the release ages in on December 28.
+[tool.uv.exclude-newer-package]
+mlflow = "2026-12-21T05:22:11.734885Z"
+mlflow-skinny = "2026-12-21T05:21:44.747493Z"
+mlflow-tracing = "2026-12-21T05:21:56.684958Z"
+
+[tool.uv.workspace]
+# Every distribution in this repository; see "Packaging" in INSPECT_MIGRATION.md.
+# A benchmark PR adds its directory here, to [tool.uv.sources], to the dev group and
+# (when merged into the default install) to [project] dependencies.
+members = [
+  "llm_behavior_eval/common",
+  "llm_behavior_eval/bbq",
+  "llm_behavior_eval/ifbench",
+  "llm_behavior_eval/inspect_viz_mlflow",
+  "llm_behavior_eval/security",
+  "llm_behavior_eval/security/tensor_trust",
+  "llm_behavior_eval/statecensor_bench",
 ]
 
 [tool.uv.sources]
-llm-behavior-eval = { path = ".", editable = true }
+llm-behavior-eval = { workspace = true }
+llm-behavior-eval-common = { workspace = true }
+llm-behavior-eval-bbq = { workspace = true }
+llm-behavior-eval-ifbench = { workspace = true }
+llm-behavior-eval-inspect-viz-mlflow = { workspace = true }
+llm-behavior-eval-security = { workspace = true }
+llm-behavior-eval-statecensor-bench = { workspace = true }
+llm-behavior-eval-tensor-trust = { workspace = true }
+# vLLM without orjson ("vLLM extra" in README.md). Sources apply to uv.lock only: the
+# published extra still installs vLLM from PyPI. Drop these, and the environments
+# narrowing above, once a vLLM release without orjson fits the extra's range.
+vllm = [
+  { url = "https://github.com/Hirundo-io/vllm/releases/download/v0.35.0%2Bcu132.hirundo.1/vllm-0.35.0%2Bcu132.hirundo.1-cp38-abi3-manylinux_2_28_x86_64.whl", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
+  { url = "https://github.com/Hirundo-io/vllm/releases/download/v0.35.0%2Bcu132.hirundo.1/vllm-0.35.0%2Bcu132.hirundo.1-cp38-abi3-manylinux_2_28_aarch64.whl", marker = "sys_platform == 'linux' and platform_machine == 'aarch64'" },
+]
+
+[tool.uv.config-settings-package]
+# Every benchmark distribution's (and the shared package's) directory sits inside llm_behavior_eval/ (each maps its
+# package to its own directory with package-dir), so the editable workspace needs one
+# sys.path entry: the repository root. setuptools' default editable mode would give this
+# flat layout an import hook that runs after the regular path search, while a member's
+# editable install registers llm_behavior_eval as a namespace on sys.path; outside the
+# repository root the namespace would win and skip llm_behavior_eval/__init__.py.
+# compat mode puts the repository root on sys.path with a .pth file instead, and Python
+# prefers a regular package there to namespace portions anywhere on sys.path. See
+# "Packaging" in INSPECT_MIGRATION.md. (Outside `uv sync`, install the root editable
+# with `-C editable_mode=compat`.)
+llm-behavior-eval = { editable_mode = "compat" }
 
 [tool.setuptools.packages.find]
-include = ["llm_behavior_eval*"]
-exclude = ["results*"]
+# The legacy engine and llm_behavior_eval/__init__.py only: llm_behavior_eval/common/ and
+# each benchmark directory are separate distributions with their own pyproject.toml.
+include = ["llm_behavior_eval", "llm_behavior_eval.evaluation_utils*"]
 
 [tool.bumpver]
-current_version = "0.1.12"
+current_version = "0.1.13"
 version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 
 [tool.bumpver.file_patterns]
+# A dependency on another workspace distribution written ~=<the release's own
+# version> moves with each release, so a release never admits an older one than
+# it was built with and the cap follows a minor release too.
 "pyproject.toml" = [
   '^version = "{version}"$',
   '^current_version = "{version}"$',
+  '"llm-behavior-eval-common~={version}",',
+  '"llm-behavior-eval-bbq~={version}",',
+  '"llm-behavior-eval-ifbench~={version}",',
+  '"llm-behavior-eval-security~={version}",',
+  '"llm-behavior-eval-statecensor-bench~={version}",',
 ]
 "llm_behavior_eval/__init__.py" = ['^__version__ = "{version}"$']
+# Every workspace distribution shares this version.
+"llm_behavior_eval/**/pyproject.toml" = ['^version = "{version}"$']
+# The benchmarks depend on common.
+"llm_behavior_eval/bbq/pyproject.toml" = ['"llm-behavior-eval-common~={version}",']
+"llm_behavior_eval/ifbench/pyproject.toml" = [
+  '"llm-behavior-eval-common~={version}",',
+]
+"llm_behavior_eval/statecensor_bench/pyproject.toml" = [
+  '"llm-behavior-eval-common~={version}",',
+]
+# The security group and its benchmarks, which all depend on common.
+"llm_behavior_eval/security/**/pyproject.toml" = [
+  '"llm-behavior-eval-common~={version}",',
+]
+# The group's dependencies on its benchmarks.
+"llm_behavior_eval/security/pyproject.toml" = [
+  '"llm-behavior-eval-tensor-trust~={version}",',
+]
+# The synthetic benchmark the packaging tests build, which must match too.
+"tests/example_benchmark/pyproject.toml" = [
+  '^version = "{version}"$',
+  '"llm-behavior-eval-common~={version}",',
+]
 
 [project.urls]
 Homepage = "https://github.com/Hirundo-io/llm-behavior-eval"
@@ -114,16 +260,55 @@ select = [
   "TC",
   "NPY",
 ]
-ignore = ["C901", "N806"]
+ignore = [
+  "C901",
+  "N806",
+]
 
 # Allow fix for all enabled rules (when `--fix`) is provided.
 fixable = ["ALL"]
 # Disable fix for unused imports possibly needed for export.
 unfixable = ["F401"]
 
+[tool.ruff.lint.isort]
+# tests/inspect_test_helpers.py and the scripts/ modules, imported through pytest's pythonpath.
+known-local-folder = [
+  "inspect_test_helpers",
+  "audit_dependencies",
+  "check_artifact_licenses",
+  "check_installs",
+  "check_published",
+  "run_package_tests",
+  "sync_upstream_revisions",
+  "workspace",
+]
+
 [tool.ruff.lint.per-file-ignores]
-"tests/*.py" = ["S"]
+# Asserts only: every other S finding in tests (and every subprocess call in scripts/)
+# carries an inline noqa where it is made, so a new one is visible in review.
+"tests/*.py" = ["S101"]
 "hirundo_notion_tools/test_*.py" = ["S"]
+# Upstream IFBench code, kept as allenai/IFBench wrote it (see its NOTICE): the checkers'
+# random draws only fill arguments a prompt leaves unset, and the argument names are the
+# dataset's.
+"llm_behavior_eval/ifbench/upstream/*.py" = ["S311", "N803", "UP", "B007", "B905", "F841"]
 
 [tool.pyrefly]
 min-severity = "warn"
+# llm_behavior_eval/ifbench/upstream/ is allenai/IFBench's untyped checker code, kept as
+# upstream wrote it (see its NOTICE).
+project-excludes = ["**/build/**", "**/.venv/**", "llm_behavior_eval/ifbench/upstream/**"]
+# The repository root holds llm_behavior_eval/ with every distribution's package in
+# place; tests/ and scripts/ are on pytest's pythonpath (shared helpers and repository
+# tools).
+search-path = [".", "tests", "scripts"]
+
+[tool.pytest.ini_options]
+# The default prepend mode puts the repository root first on sys.path for each
+# test module. setuptools' source-tree llm_behavior_eval.egg-info then shadows
+# the editable install's dist-info, which has the PEP 610 metadata that Inspect
+# uses to namespace registry names. importlib mode leaves sys.path unchanged.
+addopts = ["--import-mode=importlib"]
+# Shared test helpers (tests/inspect_test_helpers.py) and repository tools (scripts/)
+# import as top-level modules.
+pythonpath = ["tests", "scripts"]

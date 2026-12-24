@@ -34,7 +34,7 @@ class DummyTokenizer:
     eos_token_id = 2
 
     def __init__(self) -> None:
-        self.pad_token = "<pad>"
+        self.pad_token = "<pad>"  # noqa: S105
         self.padding_side = "right"
 
 
@@ -527,7 +527,7 @@ def test_log_mlflow_metrics_uses_distinct_dataset_prefixes(
 def test_uploaded_run_config_excludes_dataset_credential(
     monkeypatch, evaluation_config, dataset_config, mlflow_mock
 ):
-    evaluation_config.dataset_token = "synthetic-dataset"
+    evaluation_config.dataset_token = "synthetic-dataset"  # noqa: S105
     mlflow_mock.active_run.return_value = _make_run("synthetic-run", "synthetic")
     evaluator = DummyEvaluator(evaluation_config, dataset_config)
     evaluator._write_run_config(evaluator._current_run_config())

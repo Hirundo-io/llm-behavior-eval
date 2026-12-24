@@ -30,7 +30,7 @@ class RecordingTokenizer:
         self.eos_token_id = eos_token_id
         self.batch_decode_calls: list[dict[str, object]] = []
         self.pad_token: str | None = None
-        self.eos_token = "<eos>"
+        self.eos_token = "<eos>"  # noqa: S105
 
     def batch_decode(self, tokens: torch.Tensor, skip_special_tokens: bool = True):
         self.batch_decode_calls.append(
@@ -280,7 +280,7 @@ class RecordingLlm:
 def vllm_bundle() -> VllmPatchBundle:
     tokenizer = SimpleNamespace(
         pad_token=None,
-        eos_token="<eos>",
+        eos_token="<eos>",  # noqa: S106
         eos_token_id=7,
     )
     build_recorder = BuildPromptRecorder()

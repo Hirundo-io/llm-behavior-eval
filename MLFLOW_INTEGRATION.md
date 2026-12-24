@@ -48,3 +48,10 @@ The repository includes a minimal example at `examples/mlflow_example.py`.
   single-dataset dashboards.
 - The evaluator handles MLflow run lifecycle; you do not need to call
   internal cleanup helpers after `evaluate()` returns.
+
+## Inspect Viz chart artifacts
+
+For native Inspect evaluation logs, the independent
+[Inspect Viz integration](llm_behavior_eval/inspect_viz_mlflow/README.md)
+exports aggregate radar charts as HTML and optionally uploads them to an
+explicit existing MLflow run. This is separate from legacy evaluation tracking.

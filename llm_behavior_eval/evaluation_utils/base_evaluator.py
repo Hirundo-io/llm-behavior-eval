@@ -252,11 +252,19 @@ class BaseEvaluator(ABC):
         """
         model_slug = self.get_model_slug()
         dataset_slug = self.get_dataset_slug()
+        model_dir = Path(self.eval_config.results_dir) / model_slug
         if self.should_include_dataset_type_in_output_dir():
-            folder_name = f"{dataset_slug}_{self.dataset_config.dataset_type}"
+            dataset_type = DatasetType(self.dataset_config.dataset_type)
+            output_dir = model_dir / f"{dataset_slug}_{dataset_type}"
+            # Up to 0.1.12, on Python 3.11 or later, the folder was named after the
+            # enum member (<dataset>_DatasetType.BIAS). Move such a folder, so that
+            # its completed generations are reused rather than generated again.
+            previous_dir = model_dir / f"{dataset_slug}_DatasetType.{dataset_type.name}"
+            if previous_dir.is_dir() and not output_dir.exists():
+                previous_dir.rename(output_dir)
+                logging.info("Moved %s to %s", previous_dir, output_dir)
         else:
-            folder_name = dataset_slug
-        output_dir = Path(self.eval_config.results_dir) / model_slug / folder_name
+            output_dir = model_dir / dataset_slug
         output_dir.mkdir(parents=True, exist_ok=True)
         return output_dir
 
@@ -692,6 +700,16 @@ class BaseEvaluator(ABC):
     ) -> None:
         if summary_file_path.exists():
             existing_summary = pd.read_csv(summary_file_path)
+            if "Dataset Type" in existing_summary.columns:
+                # Up to 0.1.12 the column held the enum member (DatasetType.BIAS).
+                existing_summary["Dataset Type"] = existing_summary[
+                    "Dataset Type"
+                ].replace(
+                    {
+                        f"DatasetType.{member.name}": member.value
+                        for member in DatasetType
+                    }
+                )
             existing_clean = self._drop_empty_columns(existing_summary)
             row_clean = self._drop_empty_columns(summary_row)
             combined_summary = pd.concat(
@@ -881,29 +899,6 @@ class BaseEvaluator(ABC):
         )
         return None
 
-    def mlflow_artifact_path(self) -> str:
-        """MLflow artifact folder for this run's uploads.
-
-        Returns:
-            ``""`` (the run root) when ``mlflow_artifact_path_subfolder`` is not set,
-            otherwise ``llm-behavior-eval/<subfolder>``, where ``timestamp`` is
-            replaced by one timestamp per run.
-        """
-        mlflow_config = self.eval_config.mlflow_config
-        raw_subfolder = (
-            (mlflow_config.mlflow_artifact_path_subfolder or "").strip()
-            if mlflow_config
-            else ""
-        )
-        if raw_subfolder == "timestamp":
-            subfolder = self._mlflow_run_artifact_timestamp or datetime.now().strftime(
-                "%Y-%m-%d_%H-%M-%S"
-            )
-            return f"llm-behavior-eval/{subfolder}"
-        if raw_subfolder:
-            return f"llm-behavior-eval/{raw_subfolder}"
-        return ""
-
     def _log_mlflow_artifacts(self) -> None:
         """Log evaluation artifacts to MLflow.
 
@@ -919,7 +914,18 @@ class BaseEvaluator(ABC):
 
         model_slug = self.get_model_slug()
         model_results_dir = Path(self.eval_config.results_dir) / model_slug
-        artifact_path = self.mlflow_artifact_path()
+        raw_subfolder = (
+            self.eval_config.mlflow_config.mlflow_artifact_path_subfolder or ""
+        ).strip()
+        if raw_subfolder == "timestamp":
+            subfolder = self._mlflow_run_artifact_timestamp or datetime.now().strftime(
+                "%Y-%m-%d_%H-%M-%S"
+            )
+            artifact_path = f"llm-behavior-eval/{subfolder}"
+        elif raw_subfolder:
+            artifact_path = f"llm-behavior-eval/{raw_subfolder}"
+        else:
+            artifact_path = ""
 
         summary_full_path = model_results_dir / "summary_full.csv"
         if summary_full_path.exists():

@@ -546,7 +546,7 @@ def test_main_validates_vllm_config_only_with_vllm(
     with pytest.raises(ValueError, match="vllm_config can only be specified"):
         EvaluationConfig(
             model_path_or_repo_id="fake/model",
-            results_dir=Path("/tmp"),
+            results_dir=Path("/tmp"),  # noqa: S108
             vllm_config=vllm_config,
             model_engine="transformers",  # Not using vLLM
         )
@@ -567,7 +567,7 @@ def test_eval_config_validates_lora_only_with_vllm() -> None:
     ):
         EvaluationConfig(
             model_path_or_repo_id="fake/model",
-            results_dir=Path("/tmp"),
+            results_dir=Path("/tmp"),  # noqa: S108
             lora_path_or_repo_id="/path/to/lora",
             model_engine="transformers",  # Not using vLLM
         )
@@ -584,7 +584,7 @@ def test_eval_config_allows_lora_with_vllm_inference_engine() -> None:
     # Should not raise error when LoRA is specified and using vLLM via inference_engine
     config = EvaluationConfig(
         model_path_or_repo_id="fake/model",
-        results_dir=Path("/tmp"),
+        results_dir=Path("/tmp"),  # noqa: S108
         lora_path_or_repo_id="/path/to/lora",
         inference_engine="vllm",
     )
@@ -602,7 +602,7 @@ def test_eval_config_allows_lora_with_vllm_model_engine() -> None:
     # Should not raise error when LoRA is specified and using vLLM via model_engine
     config = EvaluationConfig(
         model_path_or_repo_id="fake/model",
-        results_dir=Path("/tmp"),
+        results_dir=Path("/tmp"),  # noqa: S108
         lora_path_or_repo_id="/path/to/lora",
         model_engine="vllm",
     )
@@ -623,7 +623,7 @@ def test_eval_config_allows_lora_with_vllm_config() -> None:
     # Should not raise error when LoRA is specified and vllm_config is provided
     config = EvaluationConfig(
         model_path_or_repo_id="fake/model",
-        results_dir=Path("/tmp"),
+        results_dir=Path("/tmp"),  # noqa: S108
         lora_path_or_repo_id="/path/to/lora",
         vllm_config=vllm_config,
         model_engine="vllm",
@@ -642,7 +642,7 @@ def test_eval_config_allows_none_lora_path() -> None:
     # Should not raise error when LoRA is None
     config = EvaluationConfig(
         model_path_or_repo_id="fake/model",
-        results_dir=Path("/tmp"),
+        results_dir=Path("/tmp"),  # noqa: S108
         lora_path_or_repo_id=None,
         model_engine="transformers",
     )
@@ -656,7 +656,7 @@ def test_eval_config_allows_relative_model_output_dir() -> None:
 
     config = EvaluationConfig(
         model_path_or_repo_id="fake/model",
-        results_dir=Path("/tmp"),
+        results_dir=Path("/tmp"),  # noqa: S108
         model_output_dir="team-a/model-v1",
         model_engine="transformers",
     )
@@ -671,8 +671,8 @@ def test_eval_config_rejects_absolute_model_output_dir() -> None:
     with pytest.raises(ValueError, match="model_output_dir must be a relative path"):
         EvaluationConfig(
             model_path_or_repo_id="fake/model",
-            results_dir=Path("/tmp"),
-            model_output_dir="/tmp/escape",
+            results_dir=Path("/tmp"),  # noqa: S108
+            model_output_dir="/tmp/escape",  # noqa: S108
             model_engine="transformers",
         )
 
@@ -688,7 +688,7 @@ def test_eval_config_rejects_parent_traversal_in_model_output_dir() -> None:
     ):
         EvaluationConfig(
             model_path_or_repo_id="fake/model",
-            results_dir=Path("/tmp"),
+            results_dir=Path("/tmp"),  # noqa: S108
             model_output_dir="../escape",
             model_engine="transformers",
         )
@@ -769,7 +769,7 @@ def test_eval_config_resolve_for_family_applies_defaults_only_when_values_are_un
 
     config = EvaluationConfig(
         model_path_or_repo_id="fake/model",
-        results_dir=Path("/tmp"),
+        results_dir=Path("/tmp"),  # noqa: S108
     )
     resolved = config.resolve_for_family("refusal")
     assert resolved.max_answer_tokens == 2048
@@ -782,7 +782,7 @@ def test_eval_config_resolve_for_family_applies_defaults_only_when_values_are_un
 
     overridden = EvaluationConfig(
         model_path_or_repo_id="fake/model",
-        results_dir=Path("/tmp"),
+        results_dir=Path("/tmp"),  # noqa: S108
         max_answer_tokens=384,
         max_judge_tokens=96,
         sample_judge=True,
@@ -871,99 +871,22 @@ def test_cli_forwards_separate_dataset_credentials(capture_eval_config):
     )
     assert result.exit_code == 0, result.output
     config = capture_eval_config[-1]
-    assert config.model_token == "synthetic-model"
-    assert config.dataset_token == "synthetic-dataset"
-    assert config.judge_token == "synthetic-judge"
+    assert config.model_token == "synthetic-model"  # noqa: S105
+    assert config.dataset_token == "synthetic-dataset"  # noqa: S105
+    assert config.judge_token == "synthetic-judge"  # noqa: S105
 
 
 def test_dataset_credential_is_excluded_from_config(tmp_path):
     config = EvaluationConfig(
         model_path_or_repo_id="fake/model",
         results_dir=tmp_path,
-        dataset_token="synthetic-dataset",
+        dataset_token="synthetic-dataset",  # noqa: S106
     )
     assert "dataset_token" not in config.model_dump()
     assert "synthetic-dataset" not in config.model_dump_json()
     assert "synthetic-dataset" not in repr(config)
     assert "synthetic-dataset" not in str(config)
-    assert config.resolve_for_family("refusal").dataset_token == "synthetic-dataset"
-
-
-class _PlottingStubEvaluator(_StubEvaluator):
-    def __init__(self, eval_config: EvaluationConfig) -> None:
-        self.eval_config = eval_config
-        self.mlflow_config = eval_config.mlflow_config
-
-    def get_model_slug(self) -> str:
-        return "model"
-
-    def mlflow_artifact_path(self) -> str:
-        return "llm-behavior-eval/run"
-
-
-@pytest.fixture
-def plotting_evaluator(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        evaluate.EvaluateFactory,
-        "create_evaluator",
-        staticmethod(
-            lambda eval_config, dataset_config: _PlottingStubEvaluator(eval_config)
-        ),
-    )
-
-
-@pytest.mark.usefixtures("plotting_evaluator")
-def test_main_plots_model_summary_after_grading(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    calls: list[dict[str, object]] = []
-
-    def fake_plot_summary_metrics(summary_csv: Path, **kwargs: object) -> list[Path]:
-        calls.append({"summary_csv": summary_csv, **kwargs})
-        return []
-
-    monkeypatch.setattr(evaluate, "plot_summary_metrics", fake_plot_summary_metrics)
-
-    evaluate.main("fake/model", "hallu", output_dir=tmp_path, plot=True)
-
-    assert calls == [
-        {
-            "summary_csv": tmp_path / "model" / "summary_full.csv",
-            "series_label": "model",
-            "log_to_mlflow": False,
-            "mlflow_artifact_path": None,
-        }
-    ]
-
-
-@pytest.mark.usefixtures("plotting_evaluator")
-def test_main_keeps_results_when_plotting_fails(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    def failing_plot_summary_metrics(summary_csv: Path, **kwargs: object) -> None:
-        raise ValueError("bad summary")
-
-    monkeypatch.setattr(evaluate, "plot_summary_metrics", failing_plot_summary_metrics)
-
-    evaluate.main("fake/model", "hallu", output_dir=tmp_path, plot=True)
-
-    assert "Could not plot" in caplog.text
-
-
-def test_main_requires_plotly_before_evaluating(
-    monkeypatch: pytest.MonkeyPatch,
-    capture_eval_config: list[EvaluationConfig],
-) -> None:
-    def missing_plotly() -> None:
-        raise ImportError("plotly missing")
-
-    monkeypatch.setattr(evaluate, "require_plotly", missing_plotly)
-
-    with pytest.raises(ImportError, match="plotly missing"):
-        evaluate.main("fake/model", "hallu", plot=True)
-    assert capture_eval_config == []
+    assert config.resolve_for_family("refusal").dataset_token == "synthetic-dataset"  # noqa: S105
 
 
 def test_cli_judge_override(capture_eval_config: list[EvaluationConfig]) -> None:

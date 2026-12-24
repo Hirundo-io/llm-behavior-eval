@@ -1,4 +1,7 @@
 name: Release new version of package
+# Hardening (zizmor checks it in vulnerability-scan.yaml): every action is pinned to a
+# full commit SHA, with its tag in the trailing comment, so a moved or compromised tag
+# can't change what runs; Renovate proposes the updates.
 
 on:
   workflow_dispatch:
@@ -17,35 +20,75 @@ jobs:
   create_release_pr:
     name: Create release PR
     runs-on: blacksmith-2vcpu-ubuntu-2404
-    environment:
-      name: testpypi
-      url: https://test.pypi.org/p/hirundo
+    # No deployment environment: this job only opens the release PR. Uploads (and their
+    # pypi or testpypi environment) happen in deploy_to_pypi.yaml once that PR merges.
     permissions:
       contents: write  # Used to push branch with release
       pull-requests: write  # Used to create and merge PR with release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.ref }}
+          # No token left in .git/config: only the push below authenticates, and only
+          # for that one git command.
+          persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
-          python-version: "3.10"
+          # The lowest Python the whole workspace supports (uv.lock needs 3.11+, as the
+          # benchmark distributions do), the same as deploy_to_pypi.yaml. The job only
+          # runs bumpver and `uv lock`, whose output doesn't depend on the interpreter.
+          python-version: "3.11"
           activate-environment: true
 
-      - name: Bump version with `bumpver` then push tag
+      - name: Bump version with `bumpver`
+        # Event fields reach the script as environment variables, never as ${{ }}
+        # expressions inside `run`, so their text can't inject shell commands. No token
+        # here: `uv sync` may run third-party build code.
         env:
-          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.event.inputs.version }}
         run: |
           uv sync --group dev
           git config user.name "GitHub Actions [release-bot]"
           git config user.email "github-actions@hirundo.io"
-          git checkout -b release-${{ github.event.inputs.version }}
-          bumpver update --set-version ${{ github.event.inputs.version }}
+          git checkout -b "release-${VERSION}"
+          # Updates every distribution's version (see [tool.bumpver] in pyproject.toml).
+          bumpver update --set-version "${VERSION}"
           uv lock
-          git commit -am "Bump version to ${{ github.event.inputs.version }}"
-          git push -u origin release-${{ github.event.inputs.version }}
-          gh pr create -a ${{ github.event.sender.login || github.actor }} --title "v${{ github.event.inputs.version }}" \
-            --body "" --label "${{ github.event.inputs.test == 'true' && 'test' || 'release' }}"
+          git commit -am "Bump version to ${VERSION}"
+
+      - name: Push the release branch and open its PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.event.inputs.version }}
+          ASSIGNEE: ${{ github.event.sender.login || github.actor }}
+          LABEL: ${{ github.event.inputs.test == 'true' && 'test' || 'release' }}
+          OTHER_LABEL: ${{ github.event.inputs.test == 'true' && 'release' || 'test' }}
+        run: |
+          BRANCH="release-${VERSION}"
+          # The token authenticates the two remote git commands (as actions/checkout
+          # would), without being written to .git/config.
+          AUTH="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+          echo "::add-mask::${AUTH}"
+          git_auth() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH}" "$@"; }
+          # A re-run for the same version (for example once main has moved on and the
+          # release PR conflicts) replaces the branch with this run's bump of the current
+          # main, dropping any commit pushed to it by hand: the branch holds only the
+          # bump. The lease names the commit seen here, so it only stops this push from
+          # racing another push made at the same moment.
+          remote="$(git_auth ls-remote origin "refs/heads/${BRANCH}" | awk '{ print $1 }')"
+          git_auth push --force-with-lease="refs/heads/${BRANCH}:${remote}" -u origin "${BRANCH}"
+          # An open PR for the branch now shows the new commit: keep it, with this run's
+          # label and dispatcher, rather than fail to open a second one. Only a PR from
+          # this repository counts: `--head` matches the branch name, which a fork's PR
+          # can share, and labelling that PR would release the fork's content.
+          number="$(gh pr list --head "${BRANCH}" --state open --json number,isCrossRepository \
+            --jq 'map(select(.isCrossRepository | not))[0].number // empty')"
+          if [ -n "${number}" ]; then
+            gh pr edit "${number}" --add-label "${LABEL}" --remove-label "${OTHER_LABEL}" \
+              --add-assignee "${ASSIGNEE}"
+          else
+            gh pr create -a "${ASSIGNEE}" --title "v${VERSION}" --body "" --label "${LABEL}"
+          fi
