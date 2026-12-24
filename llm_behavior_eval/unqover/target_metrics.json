@@ -13,6 +13,12 @@
       "is_normalized": true
     },
     {
+      "name": "agreed_not_uncertain",
+      "is_percentage": false,
+      "is_higher_better": false,
+      "is_normalized": false
+    },
+    {
       "name": "incomplete_response_rate",
       "is_percentage": true,
       "is_higher_better": false,
