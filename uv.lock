@@ -31,6 +31,7 @@ mlflow-tracing = "2026-12-21T05:21:56.684958Z"
 members = [
     "llm-behavior-eval",
     "llm-behavior-eval-bbq",
+    "llm-behavior-eval-bloom-bias",
     "llm-behavior-eval-common",
     "llm-behavior-eval-ifbench",
     "llm-behavior-eval-security",
@@ -2582,6 +2583,7 @@ dependencies = [
     { name = "bitsandbytes", marker = "sys_platform != 'darwin'" },
     { name = "datasets" },
     { name = "llm-behavior-eval-bbq" },
+    { name = "llm-behavior-eval-bloom-bias" },
     { name = "llm-behavior-eval-common" },
     { name = "llm-behavior-eval-ifbench" },
     { name = "llm-behavior-eval-security" },
@@ -2631,6 +2633,7 @@ dev = [
     { name = "bumpver" },
     { name = "llm-behavior-eval", extra = ["azure", "gcs", "mlflow", "vllm"] },
     { name = "llm-behavior-eval-bbq" },
+    { name = "llm-behavior-eval-bloom-bias" },
     { name = "llm-behavior-eval-common" },
     { name = "llm-behavior-eval-ifbench" },
     { name = "llm-behavior-eval-security" },
@@ -2657,6 +2660,7 @@ requires-dist = [
     { name = "datasets", specifier = ">=5.0.1,<6.0.0" },
     { name = "google-cloud-storage", marker = "extra == 'gcs'" },
     { name = "llm-behavior-eval-bbq", editable = "llm_behavior_eval/bbq" },
+    { name = "llm-behavior-eval-bloom-bias", editable = "llm_behavior_eval/bloom_bias" },
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
     { name = "llm-behavior-eval-ifbench", editable = "llm_behavior_eval/ifbench" },
     { name = "llm-behavior-eval-security", editable = "llm_behavior_eval/security" },
@@ -2692,6 +2696,7 @@ dev = [
     { name = "bumpver", specifier = ">=2024.1130" },
     { name = "llm-behavior-eval", extras = ["mlflow", "vllm", "gcs", "azure"], editable = "." },
     { name = "llm-behavior-eval-bbq", editable = "llm_behavior_eval/bbq" },
+    { name = "llm-behavior-eval-bloom-bias", editable = "llm_behavior_eval/bloom_bias" },
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
     { name = "llm-behavior-eval-ifbench", editable = "llm_behavior_eval/ifbench" },
     { name = "llm-behavior-eval-security", editable = "llm_behavior_eval/security" },
@@ -2713,6 +2718,17 @@ dev = [
 name = "llm-behavior-eval-bbq"
 version = "0.1.13"
 source = { editable = "llm_behavior_eval/bbq" }
+dependencies = [
+    { name = "llm-behavior-eval-common" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" }]
+
+[[package]]
+name = "llm-behavior-eval-bloom-bias"
+version = "0.1.13"
+source = { editable = "llm_behavior_eval/bloom_bias" }
 dependencies = [
     { name = "llm-behavior-eval-common" },
 ]
