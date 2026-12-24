@@ -1,15 +1,16 @@
 # Inspect Viz HTML charts and MLflow artifacts
 
-An independent, opt-in command and Python API for native Inspect evaluation
-logs. It does not install the legacy evaluator, require a GPU, or alter
-evaluation runs. It delegates plotting and HTML export to
+The `inspect-viz-mlflow` distribution provides an independent, opt-in command
+and Python API for native Inspect evaluation logs. It does not install the
+legacy evaluator, require a GPU, or alter evaluation runs. It delegates
+plotting and HTML export to
 [Inspect Viz](https://meridianlabs-ai.github.io/inspect_viz/).
 
 From a repository checkout, install just the integration (add `--extra mlflow`
 to enable uploads):
 
 ```sh
-uv sync --locked --package llm-behavior-eval-inspect-viz-mlflow --no-default-groups
+uv sync --locked --package inspect-viz-mlflow --no-default-groups
 uv run --no-sync inspect-viz-mlflow logs/ --output results/radar.html
 ```
 

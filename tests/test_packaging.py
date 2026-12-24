@@ -55,10 +55,11 @@ def ids(distribution: Distribution) -> str:
 
 
 def workspace_requirements(distribution: Distribution) -> list[Requirement]:
+    member_names = {normalize(member.name) for member in members()}
     return [
         Requirement(text)
         for text in distribution.requirements
-        if requirement_name(text).startswith("llm-behavior-eval-")
+        if requirement_name(text) in member_names
     ]
 
 
@@ -101,7 +102,10 @@ def test_lock_python_versions(python_version: str, is_locked: bool) -> None:
 @pytest.mark.parametrize("distribution", NATIVE, ids=ids)
 def test_native_distribution_metadata(distribution: Distribution) -> None:
     project = distribution.pyproject["project"]
-    assert distribution.name.startswith("llm-behavior-eval-")
+    if distribution.relative == f"{NAMESPACE}/inspect_viz_mlflow":
+        assert distribution.name == "inspect-viz-mlflow"
+    else:
+        assert distribution.name.startswith("llm-behavior-eval-")
     # Each workspace member's directory is inside the legacy package.
     assert distribution.path == EXAMPLE or (
         distribution.path.is_relative_to(ROOT / NAMESPACE)

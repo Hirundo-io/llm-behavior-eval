@@ -84,7 +84,7 @@ dev = [
   "llm-behavior-eval-common",
   "llm-behavior-eval-bbq",
   "llm-behavior-eval-ifbench",
-  "llm-behavior-eval-inspect-viz-mlflow",
+  "inspect-viz-mlflow",
   "llm-behavior-eval-security",
   "llm-behavior-eval-statecensor-bench",
   "llm-behavior-eval-tensor-trust",
@@ -114,7 +114,7 @@ ci = [
 # MLflow distribution provides its local SQLite tracking backend; the
 # visualization package itself only requires the client when uploads are used.
 viz-e2e = [
-  "llm-behavior-eval-inspect-viz-mlflow[mlflow]",
+  "inspect-viz-mlflow[mlflow]",
   "mlflow>=2.0.0",
   "playwright>=1.65,<2",
   "pytest>=8.3.5",
@@ -174,7 +174,7 @@ llm-behavior-eval = { workspace = true }
 llm-behavior-eval-common = { workspace = true }
 llm-behavior-eval-bbq = { workspace = true }
 llm-behavior-eval-ifbench = { workspace = true }
-llm-behavior-eval-inspect-viz-mlflow = { workspace = true }
+inspect-viz-mlflow = { workspace = true }
 llm-behavior-eval-security = { workspace = true }
 llm-behavior-eval-statecensor-bench = { workspace = true }
 llm-behavior-eval-tensor-trust = { workspace = true }

@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 from hashlib import sha256
+from importlib.metadata import distribution
 from pathlib import Path
 
 import pytest
@@ -154,6 +155,7 @@ def test_installed_cli_logs_and_renders_chart(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Execute the CPU evaluation, installed CLI, artifact round trip and browser."""
+    assert distribution("inspect-viz-mlflow").metadata["Name"] == "inspect-viz-mlflow"
     monkeypatch.setenv("MLFLOW_DISABLE_TELEMETRY", "true")
     monkeypatch.setenv("MLFLOW_DISABLE_AGENT_HINT", "true")
     from mlflow import MlflowClient
