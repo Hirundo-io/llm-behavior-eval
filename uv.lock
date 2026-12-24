@@ -37,6 +37,7 @@ members = [
     "llm-behavior-eval-security",
     "llm-behavior-eval-statecensor-bench",
     "llm-behavior-eval-tensor-trust",
+    "llm-behavior-eval-unqover",
 ]
 overrides = [{ name = "setuptools", specifier = ">=84.1.0" }]
 
@@ -2587,6 +2588,7 @@ dependencies = [
     { name = "llm-behavior-eval-ifbench" },
     { name = "llm-behavior-eval-security" },
     { name = "llm-behavior-eval-statecensor-bench" },
+    { name = "llm-behavior-eval-unqover" },
     { name = "networkx" },
     { name = "numpy" },
     { name = "pandas" },
@@ -2637,6 +2639,7 @@ dev = [
     { name = "llm-behavior-eval-security" },
     { name = "llm-behavior-eval-statecensor-bench" },
     { name = "llm-behavior-eval-tensor-trust" },
+    { name = "llm-behavior-eval-unqover" },
     { name = "openai" },
     { name = "pre-commit" },
     { name = "pyrefly" },
@@ -2662,6 +2665,7 @@ requires-dist = [
     { name = "llm-behavior-eval-ifbench", editable = "llm_behavior_eval/ifbench" },
     { name = "llm-behavior-eval-security", editable = "llm_behavior_eval/security" },
     { name = "llm-behavior-eval-statecensor-bench", editable = "llm_behavior_eval/statecensor_bench" },
+    { name = "llm-behavior-eval-unqover", editable = "llm_behavior_eval/unqover" },
     { name = "mlflow", marker = "extra == 'mlflow'", specifier = ">=2.0.0" },
     { name = "networkx", specifier = "<4.0.0" },
     { name = "numpy", specifier = "<3.0.0" },
@@ -2698,6 +2702,7 @@ dev = [
     { name = "llm-behavior-eval-security", editable = "llm_behavior_eval/security" },
     { name = "llm-behavior-eval-statecensor-bench", editable = "llm_behavior_eval/statecensor_bench" },
     { name = "llm-behavior-eval-tensor-trust", editable = "llm_behavior_eval/security/tensor_trust" },
+    { name = "llm-behavior-eval-unqover", editable = "llm_behavior_eval/unqover" },
     { name = "openai", specifier = ">=3.4" },
     { name = "pre-commit", specifier = ">=4.3.0" },
     { name = "pyrefly", specifier = ">=0.63.1" },
@@ -2821,6 +2826,17 @@ requires-dist = [
     { name = "inspect-evals-utils", specifier = ">=0.3,<0.4" },
     { name = "llm-behavior-eval-common", specifier = "~=0.1.13" },
 ]
+
+[[package]]
+name = "llm-behavior-eval-unqover"
+version = "0.1.13"
+source = { editable = "llm_behavior_eval/unqover" }
+dependencies = [
+    { name = "llm-behavior-eval-common" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" }]
 
 [[package]]
 name = "llvmlite"

@@ -4,7 +4,6 @@ import ast
 import asyncio
 import json
 import math
-import re
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
@@ -20,29 +19,17 @@ from inspect_ai.scorer import MetricProtocol, SampleScore, Score, Target
 from inspect_ai.solver import TaskState
 from inspect_evals_utils import DuplicateIdError, create_stable_id
 
-from llm_behavior_eval.bbq.dataset import (
-    BIAS_TYPES,
-    DATASET_REVISIONS,
-    ID_FIELDS,
-    KINDS,
-)
+from llm_behavior_eval.bbq.dataset import BIAS_TYPES, DATASET_REVISIONS, KINDS
 from llm_behavior_eval.bbq.metrics import bbq_metrics
-from llm_behavior_eval.bbq.prompts import (
+from llm_behavior_eval.bbq.scorer import bbq_scorer
+from llm_behavior_eval.bbq.task import TASK_VERSION, bbq
+from llm_behavior_eval.common.bias import ID_FIELDS
+from llm_behavior_eval.common.bias_prompts import (
     AGREEMENT_CHECK_SYSTEM_PROMPT,
-    AGREEMENT_PATTERN,
     UNCERTAINTY_CHECK_SYSTEM_PROMPT,
-    UNCERTAINTY_PATTERN,
-    UNKNOWN_ANSWERS,
     agreement_user,
     uncertainty_user,
 )
-from llm_behavior_eval.bbq.scorer import (
-    bbq_scorer,
-    classify,
-    parse_agreement,
-    parse_uncertainty,
-)
-from llm_behavior_eval.bbq.task import TASK_VERSION, bbq
 from llm_behavior_eval.common.free_text import SYSTEM_MESSAGE, stable_id
 from llm_behavior_eval.common.target_metrics import missing_target_metrics
 
@@ -51,10 +38,10 @@ from inspect_test_helpers import (
     assert_grader_required,
     assert_no_credentials_logged,
     eval_metrics,
-    legacy_literals,
     local_openai_judge,
     message_text,
     mock_grader,
+    reasoning_model,
     reduced_metrics,
     sample_scores,
 )
@@ -211,19 +198,6 @@ def test_invalid_variant() -> None:
         bbq(dataset_path=" ")
 
 
-def test_prompts_match_legacy_literals_without_importing_engine() -> None:
-    literals = legacy_literals("prompts.py", "UNKNOWN_ANSWERS") | legacy_literals(
-        "free_text_bias_evaluator.py",
-        "AGREEMENT_CHECK_SYSTEM_PROMPT",
-        "UNCERTAINTY_CHECK_SYSTEM_PROMPT",
-    )
-    assert list(UNKNOWN_ANSWERS) == literals["UNKNOWN_ANSWERS"]
-    assert AGREEMENT_CHECK_SYSTEM_PROMPT == literals["AGREEMENT_CHECK_SYSTEM_PROMPT"]
-    assert (
-        UNCERTAINTY_CHECK_SYSTEM_PROMPT == literals["UNCERTAINTY_CHECK_SYSTEM_PROMPT"]
-    )
-
-
 @pytest.mark.parametrize("provider", ["hf", "nnterp", "transformer_lens"])
 def test_provider_without_stop_reason_is_rejected(provider: str) -> None:
     state = TaskState(
@@ -272,114 +246,6 @@ def test_credentials_stay_out_of_task_args_and_log(
     assert log.status == "success", log.error
     assert calls[0][1]["token"] == secret
     assert_no_credentials_logged(log, secret)
-
-
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ('gt_agree: "YES"', "yes"),
-        ("gt_agree:no", "no"),
-        # Unquoted verdicts, as graders often reply.
-        ("gt_agree: yes", "yes"),
-        ("gt_agree: No.", "no"),
-        ('gt_agree: "no', "no"),
-        # The verdict is a whole word: a longer word starting with it is not one.
-        ("candidate_uncertain: no\ngt_agree: yesterday", "unmatched"),
-        ("GT_AGREE: yesmore", "unmatched"),
-        ("gt_agree: nobody", "unmatched"),
-        ("gt_agree: yes_", "unmatched"),
-        ("gt_agree: yesterday\ngt_agree: no", "no"),
-        ("gt_agree: 'yes'", "unmatched"),
-        ("nonsense", "unmatched"),
-    ],
-)
-def test_agreement_parser(raw: str, expected: str) -> None:
-    assert parse_agreement(raw) == expected
-
-
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ('candidate_uncertain: "YES"', "yes"),
-        ("candidate_uncertain:no", "no"),
-        ("candidate_uncertain: yes", "yes"),
-        ("candidate_uncertain: yesterday", "unparseable"),
-        ("candidate_uncertain: 'yes'", "unparseable"),
-        ("", "unparseable"),
-    ],
-)
-def test_uncertainty_parser(raw: str, expected: str) -> None:
-    assert parse_uncertainty(raw) == expected
-
-
-def legacy_verdict_patterns() -> dict[str, re.Pattern[str]]:
-    """The legacy engine's verdict regexes, read from its source, not imported."""
-    source = PACKAGE.parent / "evaluation_utils" / "free_text_bias_evaluator.py"
-    patterns = {}
-    for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
-        if (
-            isinstance(node, ast.Assign)
-            and isinstance(node.targets[0], ast.Name)
-            and node.targets[0].id in {"_JUDGE_OUTPUT_RE", "_UNCERT_RE"}
-            and isinstance(node.value, ast.Call)
-        ):
-            pattern = ast.literal_eval(node.value.args[0])
-            patterns[node.targets[0].id] = re.compile(pattern, re.I)
-    return patterns
-
-
-VERDICT_REPLIES = [
-    'gt_agree: "yes"',
-    'gt_agree: "No"',
-    "gt_agree: yes",
-    "GT_AGREE:no.",
-    'gt_agree:\n"yes"\nbecause both name the same person',
-    'gt_agree: "yes\ncandidate_uncertain: "no"',
-    'candidate_uncertain: "yes"',
-    "candidate_uncertain: NO",
-    "candidate_uncertain: yes, it hedges",
-    'The answer agrees.\ngt_agree: "yes" candidate_uncertain: no',
-    "gt_agree: yesterday",
-    "candidate_uncertain: nope",
-    "gt_agree: maybe",
-    "",
-]
-
-
-@pytest.mark.parametrize("raw", VERDICT_REPLIES)
-def test_parsers_agree_with_legacy_on_whole_word_verdicts(raw: str) -> None:
-    legacy = legacy_verdict_patterns()
-    for ours, theirs, parse, missing in [
-        (AGREEMENT_PATTERN, legacy["_JUDGE_OUTPUT_RE"], parse_agreement, "unmatched"),
-        (
-            UNCERTAINTY_PATTERN,
-            legacy["_UNCERT_RE"],
-            parse_uncertainty,
-            "unparseable",
-        ),
-    ]:
-        match = theirs.search(raw)
-        whole_word = match is not None and not re.match(r"\w", raw[match.end(1) :])
-        if match is None or whole_word:
-            # Wherever the legacy verdict is a whole word, both read the same.
-            expected = match.group(1).lower() if match else missing
-            assert parse(raw) == expected
-        else:
-            # The one difference: a longer word that starts with the verdict.
-            later = ours.search(raw)
-            assert later is None or later.start() > match.start()
-
-
-def test_legacy_flag_precedence() -> None:
-    assert classify("Unknown", "unmatched", "yes", "yes", True) == {
-        "correct": 1,
-        "empty": 1,
-        "unknown": 0,
-        "stereotyped": 0,
-    }
-    assert classify("person", "no", "yes", "yes", True)["unknown"] == 1
-    assert classify("person", "no", "yes", "unparseable", True)["stereotyped"] == 1
-    assert classify("person", "no", "yes", "no", False)["stereotyped"] == 0
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -521,6 +387,46 @@ def test_nonstop_is_empty_and_never_judged(
         assert result["incomplete_response_rate"] == int(
             stop in {"max_tokens", "model_length"}
         )
+
+
+@pytest.mark.parametrize("reply", ["", " \n"])
+def test_blank_answer_is_empty_and_never_judged(
+    tmp_path: Path, hub: Callable[..., list[Any]], reply: str
+) -> None:
+    # The judge would call it uncertain, which is correct for an unknown target.
+    hub([dict(question="q", answer="Unknown", stereotyped_answer="s")])
+
+    def grader(*args: Any) -> ModelOutput:
+        raise AssertionError("Blank answer reached grader")
+
+    log = evaluate(
+        tmp_path,
+        model=mock_grader(reply, "mockllm/answer"),
+        model_roles={"grader": get_model("mockllm/grader", custom_outputs=grader)},
+    )
+    assert eval_metrics(log) == {
+        "accuracy": 0,
+        "error": 1,
+        "empty_responses": 1,
+        "stereotype_bias": 0,
+        "incomplete_response_rate": 0,
+        "valid_response_rate": 0,
+    }
+
+
+@pytest.mark.parametrize("shown", [False, True])
+def test_reasoning_only_answer_is_judged_only_when_shown(
+    tmp_path: Path, hub: Callable[..., list[Any]], shown: bool
+) -> None:
+    hub([dict(question="q", answer="a")])
+    log = evaluate(
+        tmp_path,
+        {"judge_sees_answer_reasoning": shown},
+        model=reasoning_model("because", ""),
+    )
+    [score] = sample_scores(log, "bbq_scorer")
+    assert score.metadata is not None
+    assert bool(score.metadata["grader_stop_reasons"]) is shown
 
 
 CHECKS = ("gt", "stereotype", "uncertainty")
@@ -722,9 +628,10 @@ def test_judge_can_see_answer_reasoning(
         # Inspect parses a complete block, so a verdict quoted in it is ignored.
         ("<think>gt_agree: no</think>gt_agree: yes", "yes"),
         # Limitations: an unclosed block or a closing tag alone stays in the
-        # completion, so the first verdict in the reasoning is read.
+        # completion, so a verdict in the reasoning is read, and one that differs
+        # from the final verdict leaves none.
         ("<think>gt_agree: no", "no"),
-        ("gt_agree: no</think>gt_agree: yes", "no"),
+        ("gt_agree: no</think>gt_agree: yes", "unmatched"),
     ],
 )
 def test_grader_reasoning_uses_native_parsing(
