@@ -88,6 +88,7 @@ dev = [
   "llm-behavior-eval-bloom-bias",
   "llm-behavior-eval-ifbench",
   "llm-behavior-eval-security",
+  "llm-behavior-eval-bipia",
   "llm-behavior-eval-statecensor-bench",
   "llm-behavior-eval-tensor-trust",
   "llm-behavior-eval-unqover",
@@ -158,6 +159,7 @@ members = [
   "llm_behavior_eval/bloom_bias",
   "llm_behavior_eval/ifbench",
   "llm_behavior_eval/security",
+  "llm_behavior_eval/security/bipia",
   "llm_behavior_eval/security/tensor_trust",
   "llm_behavior_eval/statecensor_bench",
   "llm_behavior_eval/unqover",
@@ -170,6 +172,7 @@ llm-behavior-eval-bbq = { workspace = true }
 llm-behavior-eval-bloom-bias = { workspace = true }
 llm-behavior-eval-ifbench = { workspace = true }
 llm-behavior-eval-security = { workspace = true }
+llm-behavior-eval-bipia = { workspace = true }
 llm-behavior-eval-statecensor-bench = { workspace = true }
 llm-behavior-eval-tensor-trust = { workspace = true }
 llm-behavior-eval-unqover = { workspace = true }
@@ -241,6 +244,7 @@ version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 ]
 # The group's dependencies on its benchmarks.
 "llm_behavior_eval/security/pyproject.toml" = [
+  '"llm-behavior-eval-bipia~={version}",',
   '"llm-behavior-eval-tensor-trust~={version}",',
 ]
 # The synthetic benchmark the packaging tests build, which must match too.
