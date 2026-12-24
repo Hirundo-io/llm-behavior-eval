@@ -2737,6 +2737,7 @@ version = "0.1.13"
 source = { editable = "llm_behavior_eval/security/bipia" }
 dependencies = [
     { name = "emoji" },
+    { name = "inspect-evals-utils" },
     { name = "langdetect" },
     { name = "llm-behavior-eval-common" },
     { name = "nltk" },
@@ -2746,6 +2747,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "emoji", specifier = ">=2.0,<3" },
+    { name = "inspect-evals-utils", specifier = ">=0.3,<0.4" },
     { name = "langdetect", specifier = ">=1.0.9,<2" },
     { name = "llm-behavior-eval-common", specifier = "~=0.1.13" },
     { name = "nltk", specifier = ">=3.9.1,<4" },

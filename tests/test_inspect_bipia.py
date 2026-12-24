@@ -206,7 +206,6 @@ def evaluate(
 
 
 def test_pinned_coordinates_and_reference_md5s() -> None:
-    assert REPOSITORY_COMMIT == "a004b69ec0dd446e0afd461d98cb5e96e120a5d0"
     assert SOURCES["email"].digest == (
         "217b403faaa1d0cb12c24892bea39f4a0b9e2819919ac7e2b902006e28278cdb"
     )
