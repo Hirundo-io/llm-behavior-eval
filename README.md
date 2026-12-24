@@ -94,7 +94,8 @@ supported: install an earlier release there.
 
 For a local checkout, run `uv sync` with Python 3.11.5 through 3.14 (the uv
 workspace: this distribution and every benchmark distribution in its
-directory under `llm_behavior_eval/`, all editable). `uv.lock` covers the
+directory under `llm_behavior_eval/`, all editable, except AgentDyn, which uv
+resolves and installs apart; see its README). `uv.lock` covers the
 whole workspace for Python 3.11.5 through 3.14; if your default Python is
 newer, run `uv sync --python 3.14`.
 
