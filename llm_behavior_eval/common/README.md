@@ -222,7 +222,9 @@ unscored and out of every metric below. `grader_stop_reasons` is keyed `gt`,
 
 Only normally stopped answers are judged. Other stop reasons are empty,
 incorrect outcomes; this is the legacy scoring policy, not a placeholder for an
-excluded observation. Unmatched GT verdicts similarly count as empty;
+excluded observation. So is a blank answer, one with no text for the judge to
+read. The legacy engine judged it, and the judge's uncertainty check could make
+it correct for an unknown target. Unmatched GT verdicts similarly count as empty;
 uncertainty can still make an unknown-target answer correct. These denominators
 are the legacy engine's, kept on purpose.
 

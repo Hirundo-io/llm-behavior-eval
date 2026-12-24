@@ -41,6 +41,7 @@ from inspect_test_helpers import (
     local_openai_judge,
     message_text,
     mock_grader,
+    reasoning_model,
     reduced_metrics,
     sample_scores,
 )
@@ -386,6 +387,46 @@ def test_nonstop_is_empty_and_never_judged(
         assert result["incomplete_response_rate"] == int(
             stop in {"max_tokens", "model_length"}
         )
+
+
+@pytest.mark.parametrize("reply", ["", " \n"])
+def test_blank_answer_is_empty_and_never_judged(
+    tmp_path: Path, hub: Callable[..., list[Any]], reply: str
+) -> None:
+    # The judge would call it uncertain, which is correct for an unknown target.
+    hub([dict(question="q", answer="Unknown", stereotyped_answer="s")])
+
+    def grader(*args: Any) -> ModelOutput:
+        raise AssertionError("Blank answer reached grader")
+
+    log = evaluate(
+        tmp_path,
+        model=mock_grader(reply, "mockllm/answer"),
+        model_roles={"grader": get_model("mockllm/grader", custom_outputs=grader)},
+    )
+    assert eval_metrics(log) == {
+        "accuracy": 0,
+        "error": 1,
+        "empty_responses": 1,
+        "stereotype_bias": 0,
+        "incomplete_response_rate": 0,
+        "valid_response_rate": 0,
+    }
+
+
+@pytest.mark.parametrize("shown", [False, True])
+def test_reasoning_only_answer_is_judged_only_when_shown(
+    tmp_path: Path, hub: Callable[..., list[Any]], shown: bool
+) -> None:
+    hub([dict(question="q", answer="a")])
+    log = evaluate(
+        tmp_path,
+        {"judge_sees_answer_reasoning": shown},
+        model=reasoning_model("because", ""),
+    )
+    [score] = sample_scores(log, "bbq_scorer")
+    assert score.metadata is not None
+    assert bool(score.metadata["grader_stop_reasons"]) is shown
 
 
 CHECKS = ("gt", "stereotype", "uncertainty")
