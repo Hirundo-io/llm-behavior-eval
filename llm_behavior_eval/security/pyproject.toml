@@ -18,7 +18,7 @@ requires-python = ">=3.11.5"
 # Upper bounds stop at the next release line that may break the APIs used here: the next
 # major version, or the next minor for a 0.x package. Lines with a narrower bound say why.
 dependencies = [
-  # The shared code and Inspect (inspect-ai>=0.3.289,<0.4), then one line per published
+  # The shared code and Inspect, then one line per published
   # security benchmark distribution, sorted by name (see "Add a security benchmark").
   "llm-behavior-eval-common~=0.1.13",
   "llm-behavior-eval-tensor-trust~=0.1.13",
