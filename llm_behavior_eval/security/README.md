@@ -33,7 +33,7 @@ wheel and sdist hold no module and none of its benchmarks' files.
 
 | Benchmark | Directory and package (`llm_behavior_eval/security/`, `llm_behavior_eval.security.`) | Distribution | License | In this distribution | Status |
 | --- | --- | --- | --- | --- | --- |
-| Tensor Trust | `tensor_trust` | `llm-behavior-eval-tensor-trust` | MIT | yes | in review |
+| Tensor Trust | `tensor_trust` | `llm-behavior-eval-tensor-trust` | MIT | yes | merged |
 | SEP | `sep` | `llm-behavior-eval-sep` | MIT | yes | in review |
 | LLMail-Inject | `llmail_inject` | `llm-behavior-eval-llmail-inject` | MIT | yes | in review |
 | BIPIA | `bipia` | `llm-behavior-eval-bipia` | MIT | yes | in review |
