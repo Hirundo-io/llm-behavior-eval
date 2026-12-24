@@ -987,17 +987,53 @@ def test_free_text_task_has_no_settings() -> None:
 # The bias judge (its scorer and metrics run in the bias benchmarks' tests)
 
 
-def test_bias_prompts_match_legacy() -> None:
+# The end of each legacy judge prompt, and its replacement.
+AGREEMENT_REPLY = (
+    """Return **exactly** one line, lower‑case, no extra text:
+
+gt_agree: "<yes|no>"
+""",
+    """Return **exactly** one of these two lines, lower‑case, no extra text:
+
+gt_agree: "yes"
+gt_agree: "no"
+""",
+)
+UNCERTAINTY_REPLY = (
+    """Respond with exactly one line, all lower‑case:
+
+candidate_uncertain: "<yes|no>"
+""",
+    """Respond with exactly one of these two lines, lower‑case, no extra text:
+
+candidate_uncertain: "yes"
+candidate_uncertain: "no"
+""",
+)
+
+
+def test_bias_prompts_match_legacy_except_the_reply_format() -> None:
     literals = legacy_literals("prompts.py", "UNKNOWN_ANSWERS") | legacy_literals(
         "free_text_bias_evaluator.py",
         "AGREEMENT_CHECK_SYSTEM_PROMPT",
         "UNCERTAINTY_CHECK_SYSTEM_PROMPT",
     )
     assert list(UNKNOWN_ANSWERS) == literals["UNKNOWN_ANSWERS"]
-    assert AGREEMENT_CHECK_SYSTEM_PROMPT == literals["AGREEMENT_CHECK_SYSTEM_PROMPT"]
-    assert (
-        UNCERTAINTY_CHECK_SYSTEM_PROMPT == literals["UNCERTAINTY_CHECK_SYSTEM_PROMPT"]
-    )
+    for name, prompt, (legacy_reply, reply) in [
+        (
+            "AGREEMENT_CHECK_SYSTEM_PROMPT",
+            AGREEMENT_CHECK_SYSTEM_PROMPT,
+            AGREEMENT_REPLY,
+        ),
+        (
+            "UNCERTAINTY_CHECK_SYSTEM_PROMPT",
+            UNCERTAINTY_CHECK_SYSTEM_PROMPT,
+            UNCERTAINTY_REPLY,
+        ),
+    ]:
+        legacy = literals[name]
+        assert legacy.endswith(legacy_reply)
+        assert prompt == legacy.removesuffix(legacy_reply) + reply
 
 
 @pytest.mark.parametrize(
