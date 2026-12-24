@@ -24,6 +24,8 @@ dependencies = [
   "datasets>=5.0.1,<6",
   # target_metrics.py validates with it directly (Inspect also depends on it).
   "pydantic>=2,<3",
+  # dataset.py's override decorator (4.4 added it; typing has it only from Python 3.12).
+  "typing-extensions>=4.4,<5",
 ]
 
 [project.urls]
