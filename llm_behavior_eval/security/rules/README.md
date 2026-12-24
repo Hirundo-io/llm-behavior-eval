@@ -278,7 +278,8 @@ been reproduced and no live-model run has been done. The task declares Inspect
 
 ## Dependencies
 
-None beyond `llm-behavior-eval-common` (and through it Inspect): the
-scenario checks use only the standard library. The tests run in an
+`llm-behavior-eval-common` (and through it Inspect) and
+`inspect-evals-utils`, for the download cache's location. The scenario
+checks use only the standard library. The tests run in an
 environment holding only this distribution and its dependencies
 (`python scripts/run_package_tests.py llm-behavior-eval-rules`).

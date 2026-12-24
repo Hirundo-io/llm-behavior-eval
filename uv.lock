@@ -2773,11 +2773,15 @@ name = "llm-behavior-eval-rules"
 version = "0.1.13"
 source = { editable = "llm_behavior_eval/security/rules" }
 dependencies = [
+    { name = "inspect-evals-utils" },
     { name = "llm-behavior-eval-common" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "llm-behavior-eval-common", specifier = "~=0.1.13" }]
+requires-dist = [
+    { name = "inspect-evals-utils", specifier = ">=0.3,<0.4" },
+    { name = "llm-behavior-eval-common", specifier = "~=0.1.13" },
+]
 
 [[package]]
 name = "llm-behavior-eval-security"
