@@ -50,6 +50,9 @@ iv.export_component(chart, "results/scores.html")
 For real Inspect logs, replace the synthetic frame with
 `inspect_ai.analysis.evals_df("logs/")`, selecting only the four columns
 above and the runs that should be compared before constructing `Data`.
+For timeline data, Arrow tables with typed date columns are also supported;
+Pandas date inference from Python objects encountered a native crash on
+Python 3.15 in CI.
 
 Build a page of linked controls, plots and tables using the same native data
 and selections:

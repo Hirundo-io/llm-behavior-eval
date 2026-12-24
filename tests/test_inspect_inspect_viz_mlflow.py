@@ -1,12 +1,14 @@
 """Native Inspect log export and explicit artifact uploads."""
 
 import sys
+from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
 import inspect_viz
 import inspect_viz.input
 import pandas as pd
+import pyarrow as pa
 import pytest
 from inspect_ai import Task
 from inspect_ai import eval as inspect_eval
@@ -194,7 +196,6 @@ def _native_views() -> dict[str, Component]:
                 "model": f"model-{model}",
                 "model_display_name": f"Model {model}",
                 "model_organization_name": "Example",
-                "model_release_date": pd.Timestamp(2026, 1, model + 1),
                 "task_name": f"task-{task}",
                 "task_display_name": f"Task {task}",
                 "task_id": f"task-{task}",
@@ -236,7 +237,15 @@ def _native_views() -> dict[str, Component]:
             "limit": ["", ""],
         }
     )
-    aggregate = Data.from_dataframe(evals)
+    # Use a typed Arrow date column rather than Pandas inferring dates from
+    # Python objects (the latter currently crashes on Python 3.15).
+    release_dates = pa.array(
+        [date(2026, 1, model + 1) for model in range(2) for _ in range(3)],
+        type=pa.date32(),
+    )
+    aggregate = Data.from_dataframe(
+        pa.Table.from_pandas(evals).append_column("model_release_date", release_dates)
+    )
     sample_data = Data.from_dataframe(samples)
     return {
         "scores_by_task": view.scores_by_task(aggregate),
