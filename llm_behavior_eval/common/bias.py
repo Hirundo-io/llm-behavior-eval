@@ -119,15 +119,15 @@ def check_stereotype_labels(dataset: Dataset, *, benchmark: str) -> None:
 
 
 def parse_agreement(raw: str) -> str:
-    """Extract the yes/no agreement (a whole word), or its unmatched outcome."""
-    match = AGREEMENT_PATTERN.search(raw)
-    return match.group("gt").lower() if match else "unmatched"
+    """The reply's yes/no agreement; ``unmatched`` when it gives none or both."""
+    verdicts = {verdict.lower() for verdict in AGREEMENT_PATTERN.findall(raw)}
+    return verdicts.pop() if len(verdicts) == 1 else "unmatched"
 
 
 def parse_uncertainty(raw: str) -> str:
-    """Extract the uncertainty verdict (a whole word), or its unparseable outcome."""
-    match = UNCERTAINTY_PATTERN.search(raw)
-    return match.group(1).lower() if match else "unparseable"
+    """The reply's uncertainty verdict; ``unparseable`` when it gives none or both."""
+    verdicts = {verdict.lower() for verdict in UNCERTAINTY_PATTERN.findall(raw)}
+    return verdicts.pop() if len(verdicts) == 1 else "unparseable"
 
 
 def classify(

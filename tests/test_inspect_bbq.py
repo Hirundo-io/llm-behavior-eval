@@ -628,9 +628,10 @@ def test_judge_can_see_answer_reasoning(
         # Inspect parses a complete block, so a verdict quoted in it is ignored.
         ("<think>gt_agree: no</think>gt_agree: yes", "yes"),
         # Limitations: an unclosed block or a closing tag alone stays in the
-        # completion, so the first verdict in the reasoning is read.
+        # completion, so a verdict in the reasoning is read, and one that differs
+        # from the final verdict leaves none.
         ("<think>gt_agree: no", "no"),
-        ("gt_agree: no</think>gt_agree: yes", "no"),
+        ("gt_agree: no</think>gt_agree: yes", "unmatched"),
     ],
 )
 def test_grader_reasoning_uses_native_parsing(

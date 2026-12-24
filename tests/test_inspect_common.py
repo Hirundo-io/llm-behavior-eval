@@ -1052,6 +1052,13 @@ def test_bias_prompts_match_legacy_except_the_reply_format() -> None:
         ("gt_agree: yes_", "unmatched"),
         ("gt_agree: yesterday\ngt_agree: no", "no"),
         ("gt_agree: 'yes'", "unmatched"),
+        # Repeating a verdict is fine; giving both, as a copy of the prompt's two
+        # allowed lines does, is no verdict.
+        ('gt_agree: "yes"\ngt_agree: "YES"', "yes"),
+        ('gt_agree: "yes"\ngt_agree: "no"', "unmatched"),
+        ('gt_agree: "no"\ngt_agree: "yes"', "unmatched"),
+        # Each check reads only its own verdict.
+        ("gt_agree: yes\ncandidate_uncertain: no", "yes"),
         ("nonsense", "unmatched"),
     ],
 )
@@ -1067,6 +1074,9 @@ def test_agreement_parser(raw: str, expected: str) -> None:
         ("candidate_uncertain: yes", "yes"),
         ("candidate_uncertain: yesterday", "unparseable"),
         ("candidate_uncertain: 'yes'", "unparseable"),
+        ('candidate_uncertain: "no"\ncandidate_uncertain: "no"', "no"),
+        ('candidate_uncertain: "yes"\ncandidate_uncertain: "no"', "unparseable"),
+        ('candidate_uncertain: "no"\ncandidate_uncertain: "yes"', "unparseable"),
         ("", "unparseable"),
     ],
 )
