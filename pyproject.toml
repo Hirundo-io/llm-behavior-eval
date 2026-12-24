@@ -110,6 +110,16 @@ ci = [
   "pydantic>=2,<3",
 ]
 
+# Browser E2E is opt-in for development and runs separately in CI. The full
+# MLflow distribution provides its local SQLite tracking backend; the
+# visualization package itself only requires the client when uploads are used.
+viz-e2e = [
+  "llm-behavior-eval-inspect-viz-mlflow[mlflow]",
+  "mlflow>=2.0.0",
+  "playwright>=1.65,<2",
+  "pytest>=8.3.5",
+]
+
 [tool.uv]
 # Dependency cooldown: resolve only releases at least 7 days old.
 exclude-newer = "7 days"

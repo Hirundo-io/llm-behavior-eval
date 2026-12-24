@@ -76,3 +76,19 @@ chart = export_chart(
 )
 # Optional: log_chart(chart, run_id="an-existing-run-id")
 ```
+
+## End-to-end verification
+
+The separate visualization CI job installs the integration non-editably and
+uses a CPU mock model, a temporary local SQLite MLflow tracking store and
+Chromium to check that the retrieved HTML renders the expected radar axes
+and data points. It allows only the versioned CDN assets needed by the Viz
+runtime; it is not an offline-browser guarantee.
+
+To run the same check from the repository:
+
+```sh
+uv sync --locked --only-group viz-e2e --no-editable
+uv run --no-sync playwright install --with-deps --only-shell chromium
+uv run --no-sync pytest -v tests/e2e_inspect_viz_mlflow.py
+```
