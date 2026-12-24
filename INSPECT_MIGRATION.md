@@ -390,7 +390,8 @@ the distribution's.
 
 `inspect-evals-utils` (inspect_evals' utilities, without its benchmarks) is a
 dependency: benchmarks may use it directly, for example `create_stable_id` and
-`filter_duplicate_ids`.
+`filter_duplicate_ids`. A benchmark that imports it declares it in its own
+`pyproject.toml`, with the same bounds as `common`.
 
 ## Tests
 
