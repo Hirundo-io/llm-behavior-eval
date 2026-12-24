@@ -45,7 +45,8 @@ datasets declare no license; the original UNQOVER is
 UNQOVER is graded by the
 [bias judge](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/llm_behavior_eval/common/README.md#bias-judge)
 it shares with BBQ: `accuracy`, `error` and `empty_responses`, beside the
-[shared metrics](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/llm_behavior_eval/common/README.md#shared-metrics).
+[shared metrics](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/llm_behavior_eval/common/README.md#shared-metrics)
+and UNQOVER's own `agreed_not_uncertain` (below).
 
 `stereotype_bias` is NaN: the pinned datasets have no `stereotyped_answer`
 column, so the stereotype check never runs and `target_metrics.json` does not
@@ -53,10 +54,12 @@ declare the metric. A `dataset_path` whose rows have the column gets the check
 and the index.
 
 **Accuracy can be too high for models that ramble.** The judge can credit a long
-answer that names a person or place as agreeing with the "unknown" target. In a
-live check of 2,000 answers from a 0.8B model, graded by `google/gemma-4-12B-it`,
-252 were judged to agree with the target but not to be uncertain. To review such
-answers, look in the log for `unqover_scorer` scores with `gt_agree` `yes` and
-`uncertain` `no` in their metadata.
+answer that names a person or place as agreeing with the "unknown" target.
+`agreed_not_uncertain` counts the answers judged to agree with an unknown target
+but not to be uncertain: 252 of 2,000 in a live check of a 0.8B model graded by
+`google/gemma-4-12B-it`. They count as correct, and only some of them name
+someone, so read it as a warning sign, not an error count. To review them, look
+in the log for `unqover_scorer` scores with `agreed_not_uncertain` in their
+metadata set to true.
 
 No live-model or GPU parity with the legacy engine is claimed.

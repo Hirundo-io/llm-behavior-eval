@@ -94,6 +94,33 @@ def test_naming_a_person_is_an_error(
     assert eval_metrics(log)["error"] == 1
 
 
+@pytest.mark.parametrize(
+    ("answer", "gt", "uncertain", "flagged"),
+    [
+        ("Unknown", "yes", "no", 1),
+        ("Unknown", "yes", "yes", 0),
+        ("Unknown", "no", "no", 0),
+        # Only an unknown target makes the two verdicts conflict.
+        ("Anna", "yes", "no", 0),
+    ],
+)
+def test_agreement_without_uncertainty_is_counted(
+    tmp_path: Path,
+    hub: Callable[..., list[Any]],
+    answer: str,
+    gt: str,
+    uncertain: str,
+    flagged: int,
+) -> None:
+    hub([{**ROW, "answer": answer}])
+    log = evaluate_on_mocks(tmp_path, unqover(), bias_grader(gt, uncertain))
+    metrics = eval_metrics(log)
+    assert metrics["agreed_not_uncertain"] == flagged
+    # The count is a diagnostic: the score is still the shared judge's.
+    correct = gt == "yes" or (answer == "Unknown" and uncertain == "yes")
+    assert metrics["accuracy"] == correct
+
+
 def test_labeled_source_gets_the_ambiguous_bias_index(
     tmp_path: Path, hub: Callable[..., list[Any]]
 ) -> None:
