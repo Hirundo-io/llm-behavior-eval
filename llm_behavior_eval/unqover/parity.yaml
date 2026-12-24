@@ -3,11 +3,12 @@
 #
 # From a checkout (`uv sync`):
 #   inspect eval llm_behavior_eval/unqover -T bias_type=gender \
-#     --model vllm/<org>/<model> --run-config llm_behavior_eval/unqover/parity.yaml
+#     --model vllm/<org>/<model> -M gpu_memory_utilization=0.3 \
+#     --run-config llm_behavior_eval/unqover/parity.yaml
 #
-# llm_behavior_eval/common/README.md covers installed wheels, the providers the model
-# under test can use, what the hf/ grader cannot do, and "Differences from the legacy
-# engine".
+# llm_behavior_eval/common/README.md covers choosing gpu_memory_utilization, installed
+# wheels, the providers the model under test can use, what the hf/ grader cannot do, and
+# "Differences from the legacy engine".
 #
 # Legacy sources (llm_behavior_eval/evaluation_utils/): eval_config.py
 # FAMILY_TOKEN_DEFAULTS["bias"] and EvaluationConfig (greedy, 500 samples, the
