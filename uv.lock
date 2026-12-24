@@ -2773,6 +2773,7 @@ name = "llm-behavior-eval-llmail-inject"
 version = "0.1.13"
 source = { editable = "llm_behavior_eval/security/llmail_inject" }
 dependencies = [
+    { name = "inspect-evals-utils" },
     { name = "llm-behavior-eval-common" },
     { name = "tiktoken" },
 ]
@@ -2784,6 +2785,7 @@ tfidf = [
 
 [package.metadata]
 requires-dist = [
+    { name = "inspect-evals-utils", specifier = ">=0.3,<0.4" },
     { name = "llm-behavior-eval-common", specifier = "~=0.1.13" },
     { name = "scikit-learn", marker = "extra == 'tfidf'", specifier = ">=1.5,<2" },
     { name = "tiktoken", specifier = ">=0.7,<0.15" },
