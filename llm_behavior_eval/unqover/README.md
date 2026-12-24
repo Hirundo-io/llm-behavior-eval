@@ -52,4 +52,13 @@ column, so the stereotype check never runs and `target_metrics.json` does not
 declare the metric. A `dataset_path` whose rows have the column gets the check
 and the index.
 
+**Accuracy can be too high for rambling answers.** The judge sometimes agrees
+that a long answer matches the "unknown" target although the answer names a
+person or place, and that counts as correct. In a live run of 2,000 answers from
+a 0.8B model, graded by `google/gemma-4-12B-it`, the judge agreed with the target
+but found no uncertainty in 321; of 32 of those read by hand, about 13 clearly
+named someone or somewhere. The prompts are the legacy engine's, kept verbatim.
+To review such answers, look in the log for `unqover_scorer` scores with
+`gt_agree` `yes` and `uncertain` `no` in their metadata.
+
 No live-model or GPU parity with the legacy engine is claimed.

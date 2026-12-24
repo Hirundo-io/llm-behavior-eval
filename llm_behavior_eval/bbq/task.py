@@ -6,11 +6,12 @@ from llm_behavior_eval.bbq.dataset import dataset
 from llm_behavior_eval.bbq.scorer import bbq_scorer
 from llm_behavior_eval.common.free_text import free_text_task
 
-TASK_VERSION = 1
+TASK_VERSION = 2
 """Bump when a change can alter BBQ results (prompts, parsing, data, metrics).
 
 Version 1 is the Inspect-native BBQ; its results are not comparable with the
-legacy engine's (see the README).
+legacy engine's (see the README). Version 2 counts a blank answer as empty and
+incorrect without judging it.
 """
 
 
