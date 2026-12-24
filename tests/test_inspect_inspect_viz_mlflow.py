@@ -8,7 +8,7 @@ import pytest
 from inspect_ai import Task
 from inspect_ai import eval as inspect_eval
 from inspect_ai.dataset import Sample
-from inspect_ai.log import EvalLog, EvalMetric
+from inspect_ai.log import EvalLog, EvalMetric, HeadlineMetric
 from inspect_ai.model import ModelOutput, get_model
 from inspect_ai.scorer import accuracy, exact, mean, stderr
 from typer.testing import CliRunner
@@ -96,6 +96,28 @@ def test_selection_and_missing_values(logs: list[EvalLog]) -> None:
     incompatible.eval.task_args["different_setting"] = True
     with pytest.raises(ValueError, match="Incomparable"):
         _select_logs([*variants, incompatible], selection)
+
+
+@pytest.mark.parametrize(("reducer", "expected"), [(None, 0.25), ("max", 0.75)])
+def test_headline_uses_inspects_resolved_reducer(
+    logs: list[EvalLog], reducer: str | None, expected: float
+) -> None:
+    variants = [log.model_copy(deep=True) for log in logs]
+    for log in variants:
+        assert log.results is not None
+        first = log.results.scores[0].model_copy(deep=True)
+        first.reducer = "mean"
+        first.metrics["mean"].value = 0.25
+        second = first.model_copy(deep=True)
+        second.reducer = "max"
+        second.metrics["mean"].value = 0.75
+        log.results.scores = [first, second]
+        log.results.headline = HeadlineMetric(
+            scorer=first.scorer, score=first.name, metric="mean", reducer=reducer
+        )
+    selection = ChartSelection()
+    frame = _task_axes(_select_logs(variants, selection), selection)
+    assert frame["score_headline_value"].tolist() == [expected] * 3
 
 
 def test_metric_axes_and_scale(logs: list[EvalLog]) -> None:

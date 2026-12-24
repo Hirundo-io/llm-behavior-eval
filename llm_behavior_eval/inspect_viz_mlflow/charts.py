@@ -8,8 +8,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 import pandas as pd
-from inspect_ai.analysis import EvalResults, evals_df
-from inspect_ai.log import list_eval_logs, read_eval_log
+from inspect_ai.log import headline_metric, list_eval_logs, read_eval_log
 from inspect_viz import Data
 from inspect_viz.plot import write_html
 from inspect_viz.view import (
@@ -176,27 +175,12 @@ def _score_signature(score: EvalScore, metric: str) -> tuple[object, ...]:
 
 
 def _headline(log: EvalLog) -> tuple[EvalScore, str]:
-    # Inspect resolves the headline, including the legacy first-metric fallback.
-    row = evals_df(log, columns=EvalResults, quiet=True).iloc[0]
-    score_name = row.get("score_headline_score")
-    scorer = row.get("score_headline_name")
-    metric = row.get("score_headline_metric")
-    if not all(isinstance(item, str) for item in (score_name, scorer, metric)):
+    # Preserve Inspect's resolved scorer, metric and reducer, including its
+    # legacy first-metric fallback. Do not reconstruct identity from columns.
+    resolved = headline_metric(log)
+    if resolved is None:
         raise ValueError(f"No headline metric for {log.eval.model!r}.")
-    if log.results is None:
-        raise ValueError("Evaluation has no results.")
-    scores = [
-        score
-        for score in log.results.scores
-        if score.name == score_name
-        and score.scorer == scorer
-        and metric in score.metrics
-    ]
-    if len(scores) != 1:
-        raise ValueError(
-            "Ambiguous headline score; select a score, reducer and metric."
-        )
-    return scores[0], str(metric)
+    return resolved.score, resolved.name
 
 
 def _validate_values(values: Sequence[float], normalization: Normalization) -> None:
