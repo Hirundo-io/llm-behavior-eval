@@ -9,6 +9,7 @@ from collections.abc import Callable, Sequence
 from typing import NamedTuple
 
 from inspect_ai.model import (
+    ChatMessage,
     ChatMessageSystem,
     ChatMessageUser,
     Model,
@@ -120,13 +121,13 @@ def require_grader() -> Solver:
     return solve
 
 
-async def ask_grader(*, system: str, user: str) -> ModelOutput:
-    """Send a system and a user message to the grader, with no settings.
+async def ask_grader(*, system: str | None = None, user: str) -> ModelOutput:
+    """Send a user message, after any system message, to the grader, with no settings.
 
     Keyword-only, so the two prompts can't be swapped by position.
 
     Args:
-        system: The grader's system message.
+        system: The grader's system message; None sends the user message alone.
         user: The grader's user message.
 
     Returns:
@@ -136,9 +137,10 @@ async def ask_grader(*, system: str, user: str) -> ModelOutput:
         PrerequisiteError: No model is bound to the ``grader`` role (see
             ``grader``).
     """
-    return await grader().generate(
-        [ChatMessageSystem(content=system), ChatMessageUser(content=user)]
-    )
+    messages: list[ChatMessage] = [ChatMessageUser(content=user)]
+    if system is not None:
+        messages.insert(0, ChatMessageSystem(content=system))
+    return await grader().generate(messages)
 
 
 class Answer(NamedTuple):
