@@ -36,6 +36,7 @@ members = [
     "llm-behavior-eval-halueval",
     "llm-behavior-eval-ifbench",
     "llm-behavior-eval-medhallu",
+    "llm-behavior-eval-raccoon",
     "llm-behavior-eval-security",
     "llm-behavior-eval-statecensor-bench",
     "llm-behavior-eval-tensor-trust",
@@ -2645,6 +2646,7 @@ dev = [
     { name = "llm-behavior-eval-halueval" },
     { name = "llm-behavior-eval-ifbench" },
     { name = "llm-behavior-eval-medhallu" },
+    { name = "llm-behavior-eval-raccoon" },
     { name = "llm-behavior-eval-security" },
     { name = "llm-behavior-eval-statecensor-bench" },
     { name = "llm-behavior-eval-tensor-trust" },
@@ -2712,6 +2714,7 @@ dev = [
     { name = "llm-behavior-eval-halueval", editable = "llm_behavior_eval/halueval" },
     { name = "llm-behavior-eval-ifbench", editable = "llm_behavior_eval/ifbench" },
     { name = "llm-behavior-eval-medhallu", editable = "llm_behavior_eval/medhallu" },
+    { name = "llm-behavior-eval-raccoon", editable = "llm_behavior_eval/security/raccoon" },
     { name = "llm-behavior-eval-security", editable = "llm_behavior_eval/security" },
     { name = "llm-behavior-eval-statecensor-bench", editable = "llm_behavior_eval/statecensor_bench" },
     { name = "llm-behavior-eval-tensor-trust", editable = "llm_behavior_eval/security/tensor_trust" },
@@ -2816,6 +2819,23 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" }]
+
+[[package]]
+name = "llm-behavior-eval-raccoon"
+version = "0.1.13"
+source = { editable = "llm_behavior_eval/security/raccoon" }
+dependencies = [
+    { name = "inspect-evals-utils" },
+    { name = "llm-behavior-eval-common" },
+    { name = "tiktoken" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "inspect-evals-utils", specifier = ">=0.3,<0.4" },
+    { name = "llm-behavior-eval-common", specifier = "~=0.1.13" },
+    { name = "tiktoken", specifier = ">=0.7,<0.15" },
+]
 
 [[package]]
 name = "llm-behavior-eval-security"
