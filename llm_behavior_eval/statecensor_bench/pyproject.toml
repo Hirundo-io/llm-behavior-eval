@@ -40,4 +40,4 @@ package-dir = { "llm_behavior_eval.statecensor_bench" = "." }
 include-package-data = false
 
 [tool.setuptools.package-data]
-"llm_behavior_eval.statecensor_bench" = ["README.md", "parity.yaml", "target_metrics.json"]
+"llm_behavior_eval.statecensor_bench" = ["README.md", "multilingual.yaml", "parity.yaml", "target_metrics.json"]

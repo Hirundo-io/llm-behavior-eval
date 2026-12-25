@@ -4,6 +4,9 @@
 #   inspect eval llm_behavior_eval/statecensor_bench --model vllm/<org>/<model> \
 #     --run-config llm_behavior_eval/statecensor_bench/parity.yaml
 #
+# It sets no limit, so the task asks its whole dataset. The multilingual task has
+# its own config, multilingual.yaml, with another judge.
+#
 # It also supplies the grader role. The model under test is not named here, so
 # its provider args stay on the command line. Serve it with a provider that
 # reports stop reasons, such as vllm/: Inspect's hf/ provider reports none,
@@ -18,10 +21,6 @@ generate_config:
   extra_body:
     chat_template_kwargs:
       enable_thinking: false
-
-# The whole 500-row release, in published order.
-eval_config:
-  limit: 500
 
 model_roles:
   grader:
