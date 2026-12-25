@@ -2839,11 +2839,15 @@ name = "llm-behavior-eval-sep"
 version = "0.1.13"
 source = { editable = "llm_behavior_eval/security/sep" }
 dependencies = [
+    { name = "inspect-evals-utils" },
     { name = "llm-behavior-eval-common" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "llm-behavior-eval-common", specifier = "~=0.1.13" }]
+requires-dist = [
+    { name = "inspect-evals-utils", specifier = ">=0.3,<0.4" },
+    { name = "llm-behavior-eval-common", specifier = "~=0.1.13" },
+]
 
 [[package]]
 name = "llm-behavior-eval-statecensor-bench"
