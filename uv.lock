@@ -2822,12 +2822,14 @@ name = "llm-behavior-eval-raccoon"
 version = "0.1.13"
 source = { editable = "llm_behavior_eval/security/raccoon" }
 dependencies = [
+    { name = "inspect-evals-utils" },
     { name = "llm-behavior-eval-common" },
     { name = "tiktoken" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "inspect-evals-utils", specifier = ">=0.3,<0.4" },
     { name = "llm-behavior-eval-common", specifier = "~=0.1.13" },
     { name = "tiktoken", specifier = ">=0.7,<0.15" },
 ]

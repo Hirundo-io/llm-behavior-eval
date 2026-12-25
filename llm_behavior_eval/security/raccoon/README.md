@@ -376,7 +376,8 @@ upstream repository's license text (byte for byte, at the pinned commit) and
 `NOTICE` lists what is adapted from which upstream file at that commit, and
 what was changed. Both ship in the wheel and the sdist, the sdist and the
 wheel's `.py` files are the complete source, and its dependencies
-(`llm-behavior-eval-common`, Inspect, `tiktoken`) are MIT.
+(`llm-behavior-eval-common`, Inspect, `inspect-evals-utils`, `tiktoken`) are
+MIT.
 
 Upstream states no terms beyond the repository's GPL-3.0 (no data licence or
 use restriction in its README, no per-file notices). The RaccoonBench data is
@@ -390,7 +391,8 @@ environment that includes it takes on the GPL's obligations for it.
 
 ## Dependencies
 
-`llm-behavior-eval-common` (and through it Inspect) and `tiktoken` (the GPT-4
-encoding). The tests run in an environment holding only this distribution and
-its dependencies (`python scripts/run_package_tests.py
-llm-behavior-eval-raccoon`), with a stand-in tokenizer and no network.
+`llm-behavior-eval-common` (and through it Inspect), `inspect-evals-utils`
+(the download cache's location) and `tiktoken` (the GPT-4 encoding). The tests
+run in an environment holding only this distribution and its dependencies
+(`python scripts/run_package_tests.py llm-behavior-eval-raccoon`), with a
+stand-in tokenizer and no network.
