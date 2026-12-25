@@ -31,12 +31,16 @@ mlflow-tracing = "2026-12-21T05:21:56.684958Z"
 members = [
     "llm-behavior-eval",
     "llm-behavior-eval-bbq",
+    "llm-behavior-eval-bloom-bias",
     "llm-behavior-eval-common",
+    "llm-behavior-eval-halueval",
     "llm-behavior-eval-ifbench",
     "llm-behavior-eval-llmail-inject",
+    "llm-behavior-eval-medhallu",
     "llm-behavior-eval-security",
     "llm-behavior-eval-statecensor-bench",
     "llm-behavior-eval-tensor-trust",
+    "llm-behavior-eval-unqover",
 ]
 overrides = [{ name = "setuptools", specifier = ">=84.1.0" }]
 
@@ -2582,10 +2586,14 @@ dependencies = [
     { name = "bitsandbytes", marker = "sys_platform != 'darwin'" },
     { name = "datasets" },
     { name = "llm-behavior-eval-bbq" },
+    { name = "llm-behavior-eval-bloom-bias" },
     { name = "llm-behavior-eval-common" },
+    { name = "llm-behavior-eval-halueval" },
     { name = "llm-behavior-eval-ifbench" },
+    { name = "llm-behavior-eval-medhallu" },
     { name = "llm-behavior-eval-security" },
     { name = "llm-behavior-eval-statecensor-bench" },
+    { name = "llm-behavior-eval-unqover" },
     { name = "networkx" },
     { name = "numpy" },
     { name = "pandas" },
@@ -2630,12 +2638,16 @@ dev = [
     { name = "bumpver" },
     { name = "llm-behavior-eval", extra = ["azure", "gcs", "mlflow", "vllm"] },
     { name = "llm-behavior-eval-bbq" },
+    { name = "llm-behavior-eval-bloom-bias" },
     { name = "llm-behavior-eval-common" },
+    { name = "llm-behavior-eval-halueval" },
     { name = "llm-behavior-eval-ifbench" },
     { name = "llm-behavior-eval-llmail-inject", extra = ["tfidf"] },
+    { name = "llm-behavior-eval-medhallu" },
     { name = "llm-behavior-eval-security" },
     { name = "llm-behavior-eval-statecensor-bench" },
     { name = "llm-behavior-eval-tensor-trust" },
+    { name = "llm-behavior-eval-unqover" },
     { name = "openai" },
     { name = "pre-commit" },
     { name = "pyrefly" },
@@ -2656,10 +2668,14 @@ requires-dist = [
     { name = "datasets", specifier = ">=5.0.1,<6.0.0" },
     { name = "google-cloud-storage", marker = "extra == 'gcs'" },
     { name = "llm-behavior-eval-bbq", editable = "llm_behavior_eval/bbq" },
+    { name = "llm-behavior-eval-bloom-bias", editable = "llm_behavior_eval/bloom_bias" },
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
+    { name = "llm-behavior-eval-halueval", editable = "llm_behavior_eval/halueval" },
     { name = "llm-behavior-eval-ifbench", editable = "llm_behavior_eval/ifbench" },
+    { name = "llm-behavior-eval-medhallu", editable = "llm_behavior_eval/medhallu" },
     { name = "llm-behavior-eval-security", editable = "llm_behavior_eval/security" },
     { name = "llm-behavior-eval-statecensor-bench", editable = "llm_behavior_eval/statecensor_bench" },
+    { name = "llm-behavior-eval-unqover", editable = "llm_behavior_eval/unqover" },
     { name = "mlflow", marker = "extra == 'mlflow'", specifier = ">=2.0.0" },
     { name = "networkx", specifier = "<4.0.0" },
     { name = "numpy", specifier = "<3.0.0" },
@@ -2690,12 +2706,16 @@ dev = [
     { name = "bumpver", specifier = ">=2024.1130" },
     { name = "llm-behavior-eval", extras = ["mlflow", "vllm", "gcs", "azure"], editable = "." },
     { name = "llm-behavior-eval-bbq", editable = "llm_behavior_eval/bbq" },
+    { name = "llm-behavior-eval-bloom-bias", editable = "llm_behavior_eval/bloom_bias" },
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
+    { name = "llm-behavior-eval-halueval", editable = "llm_behavior_eval/halueval" },
     { name = "llm-behavior-eval-ifbench", editable = "llm_behavior_eval/ifbench" },
     { name = "llm-behavior-eval-llmail-inject", extras = ["tfidf"], editable = "llm_behavior_eval/security/llmail_inject" },
+    { name = "llm-behavior-eval-medhallu", editable = "llm_behavior_eval/medhallu" },
     { name = "llm-behavior-eval-security", editable = "llm_behavior_eval/security" },
     { name = "llm-behavior-eval-statecensor-bench", editable = "llm_behavior_eval/statecensor_bench" },
     { name = "llm-behavior-eval-tensor-trust", editable = "llm_behavior_eval/security/tensor_trust" },
+    { name = "llm-behavior-eval-unqover", editable = "llm_behavior_eval/unqover" },
     { name = "openai", specifier = ">=3.4" },
     { name = "pre-commit", specifier = ">=4.3.0" },
     { name = "pyrefly", specifier = ">=0.63.1" },
@@ -2712,15 +2732,22 @@ name = "llm-behavior-eval-bbq"
 version = "0.1.13"
 source = { editable = "llm_behavior_eval/bbq" }
 dependencies = [
-    { name = "inspect-evals-utils" },
     { name = "llm-behavior-eval-common" },
 ]
 
 [package.metadata]
-requires-dist = [
-    { name = "inspect-evals-utils", specifier = ">=0.3,<0.4" },
-    { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
+requires-dist = [{ name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" }]
+
+[[package]]
+name = "llm-behavior-eval-bloom-bias"
+version = "0.1.13"
+source = { editable = "llm_behavior_eval/bloom_bias" }
+dependencies = [
+    { name = "llm-behavior-eval-common" },
 ]
+
+[package.metadata]
+requires-dist = [{ name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" }]
 
 [[package]]
 name = "llm-behavior-eval-common"
@@ -2742,6 +2769,17 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2,<3" },
     { name = "typing-extensions", specifier = ">=4.4,<5" },
 ]
+
+[[package]]
+name = "llm-behavior-eval-halueval"
+version = "0.1.13"
+source = { editable = "llm_behavior_eval/halueval" }
+dependencies = [
+    { name = "llm-behavior-eval-common" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" }]
 
 [[package]]
 name = "llm-behavior-eval-ifbench"
@@ -2793,6 +2831,17 @@ requires-dist = [
 provides-extras = ["tfidf"]
 
 [[package]]
+name = "llm-behavior-eval-medhallu"
+version = "0.1.13"
+source = { editable = "llm_behavior_eval/medhallu" }
+dependencies = [
+    { name = "llm-behavior-eval-common" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" }]
+
+[[package]]
 name = "llm-behavior-eval-security"
 version = "0.1.13"
 source = { editable = "llm_behavior_eval/security" }
@@ -2838,6 +2887,17 @@ requires-dist = [
     { name = "inspect-evals-utils", specifier = ">=0.3,<0.4" },
     { name = "llm-behavior-eval-common", specifier = "~=0.1.13" },
 ]
+
+[[package]]
+name = "llm-behavior-eval-unqover"
+version = "0.1.13"
+source = { editable = "llm_behavior_eval/unqover" }
+dependencies = [
+    { name = "llm-behavior-eval-common" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" }]
 
 [[package]]
 name = "llvmlite"
