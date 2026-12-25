@@ -58,7 +58,7 @@ dependencies = [
   "typer>=0.29.3,<0.30",
   "accelerate<2.0.0",
   "bitsandbytes<1.0.0; platform_system != \"Darwin\"",
-  "protobuf<7.37.1",                                    # needed for Mistral models
+  "protobuf<8.0.0",                                    # needed for Mistral models
   "sentencepiece<1.0.0",                               # needed for Mistral models
 ]
 

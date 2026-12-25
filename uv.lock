@@ -2666,7 +2666,7 @@ requires-dist = [
     { name = "numpy", specifier = "<3.0.0" },
     { name = "opencv-python-headless", marker = "extra == 'gpt-oss'", specifier = ">=4.12.0.88" },
     { name = "pandas", specifier = "<3.0.0" },
-    { name = "protobuf", specifier = "<7.37.1" },
+    { name = "protobuf", specifier = "<8.0.0" },
     { name = "pydantic", specifier = "<3.0.0" },
     { name = "pydantic-settings", specifier = "<3.0.0" },
     { name = "sentencepiece", specifier = "<1.0.0" },
