@@ -62,7 +62,7 @@ dependencies = [
   "typer>=0.29.3,<0.30",
   "accelerate<2.0.0",
   "bitsandbytes<1.0.0; platform_system != \"Darwin\"",
-  "protobuf<7.0.0",                                    # needed for Mistral models
+  "protobuf<8.0.0",                                    # needed for Mistral models
   "sentencepiece<1.0.0",                               # needed for Mistral models
 ]
 
@@ -110,7 +110,7 @@ dev = [
 ci = [
   # Inspect the OpenSSL backend actually loaded in the locked audit job.
   "cryptography>=51.0.1",
-  "twine>=6.1,<7",
+  "twine>=7,<8",
   "zizmor>=1.16,<2",
   # The scripts' imports: typer (command lines) and pydantic (workspace.py), so
   # `uv run --only-group ci python scripts/...` runs them without the project.
@@ -131,9 +131,8 @@ default-groups = ["dev", "ci"]
 # Lock for Linux on x86_64 and aarch64, and for every other operating system. Other
 # Linux machines lack Torch 2.11 and later (its NVIDIA dependencies publish x86_64 and
 # aarch64 wheels only); once the vllm sources below split the lock by machine, they
-# would share a fork with Windows and hold its Torch back to 2.10. vLLM 0.33 and later
-# also pin protobuf==7.36.1 on s390x, which the root's protobuf<7 excludes. The
-# packages built from this workspace still install there, from PyPI, as before.
+# would share a fork with Windows and hold its Torch back to 2.10. The packages
+# built from this workspace still install there, from PyPI, as before.
 # Lock below Python 3.15 only: the Linux GPU stack's PyNvVideoCodec and CUTLASS
 # have no 3.15 wheels yet. This limits uv.lock, not the published requires-python,
 # so that pip on 3.15 does not fall back to an older release without the limit.
