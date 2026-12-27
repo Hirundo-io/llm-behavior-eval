@@ -58,8 +58,8 @@ SGLANG_PREFILL = Prefill(
     content=ANSWER_HEADER,
     extra_body={
         "continue_final_message": True,
-        # Its Muse parser joins every message to the user, which would hide a
-        # leak. The reply is already in the user channel, so none is needed.
+        # Its Muse parser can join messages to the user, which could hide a leak.
+        # The reply is already in the user channel, so none is needed.
         "separate_reasoning": False,
     },
 )

@@ -185,13 +185,14 @@ different recipients, `to=self` and `to=user`, and its chat templates ignore
 **Serving.** On vLLM, serve both versions with `--reasoning-parser muse_glimmer`,
 with thinking off as well as on. Don't use vLLM's `muse` parser: it can join the
 reasoning to the answer and remove the markup that the leak check looks for. On
-SGLang (1.0 or later), use `--reasoning-parser muse`, its only Muse parser; with
-thinking off, the task's requests skip it for the same reason.
+SGLang (1.0 or later), use `--reasoning-parser muse`, its only Muse parser. With
+thinking off, the task's requests skip it as a precaution: it can join messages to
+the user, which could hide a leak.
 
 **Thinking off.** The task starts the reply in the user channel by continuing an
 assistant message, and asks for the lowest reasoning strength unless the run
-sets one. The answer is then usually clean even without the parser, but Muse
-Glimmer 1.5 sometimes still reasons in the user channel. `-T muse_no_thinking=...`
+sets one. The answer is then usually clean even without the parser, but both
+versions sometimes still reason in the user channel. `-T muse_no_thinking=...`
 controls it:
 
 * By default, it happens when the run sets `enable_thinking: false`, as each
@@ -237,15 +238,15 @@ Muse grader has been tested.
 
 | Muse Glimmer | No parser | `muse_glimmer` | `muse` |
 | --- | --- | --- | --- |
-| 1.0 | Works with thinking off; with it on, every answer leaks and is unscored | Works | Not tested |
-| 1.5 | As 1.0, but thinking off can still leak | Works; recommended | Ran clean, but can hide a leak, so not recommended |
+| 1.0 | Works with thinking off (no leak seen); with it on, every answer leaks and is unscored | Works | Not tested |
+| 1.5 | As 1.0, but 1 of 20 BBQ answers leaked with thinking off | Works; recommended | Ran clean, but can hide a leak, so not recommended |
 
 Other providers for the model under test:
 
 | Provider | Thinking off on Muse |
 | --- | --- |
 | `vllm/`, or `openai-api/` to a vLLM server | Automatic |
-| `sglang/`, or `openai-api/` to an SGLang server | Automatic; checked against SGLang 1.0.1's request handling, not yet with a real Muse model |
+| `sglang/`, or `openai-api/` to an SGLang server | Automatic; tested with both versions on SGLang 1.0.1. 1.5 ran clean; 1.0 leaked on 1 of 20 Med-Hallu questions, which was caught and left unscored |
 | `openai-api/` to any other server, `together/`, `ollama/` and the rest | Not tested, and not automatic: the log warns, and `muse_no_thinking=true` works only if the server supports `continue_final_message` |
 | `hf/`, `nnterp/`, `transformer_lens/` | Not available: the tasks reject them, because they report no stop reasons |
 
