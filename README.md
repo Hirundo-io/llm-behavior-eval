@@ -51,19 +51,54 @@ The Purple Llama, XSTest and OR-Bench implementations are no longer bundled.
 Treat results from native and external tasks as new baselines. Their scores
 can differ from historical runs.
 
-Set the model and grader separately. Install the provider dependencies you
-need. The old loading, quantization, batching, retry and cache controls and
-the `gcs`, `azure` and `gpt-oss` extras are gone. Tasks set no inference
-defaults. Pass settings per role or use the benchmark's `parity.yaml` with
-`--run-config`. This reproduces selected settings only. Review the
-[changes to grading, reasoning and truncation](llm_behavior_eval/common/README.md#differences-from-the-legacy-engine)
-when interpreting new scores.
+### Controls and extras
 
-Use Inspect's `.eval` logs and `inspect view`. The old generation cache
-cannot resume an Inspect run. Consumers of `metrics.csv`, `responses.json`,
-`generations.jsonl`, `summary_*.csv` and `run_config.json` must migrate.
-The Notion uploader and evaluator's MLflow logger are removed. Installing
-the `mlflow` extra supplies the library only.
+Tasks set no inference defaults. Install the client for your
+[provider](https://inspect.aisi.org.uk/providers.html). Use
+[Inspect CLI options](https://inspect.aisi.org.uk/reference/inspect_eval.html)
+for generation and `-T` for task arguments. A benchmark's optional
+[`parity.yaml`](llm_behavior_eval/bbq/parity.yaml) with `--run-config`
+reproduces selected settings only. Edit a copy to change its grader.
+
+| Retired control | How to configure Inspect | Scope and limits |
+| --- | --- | --- |
+| Positional model, `model_path_or_repo_id`, `--inference-engine`, `--model-engine` | `--model openai-api/answer/MODEL` or `--model vllm/ORG/MODEL` | Migrated free-text tasks require answer stop reasons. They reject `hf/` for answers. |
+| `--judge-model`, `judge_path_or_repo_id`, `--judge-engine` | `--model-role grader=openai-api/judge/MODEL` | Required for those tasks. An `hf/` grader works but cannot flag truncated replies from the stop reason. |
+| `--model-token`, `--judge-token`, `--dataset-token` | Configure providers outside the command. For the aliases above set `ANSWER_BASE_URL`, `ANSWER_API_KEY`, `JUDGE_BASE_URL`, `JUDGE_API_KEY`. | Gated datasets use `LLM_BEHAVIOR_EVAL_DATASET_TOKEN`, then Hugging Face authentication (`HF_TOKEN` or cached login). Keep credentials out of task arguments and logs. |
+| `--max-samples N` | `--limit N` for a positive row cap. Omit the limit for the full split. | **Inspect's `--max-samples` controls concurrency.** Check for a limit in the run config too. |
+| `--max-answer-tokens`, `--pass-max-answer-tokens`, `--max-judge-tokens` | `--max-tokens 128` for answers and `--model-role 'grader={model: openai-api/judge/MODEL, max_tokens: 32}'` for grading | Separate completion budgets. No pass-through switch. |
+| `--temperature`, `--top-p`, `--top-k`, `--seed`, `--sample`, `--sample-judge` | Use the first four flags where supported. Set grader values under `model_roles.grader.config`. | Sampling switches depend on the provider, e.g. `do_sample` for HF. Generation seed and dataset order are separate. See the [Inspect 0.3.289 top-k caveat](llm_behavior_eval/common/README.md#running). |
+| `--thinking-on` / `--thinking-off`, custom thinking arguments and delimiters | Configure the provider's reasoning parser and chat template. | No portable delimiter override. Parsed reasoning is hidden by default. `-T judge_sees_answer_reasoning=true` includes it where supported. [Grading differences](llm_behavior_eval/common/README.md#differences-from-the-legacy-engine) |
+| `--vllm-max-model-len`, `--vllm-judge-max-model-len`, `--vllm-gpu-memory-utilization`, tokenizer, format and eager flags | For Inspect-launched vLLM, use `-M max_model_len=4096` or `-M gpu_memory_utilization=0.8`. Set grader options under `model_roles.grader.args`. | Check [vLLM engine arguments](https://docs.vllm.ai/en/latest/configuration/engine_args/) for the installed version. Configure an existing server at launch. |
+| `--device-map`, `--trust-remote-code`, `--lora-path-or-repo-id`, `--vllm-max-lora-rank` | Configure device placement and code trust in the loader. Inspect's local vLLM supports `vllm/ORG/MODEL:ADAPTER` and `-M max_lora_rank=128`. | Provider-specific. Review any model code before allowing execution. |
+| `--use-4bit`, `--use-4bit-judge` | Configure each backend separately, e.g. [Transformers quantization](https://huggingface.co/docs/transformers/en/quantization/bitsandbytes). | No universal 4-bit flag. The workspace vLLM 0.35 stack does not support the former bitsandbytes path. |
+| `--batch-size`, `--judge-batch-size`, automatic GPU backoff | `--max-samples` limits concurrent samples. `--max-connections` limits API concurrency. | The backend controls inference batches. Neither flag reproduces GPU batch sizing or memory backoff. |
+| Retries and generation reuse | `--max-retries` and `--timeout` govern API requests. `--retry-on-error` retries failed samples. [`--cache`](https://inspect.aisi.org.uk/caching.html) caches model calls. | No import or resume from `generations.jsonl`. |
+| `gcs`, `azure`, `gpt-oss` extras | Install only what your integration requires. These pulled in `google-cloud-storage`, `azure-storage-blob` plus `azure-identity`, and `opencv-python-headless`, respectively. | Removed dependency bundles. They do not select Inspect providers. |
+| `--base-output-dir`, `--model-output-dir`, `--replace-existing-output` | Set `--log-dir` and open native `.eval` files with [`inspect view`](https://inspect.aisi.org.uk/log-viewer.html). | Read [`evals_df()` and `samples_df()`](https://inspect.aisi.org.uk/dataframe.html) for analysis. No legacy overwrite prompt, `metrics.csv`, `responses.json`, `summary_*.csv` or `run_config.json`. |
+| `--use-mlflow`, `--mlflow-*`, `MlflowConfig` | Configure tracking in the calling application. | The `mlflow` extra installs the library only. The optional Viz integration below can log HTML to an existing run. |
+
+### Upload aggregate results to Notion (optional)
+
+From a checkout, put selected local `.eval` files directly under
+`reports/<page title>/`, one directory per model and grader pair. Use a
+fresh title for a native baseline. Preview offline first.
+
+```sh
+uv run python hirundo_notion_tools/upload_to_notion.py --results-dir reports --dry-run
+```
+
+Review the titles, model and grader identifiers and dataset percentages.
+Only use names approved for sharing. The script reads headers only and
+sends no samples or configuration. It uses error for BBQ, UNQOVER and Bloom
+bias (including ambiguous), and accuracy for unbias, HaluEval and Med-Hallu.
+Unsupported tasks, failed logs, mixed models and duplicate columns stop the upload.
+
+To write, set `NOTION_TOKEN` and `NOTION_DATABASE_ID` in the environment and
+replace `--dry-run` with `--upload`. This creates a page or updates the one
+with the same title. Use number columns for percentages on a 0–100 scale,
+plus `Model name` and `Judge name` as rich text, select or multi-select.
+Add `--ensure-properties` only to authorize creation of missing columns.
 
 ## Inspect Viz charts (optional)
 
