@@ -40,7 +40,9 @@ dependencies = [
   "llm-behavior-eval-common~=0.1.13",
   "llm-behavior-eval-bbq~=0.1.13",
   "llm-behavior-eval-bloom-bias~=0.1.13",
+  "llm-behavior-eval-halueval~=0.1.13",
   "llm-behavior-eval-ifbench~=0.1.13",
+  "llm-behavior-eval-medhallu~=0.1.13",
   # Every published security benchmark (llm_behavior_eval/security/README.md).
   "llm-behavior-eval-security~=0.1.13",
   "llm-behavior-eval-statecensor-bench~=0.1.13",
@@ -60,7 +62,7 @@ dependencies = [
   "typer>=0.29.3,<0.30",
   "accelerate<2.0.0",
   "bitsandbytes<1.0.0; platform_system != \"Darwin\"",
-  "protobuf<7.0.0",                                    # needed for Mistral models
+  "protobuf<8.0.0",                                    # needed for Mistral models
   "sentencepiece<1.0.0",                               # needed for Mistral models
 ]
 
@@ -86,9 +88,14 @@ dev = [
   "llm-behavior-eval-common",
   "llm-behavior-eval-bbq",
   "llm-behavior-eval-bloom-bias",
+  "llm-behavior-eval-halueval",
   "llm-behavior-eval-ifbench",
+  "llm-behavior-eval-medhallu",
   "llm-behavior-eval-security",
   "llm-behavior-eval-bipia",
+  # With the tfidf extra, so the full suite covers LLMail-Inject levels 3 and 4.
+  "llm-behavior-eval-llmail-inject[tfidf]",
+  "llm-behavior-eval-sep",
   "llm-behavior-eval-statecensor-bench",
   "llm-behavior-eval-tensor-trust",
   "llm-behavior-eval-unqover",
@@ -106,7 +113,7 @@ dev = [
 ci = [
   # Inspect the OpenSSL backend actually loaded in the locked audit job.
   "cryptography>=51.0.1",
-  "twine>=6.1,<7",
+  "twine>=7,<8",
   "zizmor>=1.16,<2",
   # The scripts' imports: typer (command lines) and pydantic (workspace.py), so
   # `uv run --only-group ci python scripts/...` runs them without the project.
@@ -127,9 +134,8 @@ default-groups = ["dev", "ci"]
 # Lock for Linux on x86_64 and aarch64, and for every other operating system. Other
 # Linux machines lack Torch 2.11 and later (its NVIDIA dependencies publish x86_64 and
 # aarch64 wheels only); once the vllm sources below split the lock by machine, they
-# would share a fork with Windows and hold its Torch back to 2.10. vLLM 0.33 and later
-# also pin protobuf==7.36.1 on s390x, which the root's protobuf<7 excludes. The
-# packages built from this workspace still install there, from PyPI, as before.
+# would share a fork with Windows and hold its Torch back to 2.10. The packages
+# built from this workspace still install there, from PyPI, as before.
 # Lock below Python 3.15 only: the Linux GPU stack's PyNvVideoCodec and CUTLASS
 # have no 3.15 wheels yet. This limits uv.lock, not the published requires-python,
 # so that pip on 3.15 does not fall back to an older release without the limit.
@@ -142,9 +148,11 @@ environments = [
 # only: installed from PyPI, the vllm extra still gets vllm's cap.
 override-dependencies = ["setuptools>=84.1.0"]
 
-# Only the MLflow release required for the bundled OpenSSL fix. Remove with
-# the three early-update entries when the release ages in on December 28.
 [tool.uv.exclude-newer-package]
+# Remove both HTTP updates together on December 30 after 19:01:54 UTC.
+httpcore2 = "2026-12-23T19:01:52.039051Z"
+httpx2 = "2026-12-23T19:01:53.317160Z"
+# Remove the three MLflow updates for the OpenSSL fix on December 28.
 mlflow = "2026-12-21T05:22:11.734885Z"
 mlflow-skinny = "2026-12-21T05:21:44.747493Z"
 mlflow-tracing = "2026-12-21T05:21:56.684958Z"
@@ -157,9 +165,13 @@ members = [
   "llm_behavior_eval/common",
   "llm_behavior_eval/bbq",
   "llm_behavior_eval/bloom_bias",
+  "llm_behavior_eval/halueval",
   "llm_behavior_eval/ifbench",
+  "llm_behavior_eval/medhallu",
   "llm_behavior_eval/security",
   "llm_behavior_eval/security/bipia",
+  "llm_behavior_eval/security/llmail_inject",
+  "llm_behavior_eval/security/sep",
   "llm_behavior_eval/security/tensor_trust",
   "llm_behavior_eval/statecensor_bench",
   "llm_behavior_eval/unqover",
@@ -170,9 +182,13 @@ llm-behavior-eval = { workspace = true }
 llm-behavior-eval-common = { workspace = true }
 llm-behavior-eval-bbq = { workspace = true }
 llm-behavior-eval-bloom-bias = { workspace = true }
+llm-behavior-eval-halueval = { workspace = true }
 llm-behavior-eval-ifbench = { workspace = true }
+llm-behavior-eval-medhallu = { workspace = true }
 llm-behavior-eval-security = { workspace = true }
 llm-behavior-eval-bipia = { workspace = true }
+llm-behavior-eval-llmail-inject = { workspace = true }
+llm-behavior-eval-sep = { workspace = true }
 llm-behavior-eval-statecensor-bench = { workspace = true }
 llm-behavior-eval-tensor-trust = { workspace = true }
 llm-behavior-eval-unqover = { workspace = true }
@@ -216,7 +232,9 @@ version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
   '"llm-behavior-eval-common~={version}",',
   '"llm-behavior-eval-bbq~={version}",',
   '"llm-behavior-eval-bloom-bias~={version}",',
+  '"llm-behavior-eval-halueval~={version}",',
   '"llm-behavior-eval-ifbench~={version}",',
+  '"llm-behavior-eval-medhallu~={version}",',
   '"llm-behavior-eval-security~={version}",',
   '"llm-behavior-eval-statecensor-bench~={version}",',
   '"llm-behavior-eval-unqover~={version}",',
@@ -229,7 +247,13 @@ version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 "llm_behavior_eval/bloom_bias/pyproject.toml" = [
   '"llm-behavior-eval-common~={version}",',
 ]
+"llm_behavior_eval/halueval/pyproject.toml" = [
+  '"llm-behavior-eval-common~={version}",',
+]
 "llm_behavior_eval/ifbench/pyproject.toml" = [
+  '"llm-behavior-eval-common~={version}",',
+]
+"llm_behavior_eval/medhallu/pyproject.toml" = [
   '"llm-behavior-eval-common~={version}",',
 ]
 "llm_behavior_eval/statecensor_bench/pyproject.toml" = [
@@ -245,6 +269,8 @@ version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 # The group's dependencies on its benchmarks.
 "llm_behavior_eval/security/pyproject.toml" = [
   '"llm-behavior-eval-bipia~={version}",',
+  '"llm-behavior-eval-llmail-inject~={version}",',
+  '"llm-behavior-eval-sep~={version}",',
   '"llm-behavior-eval-tensor-trust~={version}",',
 ]
 # The synthetic benchmark the packaging tests build, which must match too.

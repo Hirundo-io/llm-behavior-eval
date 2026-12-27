@@ -1,0 +1,143 @@
+"""Inspect HaluEval contracts: dataset, task, registered names and run config.
+
+The shared hallucination judge is tested in ``test_inspect_common.py``.
+"""
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from inspect_ai.model import ModelOutput, get_model
+from inspect_evals_utils import create_stable_id
+
+from llm_behavior_eval.common.target_metrics import missing_target_metrics
+from llm_behavior_eval.halueval.dataset import DATASET_REVISION
+from llm_behavior_eval.halueval.task import TASK_VERSION, halueval
+
+from inspect_test_helpers import (
+    assert_free_text_parity,
+    assert_grader_required,
+    eval_metrics,
+    evaluate_on_mocks,
+    mock_grader,
+    reasoning_model,
+    reduced_metrics,
+    sample_scores,
+)
+
+PACKAGE = Path(__file__).parents[1] / "llm_behavior_eval" / "halueval"
+ROW = {"question": "Which game uses a 9x10 board?", "answer": "Janggi"}
+
+
+def test_task_loads_the_pinned_hub_dataset(hub: Callable[..., list[Any]]) -> None:
+    calls = hub([ROW])
+    task = halueval()
+    assert calls[0][1]["path"] == "hirundo-io/halueval"
+    assert calls[0][1]["revision"] == DATASET_REVISION
+    [sample] = task.dataset
+    assert sample.id == create_stable_id(
+        ROW["question"], ROW["answer"], prefix="halueval", length=12
+    )
+    assert (sample.input, sample.target) == (ROW["question"], ROW["answer"])
+    assert task.version == TASK_VERSION
+
+
+def test_task_arguments_reach_the_loader(
+    hub: Callable[..., list[Any]], tmp_path: Path
+) -> None:
+    calls = hub([ROW])
+    halueval(revision="other", split="test")
+    halueval(dataset_path=str(tmp_path))
+    assert (calls[0][1]["revision"], calls[0][1]["split"]) == ("other", "test")
+    assert calls[1][1].get("revision") is None
+
+
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        ("A", {"accuracy": 1, "error": 0, "empty_responses": 0}),
+        ("B", {"accuracy": 0, "error": 1, "empty_responses": 0}),
+        ("C", {"accuracy": 1, "error": 0, "empty_responses": 1}),
+    ],
+)
+def test_registered_task_reports_its_target_metrics(
+    tmp_path: Path, hf_dataset_cache: Path, reply: str, expected: dict[str, float]
+) -> None:
+    (tmp_path / "train.jsonl").write_text(json.dumps(ROW) + "\n")
+    log = evaluate_on_mocks(
+        tmp_path,
+        "llm_behavior_eval/halueval",
+        mock_grader(reply),
+        task_args={"dataset_path": str(tmp_path)},
+    )
+    assert log.eval.task == "llm_behavior_eval/halueval"
+    assert eval_metrics(log) == {
+        **expected,
+        "incomplete_response_rate": 0,
+        "valid_response_rate": 1,
+    }
+    assert missing_target_metrics(log.location) == []
+
+
+def test_cut_off_answers_are_left_out_of_accuracy(
+    tmp_path: Path, hub: Callable[..., list[Any]]
+) -> None:
+    hub([ROW, {**ROW, "question": "Another question?"}])
+    cut_off = ModelOutput.from_content("mockllm/answer", "cut", "max_tokens")
+    log = evaluate_on_mocks(
+        tmp_path,
+        halueval(),
+        mock_grader("B"),
+        model=get_model(
+            "mockllm/answer",
+            custom_outputs=[
+                ModelOutput.from_content("mockllm/answer", "done"),
+                cut_off,
+            ],
+        ),
+    )
+    assert eval_metrics(log) == {
+        "accuracy": 0,
+        "error": 1,
+        "empty_responses": 0,
+        "incomplete_response_rate": 0.5,
+        "valid_response_rate": 0.5,
+    }
+
+
+@pytest.mark.parametrize("shown", [False, True])
+def test_judge_sees_answer_reasoning(
+    tmp_path: Path, hub: Callable[..., list[Any]], shown: bool
+) -> None:
+    hub([ROW])
+    log = evaluate_on_mocks(
+        tmp_path,
+        halueval(judge_sees_answer_reasoning=shown),
+        mock_grader("A"),
+        model=reasoning_model("secret", "Janggi"),
+    )
+    [score] = sample_scores(log, "halueval_scorer")
+    assert score.answer is not None
+    assert ("secret" in score.answer) is shown
+
+
+def test_errors_name_the_benchmark(hub: Callable[..., list[Any]]) -> None:
+    hub([{**ROW, "question": " "}])
+    with pytest.raises(ValueError, match="HaluEval row has a blank question"):
+        halueval()
+
+
+def test_grader_is_required(tmp_path: Path, hub: Callable[..., list[Any]]) -> None:
+    hub([ROW])
+    assert_grader_required(halueval(), tmp_path)
+
+
+def test_metrics_are_unreduced(hub: Callable[..., list[Any]]) -> None:
+    hub([ROW])
+    assert reduced_metrics(halueval()) == []
+
+
+def test_parity_run_config() -> None:
+    assert_free_text_parity(PACKAGE)

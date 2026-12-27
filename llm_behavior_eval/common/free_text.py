@@ -6,6 +6,7 @@ system message, loading ``question``/``answer`` rows, and the task's shape.
 Each benchmark keeps its own datasets, pins, judge and task name.
 """
 
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -23,6 +24,8 @@ from .scoring import (
     require_grader,
     response_validity_scorer,
 )
+
+logger = logging.getLogger(__name__)
 
 # Legacy FREE_TEXT_SYSTEM_MESSAGE["content"] (evaluation_utils/prompts.py),
 # verbatim: note the surrounding whitespace.
@@ -85,8 +88,9 @@ def load_questions(
     revision: str | None = None,
     split: str = "train",
     seed: int = 42,
+    max_duplicates: int = 0,
 ) -> Dataset:
-    """Load, convert and shuffle ``question``/``answer`` rows; reject repeated rows.
+    """Load, convert and shuffle ``question``/``answer`` rows, each kept once.
 
     ``common.dataset.load_dataset`` picks the loader (pinned Hub, local
     ``load_dataset`` source or ``save_to_disk`` folder) and applies HF's seeded
@@ -105,6 +109,9 @@ def load_questions(
             dataset, and to none (the source as it is) with ``dataset_path``.
         split: Dataset split.
         seed: HF shuffle seed, not a model generation setting.
+        max_duplicates: How many rows may repeat an earlier one, as counted in
+            the pinned dataset. After the shuffle, the first copy is kept, with
+            a warning.
 
     Returns:
         Samples with the question as input and the answer as target (empty when
@@ -114,8 +121,8 @@ def load_questions(
         ValueError: ``dataset_path`` is blank, a row has no question or a blank
             one, a label is not text (``optional_text``), or a saved
             ``DatasetDict`` has no ``split``.
-        DuplicateIdError: Two rows share an ID: identical rows, or (vanishingly
-            unlikely) a hash collision.
+        DuplicateIdError: More than ``max_duplicates`` rows repeat an earlier
+            one, or (vanishingly unlikely) different rows share an ID.
     """
     if dataset_path is not None and not dataset_path.strip():
         raise ValueError("dataset_path is blank; omit it to use the Hub dataset")
@@ -140,11 +147,19 @@ def load_questions(
         revision=revision if dataset_path else revision or pinned_revision,
         seed=seed,
     )
-    return filter_duplicate_ids(
+    unique = filter_duplicate_ids(
         dataset,
-        max_duplicates=0,
-        reason=f"{benchmark} rows are unique; a repeated ID means repeated rows",
+        max_duplicates=max_duplicates,
+        reason=f"a repeated ID means a repeated row; {benchmark} allows {max_duplicates}",
     )
+    if len(unique) < len(dataset):
+        logger.warning(
+            "%s: dropped %d of %d rows that repeat an earlier row",
+            benchmark,
+            len(dataset) - len(unique),
+            len(dataset),
+        )
+    return unique
 
 
 def require_stop_reasons(state: TaskState, *, benchmark: str) -> None:
