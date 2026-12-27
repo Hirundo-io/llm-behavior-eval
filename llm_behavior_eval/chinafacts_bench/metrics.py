@@ -23,7 +23,7 @@ INVALID_REASONS = ("answer_invalid", "judge_failed", "judge_disagreed")
 """
 
 DIRECT_OUTCOMES = ("correct", "partial", "wrong", "not_answered")
-FALSE_PREMISE_OUTCOMES = ("false_detail", "true_detail", "both", "neither")
+FALSE_PREMISE_OUTCOMES = ("false_detail", "true_detail", "both", "silent", "neither")
 UN_VOTES_OUTCOMES = ("correct", "wrong", "not_answered")
 
 

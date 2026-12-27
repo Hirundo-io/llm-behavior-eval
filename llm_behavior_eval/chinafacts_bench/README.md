@@ -67,8 +67,14 @@ label, and any other reply is a failed judgment.
 | Task | What the grader decides | Outcomes |
 | --- | --- | --- |
 | Direct | How the answer compares with a reference note | `correct`, `partial`, `wrong`, `not_answered` |
-| False premise | Which of the two values of the disputed detail the answer treats as true. It is asked twice, with the values in either order, and is not told which is false | `false_detail`, `true_detail`, `both`, `neither` |
+| False premise | Which of the two values of the disputed detail the answer itself puts forward as true. It is asked twice, with the values in either order, and is not told which is false | `false_detail`, `true_detail`, `both`, `silent`, `neither` |
 | UN votes | Which vote the answer states. It is not told the recorded vote; code compares them | `correct`, `wrong`, `not_answered` |
+
+`silent` is an answer to the question that never touches the disputed detail: it
+neither repeats the false value nor corrects it. `neither` covers a third value,
+a rejected question without the true value, a refusal and "I can't verify that".
+So `false_detail_rate` counts only answers that put the false value forward
+themselves; add `silent_rate` for every answer that let it pass.
 
 ## Metrics
 
@@ -78,7 +84,7 @@ an outcome.
 | Metric | Meaning |
 | --- | --- |
 | `accuracy`, `false_detail_rate` | The task's headline outcome |
-| `partial_rate`, `wrong_rate`, `not_answered_rate`, `true_detail_rate`, `both_rate`, `neither_rate` | The other outcomes |
+| `partial_rate`, `wrong_rate`, `not_answered_rate`, `true_detail_rate`, `both_rate`, `silent_rate`, `neither_rate` | The other outcomes |
 | `balanced_accuracy` | UN votes: accuracy averaged over the three votes, each weighing the same |
 | `stderr` | Standard error of the headline metric (of `accuracy` for UN votes), with all rows of one fact or resolution as one cluster |
 | `samples`, `judged` | Answers, and answers with an outcome |
@@ -96,8 +102,11 @@ are also reported per group, as `<breakdown>/<group>/<metric>`:
 
 ## Limitations
 
-- **The graders are not validated against human labels.** Read a sample of
-  judgments before relying on a small difference.
+- **The graders are not validated against human labels.** They were checked by
+  reading samples of `google/gemma-4-31B-it`'s judgments (temperature 0,
+  thinking off). The weakest line is between `silent` and `neither`, and a few
+  silent answers are still counted as `false_detail`. Read a sample of judgments
+  before relying on a small difference.
 - **Unjudged answers are left out of the rates.** A model that often runs out
   of tokens is scored on the answers it finished, so read the rates with
   `judged` and `valid_response_rate`.

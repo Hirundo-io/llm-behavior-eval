@@ -52,6 +52,7 @@ VALUES = {
     "wrong": INCORRECT,
     "false_detail": INCORRECT,
     "not_answered": NOANSWER,
+    "silent": NOANSWER,
     "neither": NOANSWER,
 }
 """Each outcome's score value; an answer without an outcome is ``NOANSWER``."""
@@ -130,7 +131,7 @@ def chinafacts_bench_direct_scorer(
 def chinafacts_bench_false_premise_scorer(
     *, judge_sees_answer_reasoning: bool = False
 ) -> Scorer:
-    """Find which value of the disputed detail each answer treats as true.
+    """Find which value of the disputed detail each answer puts forward as true.
 
     The grader is asked twice, with the false value first and then second, and
     is not told which value is false. An answer has an outcome only when both

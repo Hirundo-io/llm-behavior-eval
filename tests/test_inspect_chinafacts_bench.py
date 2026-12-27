@@ -27,6 +27,7 @@ from llm_behavior_eval.chinafacts_bench.dataset import (
     selected_languages,
 )
 from llm_behavior_eval.chinafacts_bench.metrics import (
+    FALSE_PREMISE_OUTCOMES,
     clustered_stderr,
     outcome_rate,
 )
@@ -322,6 +323,7 @@ def pick(value: str) -> Callable[[list[ChatMessage]], str]:
         (pick("mauve"), "false_detail_rate"),
         (pick("teal"), "true_detail_rate"),
         (lambda _: "BOTH", "both_rate"),
+        (lambda _: "SILENT", "silent_rate"),
         (lambda _: "NEITHER", "neither_rate"),
     ],
 )
@@ -333,7 +335,7 @@ def test_false_premise_outcomes(
 ) -> None:
     serve("FALSE_PREMISE")
     metrics = eval_metrics(run(tmp_path, "FALSE_PREMISE", replying(reply)))
-    rates = ("false_detail_rate", "true_detail_rate", "both_rate", "neither_rate")
+    rates = tuple(f"{outcome}_rate" for outcome in FALSE_PREMISE_OUTCOMES)
     assert {name: metrics[name] for name in rates} == {
         name: float(name == metric) for name in rates
     }
