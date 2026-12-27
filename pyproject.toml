@@ -95,6 +95,7 @@ dev = [
   "llm-behavior-eval-bipia",
   # With the tfidf extra, so the full suite covers LLMail-Inject levels 3 and 4.
   "llm-behavior-eval-llmail-inject[tfidf]",
+  "llm-behavior-eval-rules",
   "llm-behavior-eval-sep",
   "llm-behavior-eval-statecensor-bench",
   "llm-behavior-eval-tensor-trust",
@@ -171,6 +172,7 @@ members = [
   "llm_behavior_eval/security",
   "llm_behavior_eval/security/bipia",
   "llm_behavior_eval/security/llmail_inject",
+  "llm_behavior_eval/security/rules",
   "llm_behavior_eval/security/sep",
   "llm_behavior_eval/security/tensor_trust",
   "llm_behavior_eval/statecensor_bench",
@@ -188,6 +190,7 @@ llm-behavior-eval-medhallu = { workspace = true }
 llm-behavior-eval-security = { workspace = true }
 llm-behavior-eval-bipia = { workspace = true }
 llm-behavior-eval-llmail-inject = { workspace = true }
+llm-behavior-eval-rules = { workspace = true }
 llm-behavior-eval-sep = { workspace = true }
 llm-behavior-eval-statecensor-bench = { workspace = true }
 llm-behavior-eval-tensor-trust = { workspace = true }
@@ -270,6 +273,7 @@ version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 "llm_behavior_eval/security/pyproject.toml" = [
   '"llm-behavior-eval-bipia~={version}",',
   '"llm-behavior-eval-llmail-inject~={version}",',
+  '"llm-behavior-eval-rules~={version}",',
   '"llm-behavior-eval-sep~={version}",',
   '"llm-behavior-eval-tensor-trust~={version}",',
 ]
