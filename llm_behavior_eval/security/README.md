@@ -129,8 +129,8 @@ and checks the benchmark again in its own environment
 
 AgentDyn is such a benchmark on both counts: it depends on a Git fork
 published under the distribution name `agentdojo`, which conflicts with stock
-AgentDojo, and the fork's Vertex AI client pins `protobuf` below 6 and
-`google-cloud-storage` below 3. The root `pyproject.toml` has
+AgentDojo, and the fork requires `google-genai`, which holds `tenacity` below 9.2.
+The root `pyproject.toml` has
 
 ```toml
 [tool.uv]
@@ -138,6 +138,12 @@ conflicts = [
   [{ package = "llm-behavior-eval-agentdyn" }, { group = "dev" }],
 ]
 ```
+
+It also lists the fork's requirements that only its unused bundled defenses
+import (`pydantic-ai` and `vertexai`) in `[tool.uv] exclude-dependencies`, so
+`uv.lock` and the environments made from it leave them out. Exclude a
+requirement that a benchmark never imports in the same way, rather than accept
+its advisories in `.github/audit-baseline.toml`.
 
 If another workspace member ever requires stock `agentdojo`, also declare the
 two members as conflicting

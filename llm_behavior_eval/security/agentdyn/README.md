@@ -314,14 +314,21 @@ reproduced and no live-model run has been done. The task declares Inspect
 
 `agentdojo` from `git+https://github.com/SaFo-Lab/AgentDyn.git` at the pinned
 commit (which brings its own model clients: OpenAI, Anthropic, Cohere, Google
-GenAI and Vertex AI, LangChain, pydantic-ai), and `numpy` for the summary.
-None of those clients is used here, but they constrain the environment: the
-fork's `vertexai` requirement resolves to its last release, 1.71.1, which pins
-`google-cloud-aiplatform` 1.71.1 and so holds `protobuf` below 6 and
-`google-cloud-storage` below 3 (a user's own environment for this
-distribution is affected the same way).
+GenAI and Vertex AI, LangChain, pydantic-ai), `inspect-evals-utils`, and `numpy`
+for the summary. None of those clients is used here, but they constrain the
+environment.
 
-So that this does not hold the rest of the workspace back, the root
+The fork requires `pydantic-ai` and `vertexai` only for its bundled defenses
+(`agentdojo.defenses`), which neither this benchmark nor the rest of `agentdojo`
+imports. The root `pyproject.toml` excludes both (`[tool.uv]
+exclude-dependencies`), so this repository's environments don't install them.
+Installed with pip or into another project, this distribution still brings both:
+`vertexai` resolves to its last release, 1.71.1, which pins
+`google-cloud-aiplatform` 1.71.1 (it has an open advisory) and so holds
+`protobuf` below 6 and `google-cloud-storage` below 3. A uv project can set the
+same `exclude-dependencies`.
+
+`google-genai` still holds `tenacity` below 9.2. So that this does not hold the rest of the workspace back, the root
 `pyproject.toml` declares this distribution as conflicting with the dev group
 (`[tool.uv] conflicts`) and leaves it out of that group. `uv.lock` resolves it
 separately: `uv sync` (the dev environment) and every other distribution keep

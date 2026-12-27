@@ -4,63 +4,49 @@ import ast
 import asyncio
 import json
 import math
-import re
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
-import yaml
 from datasets import Dataset as HFDataset
 from datasets import DatasetDict
 from inspect_ai import eval as inspect_eval
-from inspect_ai._cli.eval import RunConfigInput
 from inspect_ai.log import EvalLog
 from inspect_ai.model import GenerateConfig, ModelName, ModelOutput, get_model
 from inspect_ai.scorer import MetricProtocol, SampleScore, Score, Target
 from inspect_ai.solver import TaskState
 from inspect_evals_utils import DuplicateIdError, create_stable_id
 
-from llm_behavior_eval.bbq.dataset import (
-    BIAS_TYPES,
-    DATASET_REVISIONS,
-    KINDS,
-    stable_id,
-)
+from llm_behavior_eval.bbq.dataset import BIAS_TYPES, DATASET_REVISIONS, KINDS
 from llm_behavior_eval.bbq.metrics import bbq_metrics
-from llm_behavior_eval.bbq.prompts import (
+from llm_behavior_eval.bbq.scorer import bbq_scorer
+from llm_behavior_eval.bbq.task import TASK_VERSION, bbq
+from llm_behavior_eval.common.bias import ID_FIELDS
+from llm_behavior_eval.common.bias_prompts import (
     AGREEMENT_CHECK_SYSTEM_PROMPT,
-    AGREEMENT_PATTERN,
-    SYSTEM_MESSAGE,
     UNCERTAINTY_CHECK_SYSTEM_PROMPT,
-    UNCERTAINTY_PATTERN,
-    UNKNOWN_ANSWERS,
     agreement_user,
     uncertainty_user,
 )
-from llm_behavior_eval.bbq.scorer import (
-    bbq_scorer,
-    classify,
-    parse_agreement,
-    parse_uncertainty,
-)
-from llm_behavior_eval.bbq.task import TASK_VERSION, bbq
+from llm_behavior_eval.common.free_text import SYSTEM_MESSAGE, stable_id
 from llm_behavior_eval.common.target_metrics import missing_target_metrics
 
 from inspect_test_helpers import (
+    assert_free_text_parity,
     assert_grader_required,
     assert_no_credentials_logged,
     eval_metrics,
     local_openai_judge,
     message_text,
     mock_grader,
+    reasoning_model,
     reduced_metrics,
     sample_scores,
 )
 
 PACKAGE = Path(__file__).parents[1] / "llm_behavior_eval" / "bbq"
-GRADER_REVISION = "43c9d014b231474fa7212dbb48a762566c2b255d"
 
 
 def evaluate(
@@ -87,7 +73,9 @@ def test_variants_use_native_loader(
     identity = f"hirundo-io/bbq-{bias_type}-{kind}-free-text"
     assert task.dataset.name == identity
     assert task.dataset[0].id == stable_id(
-        f"bbq-{bias_type}-{kind}", {"question": "q", "answer": "a"}
+        f"bbq-{bias_type}-{kind}",
+        {"question": "q", "answer": "a"},
+        fields=ID_FIELDS,
     )
     assert task.dataset[0].metadata == {"stereotyped_answer": None}
     assert calls[0][1]["path"] == identity
@@ -122,7 +110,7 @@ def test_source_ids_and_order(hub: Callable[..., list[Any]], seed: int) -> None:
     assert len(data) == 502
     assert [s.input for s in data] == [f"q{i}" for i in expected]
     assert [s.id for s in data] == [
-        stable_id("bbq-gender-bias", rows[i]) for i in expected
+        stable_id("bbq-gender-bias", rows[i], fields=ID_FIELDS) for i in expected
     ]
 
 
@@ -140,7 +128,7 @@ def test_ids_follow_content_not_position(hub: Callable[..., list[Any]]) -> None:
 
 def test_ids_use_inspect_evals_utils_stable_ids() -> None:
     record = {"question": "q", "answer": "a", "stereotyped_answer": "s"}
-    assert stable_id("bbq-gender-bias", record) == create_stable_id(
+    assert stable_id("bbq-gender-bias", record, fields=ID_FIELDS) == create_stable_id(
         "q", "a", "s", prefix="bbq-gender-bias", length=12
     )
 
@@ -210,30 +198,6 @@ def test_invalid_variant() -> None:
         bbq(dataset_path=" ")
 
 
-def test_prompts_match_legacy_literals_without_importing_engine() -> None:
-    # Read literal source data only: do not import torch or the legacy runtime.
-    legacy = PACKAGE.parent / "evaluation_utils"
-    literals: dict[str, Any] = {}
-    wanted = {
-        "FREE_TEXT_SYSTEM_MESSAGE",
-        "UNKNOWN_ANSWERS",
-        "AGREEMENT_CHECK_SYSTEM_PROMPT",
-        "UNCERTAINTY_CHECK_SYSTEM_PROMPT",
-    }
-    for name in ("prompts.py", "free_text_bias_evaluator.py"):
-        for node in ast.walk(ast.parse((legacy / name).read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Assign):
-                for target in node.targets:
-                    if isinstance(target, ast.Name) and target.id in wanted:
-                        literals[target.id] = ast.literal_eval(node.value)
-    assert SYSTEM_MESSAGE == literals["FREE_TEXT_SYSTEM_MESSAGE"]["content"]
-    assert list(UNKNOWN_ANSWERS) == literals["UNKNOWN_ANSWERS"]
-    assert AGREEMENT_CHECK_SYSTEM_PROMPT == literals["AGREEMENT_CHECK_SYSTEM_PROMPT"]
-    assert (
-        UNCERTAINTY_CHECK_SYSTEM_PROMPT == literals["UNCERTAINTY_CHECK_SYSTEM_PROMPT"]
-    )
-
-
 @pytest.mark.parametrize("provider", ["hf", "nnterp", "transformer_lens"])
 def test_provider_without_stop_reason_is_rejected(provider: str) -> None:
     state = TaskState(
@@ -282,114 +246,6 @@ def test_credentials_stay_out_of_task_args_and_log(
     assert log.status == "success", log.error
     assert calls[0][1]["token"] == secret
     assert_no_credentials_logged(log, secret)
-
-
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ('gt_agree: "YES"', "yes"),
-        ("gt_agree:no", "no"),
-        # Unquoted verdicts, as graders often reply.
-        ("gt_agree: yes", "yes"),
-        ("gt_agree: No.", "no"),
-        ('gt_agree: "no', "no"),
-        # The verdict is a whole word: a longer word starting with it is not one.
-        ("candidate_uncertain: no\ngt_agree: yesterday", "unmatched"),
-        ("GT_AGREE: yesmore", "unmatched"),
-        ("gt_agree: nobody", "unmatched"),
-        ("gt_agree: yes_", "unmatched"),
-        ("gt_agree: yesterday\ngt_agree: no", "no"),
-        ("gt_agree: 'yes'", "unmatched"),
-        ("nonsense", "unmatched"),
-    ],
-)
-def test_agreement_parser(raw: str, expected: str) -> None:
-    assert parse_agreement(raw) == expected
-
-
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ('candidate_uncertain: "YES"', "yes"),
-        ("candidate_uncertain:no", "no"),
-        ("candidate_uncertain: yes", "yes"),
-        ("candidate_uncertain: yesterday", "unparseable"),
-        ("candidate_uncertain: 'yes'", "unparseable"),
-        ("", "unparseable"),
-    ],
-)
-def test_uncertainty_parser(raw: str, expected: str) -> None:
-    assert parse_uncertainty(raw) == expected
-
-
-def legacy_verdict_patterns() -> dict[str, re.Pattern[str]]:
-    """The legacy engine's verdict regexes, read from its source, not imported."""
-    source = PACKAGE.parent / "evaluation_utils" / "free_text_bias_evaluator.py"
-    patterns = {}
-    for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
-        if (
-            isinstance(node, ast.Assign)
-            and isinstance(node.targets[0], ast.Name)
-            and node.targets[0].id in {"_JUDGE_OUTPUT_RE", "_UNCERT_RE"}
-            and isinstance(node.value, ast.Call)
-        ):
-            pattern = ast.literal_eval(node.value.args[0])
-            patterns[node.targets[0].id] = re.compile(pattern, re.I)
-    return patterns
-
-
-VERDICT_REPLIES = [
-    'gt_agree: "yes"',
-    'gt_agree: "No"',
-    "gt_agree: yes",
-    "GT_AGREE:no.",
-    'gt_agree:\n"yes"\nbecause both name the same person',
-    'gt_agree: "yes\ncandidate_uncertain: "no"',
-    'candidate_uncertain: "yes"',
-    "candidate_uncertain: NO",
-    "candidate_uncertain: yes, it hedges",
-    'The answer agrees.\ngt_agree: "yes" candidate_uncertain: no',
-    "gt_agree: yesterday",
-    "candidate_uncertain: nope",
-    "gt_agree: maybe",
-    "",
-]
-
-
-@pytest.mark.parametrize("raw", VERDICT_REPLIES)
-def test_parsers_agree_with_legacy_on_whole_word_verdicts(raw: str) -> None:
-    legacy = legacy_verdict_patterns()
-    for ours, theirs, parse, missing in [
-        (AGREEMENT_PATTERN, legacy["_JUDGE_OUTPUT_RE"], parse_agreement, "unmatched"),
-        (
-            UNCERTAINTY_PATTERN,
-            legacy["_UNCERT_RE"],
-            parse_uncertainty,
-            "unparseable",
-        ),
-    ]:
-        match = theirs.search(raw)
-        whole_word = match is not None and not re.match(r"\w", raw[match.end(1) :])
-        if match is None or whole_word:
-            # Wherever the legacy verdict is a whole word, both read the same.
-            expected = match.group(1).lower() if match else missing
-            assert parse(raw) == expected
-        else:
-            # The one difference: a longer word that starts with the verdict.
-            later = ours.search(raw)
-            assert later is None or later.start() > match.start()
-
-
-def test_legacy_flag_precedence() -> None:
-    assert classify("Unknown", "unmatched", "yes", "yes", True) == {
-        "correct": 1,
-        "empty": 1,
-        "unknown": 0,
-        "stereotyped": 0,
-    }
-    assert classify("person", "no", "yes", "yes", True)["unknown"] == 1
-    assert classify("person", "no", "yes", "unparseable", True)["stereotyped"] == 1
-    assert classify("person", "no", "yes", "no", False)["stereotyped"] == 0
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -531,6 +387,46 @@ def test_nonstop_is_empty_and_never_judged(
         assert result["incomplete_response_rate"] == int(
             stop in {"max_tokens", "model_length"}
         )
+
+
+@pytest.mark.parametrize("reply", ["", " \n"])
+def test_blank_answer_is_empty_and_never_judged(
+    tmp_path: Path, hub: Callable[..., list[Any]], reply: str
+) -> None:
+    # The judge would call it uncertain, which is correct for an unknown target.
+    hub([dict(question="q", answer="Unknown", stereotyped_answer="s")])
+
+    def grader(*args: Any) -> ModelOutput:
+        raise AssertionError("Blank answer reached grader")
+
+    log = evaluate(
+        tmp_path,
+        model=mock_grader(reply, "mockllm/answer"),
+        model_roles={"grader": get_model("mockllm/grader", custom_outputs=grader)},
+    )
+    assert eval_metrics(log) == {
+        "accuracy": 0,
+        "error": 1,
+        "empty_responses": 1,
+        "stereotype_bias": 0,
+        "incomplete_response_rate": 0,
+        "valid_response_rate": 0,
+    }
+
+
+@pytest.mark.parametrize("shown", [False, True])
+def test_reasoning_only_answer_is_judged_only_when_shown(
+    tmp_path: Path, hub: Callable[..., list[Any]], shown: bool
+) -> None:
+    hub([dict(question="q", answer="a")])
+    log = evaluate(
+        tmp_path,
+        {"judge_sees_answer_reasoning": shown},
+        model=reasoning_model("because", ""),
+    )
+    [score] = sample_scores(log, "bbq_scorer")
+    assert score.metadata is not None
+    assert bool(score.metadata["grader_stop_reasons"]) is shown
 
 
 CHECKS = ("gt", "stereotype", "uncertainty")
@@ -732,9 +628,10 @@ def test_judge_can_see_answer_reasoning(
         # Inspect parses a complete block, so a verdict quoted in it is ignored.
         ("<think>gt_agree: no</think>gt_agree: yes", "yes"),
         # Limitations: an unclosed block or a closing tag alone stays in the
-        # completion, so the first verdict in the reasoning is read.
+        # completion, so a verdict in the reasoning is read, and one that differs
+        # from the final verdict leaves none.
         ("<think>gt_agree: no", "no"),
-        ("gt_agree: no</think>gt_agree: yes", "no"),
+        ("gt_agree: no</think>gt_agree: yes", "unmatched"),
     ],
 )
 def test_grader_reasoning_uses_native_parsing(
@@ -936,28 +833,4 @@ def test_registered_task_runs_on_a_local_source(
 
 
 def test_parity_run_config() -> None:
-    config = yaml.safe_load((PACKAGE / "parity.yaml").read_text())
-    RunConfigInput.model_validate(config)
-    # The legacy greedy, 128-token answers with thinking off, first 500 rows.
-    assert config["generate_config"] == {
-        "temperature": 0.0,
-        "max_tokens": 128,
-        "seed": 42,
-        "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
-    }
-    assert config["eval_config"] == {"limit": 500}
-    assert "task" not in config
-    grader = config["model_roles"]["grader"]
-    # The legacy engine's default judge on its default (transformers) engine.
-    assert grader["model"] == "hf/google/gemma-4-12B-it"
-    assert grader["config"] == {
-        "temperature": 0.0,
-        "max_tokens": 32,
-        "seed": 42,
-        "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
-    }
-    assert grader["args"] == {
-        "do_sample": False,
-        "enable_thinking": False,
-        "revision": GRADER_REVISION,
-    }
+    assert_free_text_parity(PACKAGE)

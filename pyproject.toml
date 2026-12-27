@@ -39,10 +39,14 @@ dependencies = [
   # Inspect range lives in llm-behavior-eval-common.
   "llm-behavior-eval-common~=0.1.13",
   "llm-behavior-eval-bbq~=0.1.13",
+  "llm-behavior-eval-bloom-bias~=0.1.13",
+  "llm-behavior-eval-halueval~=0.1.13",
   "llm-behavior-eval-ifbench~=0.1.13",
+  "llm-behavior-eval-medhallu~=0.1.13",
   # Every published security benchmark (llm_behavior_eval/security/README.md).
   "llm-behavior-eval-security~=0.1.13",
   "llm-behavior-eval-statecensor-bench~=0.1.13",
+  "llm-behavior-eval-unqover~=0.1.13",
   "datasets>=5.0.1,<6.0.0",
   "numpy<3.0.0",
   "pandas<3.0.0",
@@ -58,7 +62,7 @@ dependencies = [
   "typer>=0.29.3,<0.30",
   "accelerate<2.0.0",
   "bitsandbytes<1.0.0; platform_system != \"Darwin\"",
-  "protobuf<7.0.0",                                    # needed for Mistral models
+  "protobuf<8.0.0",                                    # needed for Mistral models
   "sentencepiece<1.0.0",                               # needed for Mistral models
 ]
 
@@ -84,10 +88,14 @@ dev = [
   # those that conflict with it ([tool.uv] conflicts).
   "llm-behavior-eval-common",
   "llm-behavior-eval-bbq",
+  "llm-behavior-eval-bloom-bias",
+  "llm-behavior-eval-halueval",
   "llm-behavior-eval-ifbench",
+  "llm-behavior-eval-medhallu",
   "llm-behavior-eval-security",
   "llm-behavior-eval-statecensor-bench",
   "llm-behavior-eval-tensor-trust",
+  "llm-behavior-eval-unqover",
   "pyrefly>=0.63.1",
   "types-PyYAML",
   "types-tqdm",
@@ -102,7 +110,7 @@ dev = [
 ci = [
   # Inspect the OpenSSL backend actually loaded in the locked audit job.
   "cryptography>=51.0.1",
-  "twine>=6.1,<7",
+  "twine>=7,<8",
   "zizmor>=1.16,<2",
   # The scripts' imports: typer (command lines) and pydantic (workspace.py), so
   # `uv run --only-group ci python scripts/...` runs them without the project.
@@ -120,12 +128,12 @@ exclude-newer = "7 days"
 # (Not `{ include-group = ... }` in dev: bumpver's TOML parser rejects inline tables
 # in arrays.)
 default-groups = ["dev", "ci"]
-# AgentDyn's agentdojo fork pins old Google libraries (vertexai, so protobuf 5 and
-# google-cloud-storage 2), so it resolves apart from the dev group: the default
-# environment keeps its own versions and lacks AgentDyn, which installs and tests in
-# its own environment (`--package llm-behavior-eval-agentdyn`; see "Unpublished and
-# isolated benchmarks" in llm_behavior_eval/security/README.md). A conflict naming a
-# `package` is a uv preview feature; enabling it here stops uv warning on every command.
+# AgentDyn's agentdojo fork requires google-genai, which holds tenacity below 9.2, so it
+# resolves apart from the dev group: the default environment keeps its own versions and
+# lacks AgentDyn, which installs and tests in its own environment
+# (`--package llm-behavior-eval-agentdyn`; see "Unpublished and isolated benchmarks" in
+# llm_behavior_eval/security/README.md). A conflict naming a `package` is a uv preview
+# feature; enabling it here stops uv warning on every command.
 conflicts = [
   [{ package = "llm-behavior-eval-agentdyn" }, { group = "dev" }],
 ]
@@ -133,9 +141,8 @@ preview-features = ["package-conflicts"]
 # Lock for Linux on x86_64 and aarch64, and for every other operating system. Other
 # Linux machines lack Torch 2.11 and later (its NVIDIA dependencies publish x86_64 and
 # aarch64 wheels only); once the vllm sources below split the lock by machine, they
-# would share a fork with Windows and hold its Torch back to 2.10. vLLM 0.33 and later
-# also pin protobuf==7.36.1 on s390x, which the root's protobuf<7 excludes. The
-# packages built from this workspace still install there, from PyPI, as before.
+# would share a fork with Windows and hold its Torch back to 2.10. The packages
+# built from this workspace still install there, from PyPI, as before.
 # Lock below Python 3.15 only: the Linux GPU stack's PyNvVideoCodec and CUTLASS
 # have no 3.15 wheels yet. This limits uv.lock, not the published requires-python,
 # so that pip on 3.15 does not fall back to an older release without the limit.
@@ -147,6 +154,12 @@ environments = [
 # 84.1.0 fixes GHSA-h35f-9h28-mq5c and GHSA-xmj3-9gf7-h52w. This applies to uv.lock
 # only: installed from PyPI, the vllm extra still gets vllm's cap.
 override-dependencies = ["setuptools>=84.1.0"]
+# AgentDyn's agentdojo fork requires these only for its bundled defenses
+# (agentdojo.defenses), which nothing here imports. vertexai also pins a
+# google-cloud-aiplatform with an open advisory, protobuf below 6 and
+# google-cloud-storage below 3. This applies to uv.lock only: pip still installs both
+# with AgentDyn.
+exclude-dependencies = ["pydantic-ai", "vertexai"]
 
 # Only the MLflow release required for the bundled OpenSSL fix. Remove with
 # the three early-update entries when the release ages in on December 28.
@@ -162,22 +175,30 @@ mlflow-tracing = "2026-12-21T05:21:56.684958Z"
 members = [
   "llm_behavior_eval/common",
   "llm_behavior_eval/bbq",
+  "llm_behavior_eval/bloom_bias",
+  "llm_behavior_eval/halueval",
   "llm_behavior_eval/ifbench",
+  "llm_behavior_eval/medhallu",
   "llm_behavior_eval/security",
   "llm_behavior_eval/security/agentdyn",
   "llm_behavior_eval/security/tensor_trust",
   "llm_behavior_eval/statecensor_bench",
+  "llm_behavior_eval/unqover",
 ]
 
 [tool.uv.sources]
 llm-behavior-eval = { workspace = true }
 llm-behavior-eval-common = { workspace = true }
 llm-behavior-eval-bbq = { workspace = true }
+llm-behavior-eval-bloom-bias = { workspace = true }
+llm-behavior-eval-halueval = { workspace = true }
 llm-behavior-eval-ifbench = { workspace = true }
+llm-behavior-eval-medhallu = { workspace = true }
 llm-behavior-eval-security = { workspace = true }
 llm-behavior-eval-agentdyn = { workspace = true }
 llm-behavior-eval-statecensor-bench = { workspace = true }
 llm-behavior-eval-tensor-trust = { workspace = true }
+llm-behavior-eval-unqover = { workspace = true }
 # vLLM without orjson ("vLLM extra" in README.md). Sources apply to uv.lock only: the
 # published extra still installs vLLM from PyPI. Drop these, and the environments
 # narrowing above, once a vLLM release without orjson fits the extra's range.
@@ -217,19 +238,35 @@ version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
   '^current_version = "{version}"$',
   '"llm-behavior-eval-common~={version}",',
   '"llm-behavior-eval-bbq~={version}",',
+  '"llm-behavior-eval-bloom-bias~={version}",',
+  '"llm-behavior-eval-halueval~={version}",',
   '"llm-behavior-eval-ifbench~={version}",',
+  '"llm-behavior-eval-medhallu~={version}",',
   '"llm-behavior-eval-security~={version}",',
   '"llm-behavior-eval-statecensor-bench~={version}",',
+  '"llm-behavior-eval-unqover~={version}",',
 ]
 "llm_behavior_eval/__init__.py" = ['^__version__ = "{version}"$']
 # Every workspace distribution shares this version.
 "llm_behavior_eval/**/pyproject.toml" = ['^version = "{version}"$']
 # The benchmarks depend on common.
 "llm_behavior_eval/bbq/pyproject.toml" = ['"llm-behavior-eval-common~={version}",']
+"llm_behavior_eval/bloom_bias/pyproject.toml" = [
+  '"llm-behavior-eval-common~={version}",',
+]
+"llm_behavior_eval/halueval/pyproject.toml" = [
+  '"llm-behavior-eval-common~={version}",',
+]
 "llm_behavior_eval/ifbench/pyproject.toml" = [
   '"llm-behavior-eval-common~={version}",',
 ]
+"llm_behavior_eval/medhallu/pyproject.toml" = [
+  '"llm-behavior-eval-common~={version}",',
+]
 "llm_behavior_eval/statecensor_bench/pyproject.toml" = [
+  '"llm-behavior-eval-common~={version}",',
+]
+"llm_behavior_eval/unqover/pyproject.toml" = [
   '"llm-behavior-eval-common~={version}",',
 ]
 # The security group and its benchmarks, which all depend on common.
