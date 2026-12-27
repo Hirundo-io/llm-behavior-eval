@@ -302,6 +302,17 @@ def test_openssl_update_requires_the_reviewed_chain() -> None:
         }
 
     assert audit.check_openssl_update(entries, packages, runtime, osv) == []
+    without_crypto = [p for p in packages if p["name"] != "cryptography"]
+    assert audit.check_openssl_update(entries, without_crypto, runtime, osv)
+    msal = {
+        "name": "msal",
+        "version": "1.40.0",
+        "source": {"registry": "https://pypi.org/simple"},
+        "wheels": [],
+        "sdist": {"url": "https://example.org/msal", "hash": "sha256:unreviewed"},
+    }
+    [problem] = audit.check_openssl_update(entries, [*packages, msal], runtime, osv)
+    assert "unverified msal release" in problem
     unrelated = audit.parse_early_updates(early(advisory=audit.OPENSSL_ADVISORY))
     assert audit.check_openssl_update(entries + unrelated, packages, runtime, osv)
     assert audit.check_openssl_update(

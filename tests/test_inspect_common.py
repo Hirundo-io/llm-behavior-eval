@@ -67,8 +67,8 @@ from llm_behavior_eval.common.free_text import (
     stable_id,
 )
 from llm_behavior_eval.common.hallucination import (
-    GRADER_TEMPLATE,
     GRADE_PATTERN,
+    GRADER_TEMPLATE,
     hallucination_metrics,
     judge_hallucination,
     parse_grade,

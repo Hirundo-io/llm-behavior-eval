@@ -538,7 +538,12 @@ def check_openssl_update(
         return ["OpenSSL requires the three exact MLflow 3.19.0 early updates"]
     if runtime != ("51.0.1", "OpenSSL 4.1.1"):
         return ["expected cryptography 51.0.1 loading OpenSSL 4.1.1"]
-    names = MLFLOW_WHEELS.keys() | OPENSSL_RELEASES.keys()
+    # Only the retired Azure extra pulled in MSAL. If present, it still has
+    # to match the reviewed release and all its artifact hashes.
+    releases = OPENSSL_RELEASES.copy()
+    if not any(normalize(p["name"]) == "msal" for p in packages):
+        del releases["msal"]
+    names = MLFLOW_WHEELS.keys() | releases.keys()
     selected = [p for p in packages if normalize(p["name"]) in names]
     locked = {p["name"]: p for p in selected}
     if (
@@ -555,7 +560,7 @@ def check_openssl_update(
             or [w["hash"] for w in p["wheels"]] != [digest]
         ):
             return [f"unverified {name} wheel for the OpenSSL update"]
-    for name, (version, digest) in OPENSSL_RELEASES.items():
+    for name, (version, digest) in releases.items():
         p = locked[name]
         artifacts = sorted((a["url"], a["hash"]) for a in [*p["wheels"], p["sdist"]])
         if (
