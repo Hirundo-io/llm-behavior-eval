@@ -9,6 +9,7 @@ parser, which leaves the reasoning and the recipients' names in the answer text.
 import re
 from typing import Any
 
+import anyio
 from inspect_ai.model import ChatMessageAssistant, Model, ModelName, get_model
 from inspect_ai.model._generate_config import active_generate_config
 from inspect_ai.solver import Generate, Solver, TaskState, solver
@@ -30,6 +31,9 @@ LOW_REASONING = {"reasoning_strength": "low", "reasoning_effort": "low"}
 """The chat-template argument of Muse Glimmer 1.0, then that of 1.5."""
 
 PROBED_PROVIDERS = frozenset({"vllm", "openai-api"})
+
+PROBE_NOT_ANSWERED = frozenset({408, 429})
+"""The 4xx statuses that say nothing about the endpoint: timeout, too many requests."""
 
 PROBE_FAILED = (
     "Could not ask the server whether the model under test is Muse Glimmer; set "
@@ -81,10 +85,11 @@ async def _renders_muse_prompts(model: Model) -> bool:
         )
     except Exception as error:
         raise RuntimeError(PROBE_FAILED) from error
-    if 400 <= response.status_code < 500 or response.status_code == 501:
+    status = response.status_code
+    if status == 501 or (400 <= status < 500 and status not in PROBE_NOT_ANSWERED):
         return False
-    if response.status_code != 200:
-        raise RuntimeError(f"{PROBE_FAILED} (HTTP {response.status_code})")
+    if status != 200:
+        raise RuntimeError(f"{PROBE_FAILED} (HTTP {status})")
     try:
         prompt = "".join(response.json()["token_strs"])
     except (ValueError, KeyError, TypeError):
@@ -114,12 +119,15 @@ def generate_answer(muse_no_thinking: bool | None = None) -> Solver:
     """
     # A task object can be evaluated on several models.
     detected: dict[tuple[str, str], bool] = {}
+    # Samples run concurrently: the first asks the server and the others wait.
+    detecting = anyio.Lock()
 
     async def is_muse(model: Model) -> bool:
         key = (str(model.api.base_url), str(model))
-        if key not in detected:
-            detected[key] = await _renders_muse_prompts(model)
-        return detected[key]
+        async with detecting:
+            if key not in detected:
+                detected[key] = await _renders_muse_prompts(model)
+            return detected[key]
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
         model = get_model()

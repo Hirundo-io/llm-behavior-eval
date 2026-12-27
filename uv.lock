@@ -3134,6 +3134,7 @@ name = "llm-behavior-eval-common"
 version = "0.1.13"
 source = { editable = "llm_behavior_eval/common" }
 dependencies = [
+    { name = "anyio" },
     { name = "datasets" },
     { name = "inspect-ai" },
     { name = "inspect-evals-utils", extra = ["huggingface"] },
@@ -3143,6 +3144,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "anyio", specifier = ">=4.14,<5" },
     { name = "datasets", specifier = ">=5.0.1,<6" },
     { name = "inspect-ai", specifier = ">=0.3.289" },
     { name = "inspect-evals-utils", extras = ["huggingface"], specifier = ">=0.3,<0.4" },

@@ -1359,18 +1359,18 @@ def run_generate_answer(
             memoize=False,
         ),
         extra_body=THINKING_OFF if extra_body is None else extra_body,
-        max_samples=1,
+        max_samples=samples,
     )
 
 
 def test_muse_without_thinking_starts_in_the_user_channel(tmp_path: Path) -> None:
     with local_openai_judge("Paris") as server:
         server.token_strs, server.tokenize_status = MUSE_TOKENS, 200
-        log = run_generate_answer(tmp_path, server, samples=2)
+        log = run_generate_answer(tmp_path, server, samples=20)
     assert log.status == "success", log.error
-    # One question to the server, whatever the number of samples.
-    assert server.paths == ["/tokenize", *["/v1/chat/completions"] * 2]
-    probe, request, _ = server.requests
+    # One question to the server, however many samples start at once.
+    assert server.paths == ["/tokenize", *["/v1/chat/completions"] * 20]
+    probe, request, *_ = server.requests
     assert probe["model"] == "org/tuned"
     assert probe["messages"][-1] == {"role": "assistant", "content": ""}
     assert server.authorizations[0] == "Bearer key"
@@ -1438,9 +1438,12 @@ def test_muse_is_not_looked_for_unless_thinking_is_off(
     assert "continue_final_message" not in server.requests[0]
 
 
-def test_a_server_that_fails_to_answer_fails_the_sample(tmp_path: Path) -> None:
+@pytest.mark.parametrize("status", [408, 429, 503])
+def test_a_server_that_fails_to_answer_fails_the_sample(
+    tmp_path: Path, status: int
+) -> None:
     with local_openai_judge("Paris") as server:
-        server.tokenize_status = 503
+        server.tokenize_status = status
         log = run_generate_answer(tmp_path, server)
     assert log.status == "error"
     assert log.error is not None

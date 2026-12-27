@@ -22,6 +22,8 @@ dependencies = [
   # (0.x: a minor release may change them).
   "inspect-evals-utils[huggingface]>=0.3,<0.4",
   "datasets>=5.0.1,<6",
+  # muse.py's lock (Inspect also depends on it, and runs on asyncio or trio through it).
+  "anyio>=4.14,<5",
   # target_metrics.py validates with it directly (Inspect also depends on it).
   "pydantic>=2,<3",
   # dataset.py's override decorator (4.4 added it; typing has it only from Python 3.12).
