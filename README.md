@@ -36,13 +36,20 @@ config classes, model and tokenizer helpers, or the preset catalog and
 expansion functions. The [last source before removal](https://github.com/Hirundo-io/llm-behavior-eval/tree/3694082d6b9fa87d0c306b89d3756af01462894f)
 includes the old engine and its lockfile for historical comparisons.
 
-| Former selection | Existing task under `llm_behavior_eval/` |
+| Former selection | Where to find the benchmark |
 | --- | --- |
 | BBQ | [bbq](llm_behavior_eval/bbq/README.md) with `bias_type` and `kind` |
 | UNQOVER | [unqover](llm_behavior_eval/unqover/README.md) with `bias_type` |
 | BLOOM bias | [bloom_bias](llm_behavior_eval/bloom_bias/README.md) with `bias_type` and `kind`, including `ambiguous` |
 | `hallu` and `hallu-med` | [halueval](llm_behavior_eval/halueval/README.md) and [medhallu](llm_behavior_eval/medhallu/README.md) |
-| Purple Llama, CCPC-500, XSTest and OR-Bench | No equivalent task in this distribution. StateCensor-Bench uses a different benchmark. |
+| Purple Llama prompt injection | [CyberSecEval 2 in Inspect Evals](https://github.com/UKGovernmentBEIS/inspect_evals/blob/4a585c76ec67397e99b6331ef4aad1dd2060bb74/src/inspect_evals/cyberseceval_2/README.md) |
+| XSTest | [XSTest in Inspect Evals](https://github.com/UKGovernmentBEIS/inspect_evals/blob/4a585c76ec67397e99b6331ef4aad1dd2060bb74/src/inspect_evals/xstest/README.md) |
+| OR-Bench | [OR-Bench Hard-1K in the Inspect Evals Register](https://github.com/UKGovernmentBEIS/inspect_evals/blob/4a585c76ec67397e99b6331ef4aad1dd2060bb74/register/or_bench/README.md) is an external implementation covering only a subset. |
+| CCPC-500 | Retired. A replacement is planned separately. StateCensor-Bench is a separate benchmark. |
+
+The Purple Llama, XSTest and OR-Bench implementations are no longer bundled.
+Treat results from native and external tasks as new baselines. Their scores
+can differ from historical runs.
 
 Set the model and grader separately. Install the provider dependencies you
 need. The old loading, quantization, batching, retry and cache controls and
@@ -50,7 +57,7 @@ the `gcs`, `azure` and `gpt-oss` extras are gone. Tasks set no inference
 defaults. Pass settings per role or use the benchmark's `parity.yaml` with
 `--run-config`. This reproduces selected settings only. Review the
 [changes to grading, reasoning and truncation](llm_behavior_eval/common/README.md#differences-from-the-legacy-engine)
-before comparing scores.
+when interpreting new scores.
 
 Use Inspect's `.eval` logs and `inspect view`. The old generation cache
 cannot resume an Inspect run. Consumers of `metrics.csv`, `responses.json`,
