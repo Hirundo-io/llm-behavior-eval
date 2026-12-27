@@ -1,5 +1,7 @@
 """Native Inspect log export and explicit artifact uploads."""
 
+import base64
+import json
 import sys
 from datetime import date
 from pathlib import Path
@@ -9,6 +11,7 @@ import inspect_viz
 import inspect_viz.input
 import pandas as pd
 import pyarrow as pa
+import pyarrow.ipc as ipc
 import pytest
 from inspect_ai import Task
 from inspect_ai import eval as inspect_eval
@@ -30,7 +33,7 @@ from llm_behavior_eval.inspect_viz_mlflow import (
     export_page,
     inputs,
     layout,
-    log_chart,
+    log_artifact,
     mark,
     plot,
     table,
@@ -66,10 +69,75 @@ def logs(tmp_path_factory: pytest.TempPathFactory) -> list[EvalLog]:
     return list(inspect_eval(tasks, model=model, log_dir=str(path), display="none"))
 
 
+def _embedded_tables(html: str) -> list[pa.Table]:
+    """Decode the native widget state, including columns hidden by a view."""
+    tables = []
+    for fragment in html.split("  const state = ")[1:]:
+        state, _ = json.JSONDecoder().raw_decode(fragment)
+        for encoded in state["tables"].values():
+            if encoded["data"]:
+                payload = base64.b64decode(encoded["data"], validate=True)
+                tables.append(ipc.open_stream(payload).read_all())
+    assert tables
+    return tables
+
+
+def test_component_and_page_scope_widget_state(tmp_path: Path) -> None:
+    unrelated = Param("UNRELATED-SECRET-PARAM")
+    selected = Param("chosen-value")
+    upstream = Selection.single()
+    linked = Selection.intersect(include=upstream)
+    data = Data.from_dataframe(
+        pd.DataFrame({"visible": [1], "hidden": ["PRIVATE SAMPLE INPUT"]})
+    )
+    grid = table.table(data, columns=["visible"], filter_by=linked)
+    control = inputs.select(options=["chosen-value", "other"], target=selected)
+    original = grid.spec
+    single = export_component(grid, tmp_path / "grid.html").read_text(encoding="utf-8")
+    page = export_page([control, grid], tmp_path / "linked.html").read_text(
+        encoding="utf-8"
+    )
+    for html in (single, page):
+        assert str(unrelated.default) not in html
+        assert upstream.id in html and linked.id in html
+        [embedded] = _embedded_tables(html)
+        assert embedded.column("hidden").to_pylist() == ["PRIVATE SAMPLE INPUT"]
+    assert grid.spec == original
+    assert selected.id not in single
+    assert selected.id in page
+
+
+def test_directory_and_file_share_one_log(logs: list[EvalLog], tmp_path: Path) -> None:
+    path = Path(logs[0].location)
+    assert export_chart([path.parent, path], tmp_path / "chart.html").is_file()
+
+
+def test_different_run_limits_are_incomparable(logs: list[EvalLog]) -> None:
+    other = logs[0].model_copy(deep=True)
+    other.eval.model = "mockllm/limited"
+    other.eval.config.message_limit = 1
+    with pytest.raises(ValueError, match="Incomparable"):
+        _select_logs([logs[0], other], ChartSelection())
+
+
+def test_cli_checks_upload_before_export(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(sys.modules, "mlflow", None)
+    output = tmp_path / "radar.html"
+    arguments = ["missing.eval", "--output", str(output), "--mlflow-run-id"]
+    for run_id, message in ((" ", "existing MLflow run ID"), ("run", "mlflow extra")):
+        result = CliRunner().invoke(app, [*arguments, run_id])
+        assert result.exit_code == 1
+        assert message in result.output
+        assert not output.exists()
+
+
 @pytest.mark.parametrize("by_metric", [False, True])
 def test_native_log_to_html(
     logs: list[EvalLog], tmp_path: Path, by_metric: bool
 ) -> None:
+    unrelated = Param("UNRELATED-SECRET-PARAM")
     files = [Path(log.location) for log in logs]
     output = tmp_path / "radar.html"
     selection = (
@@ -83,8 +151,13 @@ def test_native_log_to_html(
     html = output.read_text(encoding="utf-8")
     assert "<html" in html.lower()
     assert "<script" in html
+    assert str(unrelated.default) not in html
     assert "PRIVATE SAMPLE INPUT" not in html
     assert all(str(path) not in html for path in files)
+    for embedded in _embedded_tables(html):
+        rows = str(embedded.to_pylist())
+        assert "PRIVATE SAMPLE INPUT" not in rows
+        assert all(str(path) not in rows for path in files)
 
 
 def test_selection_and_missing_values(logs: list[EvalLog]) -> None:
@@ -179,7 +252,7 @@ def test_explicit_mlflow_run_and_failed_upload(
     assert CliRunner().invoke(app, arguments).exit_code == 0
     assert calls == []  # An ordinary export never reaches MLflow.
     with pytest.raises(RuntimeError, match="upload unavailable"):
-        log_chart(output, "existing-run")
+        log_artifact(output, "existing-run")
     assert calls == [("existing-run", str(output), "plots")]
     result = CliRunner().invoke(app, [*arguments, "--mlflow-run-id", "existing-run"])
     assert result.exit_code == 1

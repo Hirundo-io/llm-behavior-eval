@@ -47,7 +47,11 @@ def _read_logs(paths: Sequence[Path]) -> list[EvalLog]:
     files = set()
     for path in paths:
         if path.is_dir():
-            files.update(info.name for info in list_eval_logs(str(path)))
+            # Inspect's local filesystem listing prefixes absolute paths with file://.
+            files.update(
+                str(Path(info.name.removeprefix("file://")).resolve())
+                for info in list_eval_logs(str(path))
+            )
         elif path.is_file():
             files.add(str(path.resolve()))
         else:
@@ -80,6 +84,14 @@ def _same_task(first: EvalLog, other: EvalLog) -> bool:
         and a.dataset.location == b.dataset.location
         and a.dataset.sample_ids == b.dataset.sample_ids
         and a.dataset.samples == b.dataset.samples
+        and a.config.limit == b.config.limit
+        and a.config.message_limit == b.config.message_limit
+        and a.config.turn_limit == b.config.turn_limit
+        and a.config.token_limit == b.config.token_limit
+        and (a.config.token_limit_type or "all") == (b.config.token_limit_type or "all")
+        and a.config.time_limit == b.config.time_limit
+        and a.config.working_limit == b.config.working_limit
+        and a.config.cost_limit == b.config.cost_limit
         and a.config.epochs == b.config.epochs
         and a.config.epochs_reducer == b.config.epochs_reducer
         and a.model_roles == b.model_roles

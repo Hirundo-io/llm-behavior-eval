@@ -6,6 +6,8 @@ A Python toolkit for measuring undesirable LLM behaviors with Hugging Face model
 
 It evaluates bias, hallucinations, prompt injection, refusal behavior, and Chinese censorship. All evaluations support Transformers instruct models. See [Tested on](#tested-on) for the models used to validate the pipeline.
 
+For native Inspect tasks, see [installing and discovering a single benchmark from a pinned checkout](INSPECT_REGISTER.md).
+
 ## What it evaluates
 
 This toolkit evaluates five classes of behaviors:
@@ -97,7 +99,8 @@ supported: install an earlier release there.
 
 For a local checkout, run `uv sync` with Python 3.11.5 through 3.14 (the uv
 workspace: this distribution and every benchmark distribution in its
-directory under `llm_behavior_eval/`, all editable). `uv.lock` covers the
+directory under `llm_behavior_eval/`, all editable, except AgentDyn, which uv
+resolves and installs apart; see its README). `uv.lock` covers the
 whole workspace for Python 3.11.5 through 3.14; if your default Python is
 newer, run `uv sync --python 3.14`.
 

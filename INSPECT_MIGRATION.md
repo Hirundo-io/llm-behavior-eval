@@ -87,9 +87,9 @@ of several distributions that share one import package, `llm_behavior_eval`:
 
 | Distribution | Directory | Ships | Depends on |
 | --- | --- | --- | --- |
-| `llm-behavior-eval` | `.` (workspace root) | the legacy engine: `llm_behavior_eval/__init__.py`, `evaluate.py`, `evaluation_utils/` … (unchanged, except that its enums are `StrEnum`s) | the legacy stack (torch, transformers…), `llm-behavior-eval-common` and every merged benchmark (or group) distribution |
+| `llm-behavior-eval` | `.` (workspace root) | the legacy engine: `llm_behavior_eval/__init__.py`, `evaluate.py`, `evaluation_utils/` … (unchanged, except that its enums are `StrEnum`s) | Inspect, the legacy stack (torch, transformers…), `llm-behavior-eval-common` and every merged benchmark (or group) distribution |
 | `llm-behavior-eval-common` | `llm_behavior_eval/common/` | `llm_behavior_eval.common` | Inspect, `inspect-evals-utils`, `datasets` |
-| `llm-behavior-eval-<benchmark>` | `llm_behavior_eval/[<group>/]<benchmark>/` | `llm_behavior_eval.[<group>.]<benchmark>` | `llm-behavior-eval-common` and the benchmark's own libraries |
+| `llm-behavior-eval-<benchmark>` | `llm_behavior_eval/[<group>/]<benchmark>/` | `llm_behavior_eval.[<group>.]<benchmark>` | Inspect, `llm-behavior-eval-common` and the benchmark's own libraries |
 | `llm-behavior-eval-<group>` | `llm_behavior_eval/<group>/` | nothing (a metapackage) | `llm-behavior-eval-common` and every published benchmark of the group |
 | `inspect-viz-mlflow` | `llm_behavior_eval/inspect_viz_mlflow/` | `llm_behavior_eval.inspect_viz_mlflow` | Inspect, Inspect Viz, and optional MLflow support (independent and unpublished) |
 
@@ -206,6 +206,9 @@ for benchmarks any more).
   and tested with, and a minor release moves the cap too. List each such line
   in `[tool.bumpver.file_patterns]` for its `pyproject.toml`
   (`tests/test_packaging.py` checks).
+* The root and each benchmark declare the same Inspect requirement as common.
+  Use absolute imports in `task.py`, including inside functions. The
+  [Register's file selector](INSPECT_REGISTER.md) loads it outside its package.
 * Benchmark and common distributions never depend on `llm-behavior-eval`,
   torch, transformers, vllm or accelerate (`tests/test_packaging.py` checks).
 * Model clients are left to the user, as Inspect leaves them: Inspect's
@@ -272,7 +275,11 @@ a distribution of the same name, such as AgentDyn's `agentdojo` fork) sets
 `[tool.llm-behavior-eval] unpublished = "<reason>"` in its `pyproject.toml`.
 It stays a workspace member with its own tests, but no distribution depends on
 it (not the root, not a group, not through an extra), and the release workflow
-leaves it out (`uv run python scripts/workspace.py --unpublished`).
+leaves it out (`uv run python scripts/workspace.py --unpublished`). One whose
+dependencies would hold back shared packages in `uv.lock` (AgentDyn) also
+conflicts with the dev group (`[tool.uv] conflicts`), so `uv sync` leaves it
+out and it runs only in its light environment; see
+`llm_behavior_eval/security/README.md`.
 
 **Standalone benchmarks.** A distribution published to PyPI that the MIT
 distributions must not pull in (a copyleft license, such as Raccoon's
@@ -322,6 +329,7 @@ the distribution's.
    # major version, or the next minor for a 0.x package. Lines with a narrower bound say why.
    dependencies = [
      "llm-behavior-eval-common~=<the root version>",  # bumpver rewrites it (see above)
+     "inspect-ai>=0.3.289",  # match common
      # the benchmark's own libraries, each with a comment if it needs one
    ]
 
@@ -516,6 +524,22 @@ sources and builds two distributions to check them too.
   by itself, so the override doesn't outlive its need. Both files need the
   owners' review: the baseline is the workflows' owners', and the override
   changes `uv.lock`.
+* **Temporary HTTPX2 update, December 2026.** Pydantic's
+  [compressed response](https://github.com/pydantic/httpx2/security/advisories/GHSA-wwwj-544w-g5v6)
+  and [streaming](https://github.com/pydantic/httpx2/security/advisories/GHSA-h5wf-h55x-73m2)
+  advisories affect HTTPX2 through 2.18.1. The 2.18.2 wheel requires
+  `httpcore2==2.18.2` outside Emscripten. HTTPcore2 moves solely for that pin.
+  Both early entries use the first ID. The audit checks both IDs, using
+  Pydantic's published GitHub repository record only when OSV returns 404
+  for that ID. Other service failures or conflicting evidence fail the audit.
+  The full frozen audit and OSV version queries still run. The only allowed
+  wheels match the SHA-256 subjects of the [HTTPX2](https://pypi.org/project/httpx2/2.18.2/#files)
+  and [HTTPcore2](https://pypi.org/project/httpcore2/2.18.2/#files) PyPI
+  attestations from [the same release](https://github.com/pydantic/httpx2/actions/runs/51413460444).
+  The cutoffs use each release's final file upload timestamp. The first
+  cutoff expires on December 30 at 19:01:52.039051 UTC. At 19:01:54 UTC
+  remove both entries, overrides and temporary validation, regenerate the
+  lock and recheck both versions and all hashes.
 * **December 2026 bundled OpenSSL update.** The [OpenSSL advisory](https://openssl-library.org/news/secadv/20261201.txt)
   applies to 4.0.3 in cryptography 50.0.2. [PyCA's 51 series](https://cryptography.io/en/stable/changelog/#v51-0-0)
   bundles 4.1.1. Compare the wheel `METADATA` for [MLflow 3.18.0](https://pypi.org/project/mlflow/3.18.0/#files)

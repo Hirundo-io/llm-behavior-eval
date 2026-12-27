@@ -1,6 +1,10 @@
 """Optional MLflow artifact upload, independent of evaluation runs."""
 
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from mlflow import MlflowClient
 
 
 def log_artifact(output: str | Path, run_id: str, artifact_path: str = "plots") -> None:
@@ -18,19 +22,21 @@ def log_artifact(output: str | Path, run_id: str, artifact_path: str = "plots") 
 
     Upload errors propagate without changing or deleting the local artifact.
     """
-    if not run_id.strip():
-        raise ValueError("An existing MLflow run ID is required.")
+    client_type = _client_type(run_id)
     path = Path(output)
     if not path.is_file():
         raise FileNotFoundError(f"Visualization artifact is not a file: {path}")
+    client_type().log_artifact(run_id, str(path), artifact_path)
+
+
+def _client_type(run_id: str) -> type["MlflowClient"]:
+    """Check upload prerequisites without contacting a tracking service."""
+    if not run_id.strip():
+        raise ValueError("An existing MLflow run ID is required.")
     try:
         from mlflow import MlflowClient
     except ImportError as error:
         raise ImportError(
             "Install the visualization package's mlflow extra."
         ) from error
-    MlflowClient().log_artifact(run_id, str(path), artifact_path)
-
-
-# Keep the existing radar-oriented API as an alias of the generic operation.
-log_chart = log_artifact
+    return MlflowClient

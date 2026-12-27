@@ -1,12 +1,38 @@
 """Export any native Inspect Viz component and optionally log its HTML artifact."""
 
+import json
+import re
 from collections.abc import Sequence
+from contextlib import closing
 from pathlib import Path
 
 from inspect_viz import Component
-from inspect_viz.plot import HtmlPage, to_html
+from inspect_viz.plot import HtmlPage
 
 from .artifacts import log_artifact
+
+
+def _fragment(page: HtmlPage, component: Component) -> str:
+    """Restrict the native widget spec to this component's state."""
+    # Inspect Viz 0.4 builds a process-wide params map even for a single
+    # component. Mirror HtmlPage's lazy spec creation, then follow Mosaic's
+    # $id references, including selections composed from other selections.
+    spec = json.loads(component.spec or component._create_spec())
+    params = spec.pop("params", {})
+    pending = re.findall(r"\$(\w+)", json.dumps(spec))
+    scoped = {}
+    while pending:
+        name = pending.pop()
+        if name in params and name not in scoped:
+            scoped[name] = params[name]
+            pending.extend(
+                re.findall(r"\$(\w+)", json.dumps(params[name].get("include")))
+            )
+    spec["params"] = scoped
+    # Never mutate a live notebook widget or the global registry.
+    with closing(Component(component.config)) as snapshot:
+        snapshot.spec = json.dumps(spec)
+        return page.fragment(snapshot)
 
 
 def _write_and_log(
@@ -54,9 +80,10 @@ def export_component(
     interactivity. Callers must select appropriate data before constructing the
     component. Upload errors propagate without removing the local file.
     """
-    return _write_and_log(
-        to_html(component, extra_head=extra_head),
+    return export_page(
+        [component],
         output,
+        extra_head=extra_head,
         run_id=run_id,
         artifact_path=artifact_path,
     )
@@ -93,7 +120,7 @@ def export_page(
     if not components:
         raise ValueError("Provide at least one Inspect Viz component.")
     page = HtmlPage()
-    fragments = "".join(page.fragment(component) for component in components)
+    fragments = "".join(_fragment(page, component) for component in components)
     html = (
         '<!doctype html><html><head><meta charset="utf-8">'
         f"{extra_head}{page.head()}</head><body>{fragments}</body></html>"

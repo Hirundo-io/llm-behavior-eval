@@ -20,7 +20,7 @@ from inspect_viz import (
 )
 from inspect_viz import input as inputs
 
-from .artifacts import log_artifact, log_chart
+from .artifacts import log_artifact
 from .charts import ChartSelection, export_chart
 from .components import export_component, export_page
 
@@ -47,5 +47,4 @@ __all__ = [
     "export_component",
     "export_page",
     "log_artifact",
-    "log_chart",
 ]

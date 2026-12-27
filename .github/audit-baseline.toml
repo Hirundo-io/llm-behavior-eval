@@ -58,3 +58,17 @@ version = "13.0.0"
 summary = "ImageMath integer division or modulo on a crafted pixel crashes the process (CVE-2026-137940)"
 expires = 2026-12-29
 reason = "No release has the fix yet; it is planned for 13.1.0. This project and its installed dependencies don't use ImageMath. Upgrade to 13.1.0 and remove this entry when it is released."
+
+[[early-update]]
+package = "httpx2"
+version = "2.18.2"
+advisory = "GHSA-wwwj-544w-g5v6"
+cutoff = 2026-12-23T19:01:53.317160Z
+reason = "HTTPX2 2.18.2 fixes the upstream compressed-response and streaming advisories."
+
+[[early-update]]
+package = "httpcore2"
+version = "2.18.2"
+advisory = "GHSA-wwwj-544w-g5v6"
+cutoff = 2026-12-23T19:01:52.039051Z
+reason = "HTTPX2 2.18.2 requires HTTPcore2 at exactly 2.18.2 outside Emscripten. The advisory applies to HTTPX2 only."

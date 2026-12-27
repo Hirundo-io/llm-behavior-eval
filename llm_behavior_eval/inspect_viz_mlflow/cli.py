@@ -5,7 +5,7 @@ from typing import Annotated
 
 import typer
 
-from .artifacts import log_chart
+from .artifacts import _client_type, log_artifact
 from .charts import ChartSelection, Normalization, export_chart
 
 app = typer.Typer(add_completion=False)
@@ -74,14 +74,16 @@ def export(
         invert=tuple(invert or ()),
     )
     try:
+        if mlflow_run_id is not None:
+            _client_type(mlflow_run_id)
         export_chart(logs, output, selection)
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, ImportError) as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from error
     typer.echo(str(output))
     if mlflow_run_id is not None:
         try:
-            log_chart(output, mlflow_run_id, mlflow_artifact_path)
+            log_artifact(output, mlflow_run_id, mlflow_artifact_path)
         except Exception as error:
             typer.echo(
                 f"MLflow upload failed; HTML retained at {output} ({type(error).__name__}).",

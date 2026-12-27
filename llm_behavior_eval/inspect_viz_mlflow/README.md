@@ -89,7 +89,10 @@ iv.export_component(
 ```
 
 No run is created or implicitly selected. Upload errors propagate without
-deleting the local file. Native components embed the supplied data in HTML,
+deleting the local file. The wrapper exports only referenced parameters and
+selections. Calling upstream HTML writers directly can include unrelated
+parameter defaults from the same Python session.
+Native components embed the supplied data in HTML,
 including fields that may not appear visually. Select and review appropriate
 data **before** creating components. Local HTML generation does not require a
 model provider or MLflow, but the native viewer loads versioned JavaScript
@@ -127,7 +130,7 @@ Repeat `--task` or `--model` to select particular tasks or series. Specify
 `--reducer` when a score has multiple reductions. At least three axes are
 required; each category must have exactly one completed evaluation per selected
 model. Missing scores, incomplete evaluations, duplicate runs, and differing
-task or metric definitions are errors, not zero-filled or averaged. Select a
+task definitions, run limits or metric definitions produce errors. Select a
 more specific set of input files if a directory contains conflicting runs.
 
 Absolute scores must be in [0, 1]. For metrics with other scales you may
@@ -144,14 +147,19 @@ assets when opened.
 
 To log the finished chart, append `--mlflow-run-id RUN_ID` (and optionally
 `--mlflow-artifact-path plots`) after installing the MLflow extra and configuring
-an approved tracking service.
+an approved tracking service. The CLI checks for a nonblank run ID and the
+MLflow client before writing the chart.
 
 Python callers can use the same functionality independently:
 
 ```python
 from pathlib import Path
 
-from llm_behavior_eval.inspect_viz_mlflow import ChartSelection, export_chart, log_chart
+from llm_behavior_eval.inspect_viz_mlflow import (
+    ChartSelection,
+    export_chart,
+    log_artifact,
+)
 
 chart = export_chart(
     [Path("logs")],
@@ -160,7 +168,7 @@ chart = export_chart(
         tasks=("my_task",), category_arg="category", score="exact", metrics=("mean",)
     ),
 )
-# Optional: log_chart(chart, run_id="an-existing-run-id")
+# Optional: log_artifact(chart, run_id="an-existing-run-id")
 ```
 
 ## End-to-end verification

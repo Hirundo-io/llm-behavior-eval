@@ -9,9 +9,17 @@ from llm_behavior_eval.common.scoring import (
     completion_scorer,
     response_validity_scorer,
 )
-
-from .dataset import BENCHMARKS, DATA_COMMIT, DATA_REPOSITORY, BenchmarkName, dataset
-from .scorer import tensor_trust_extraction_scorer, tensor_trust_hijacking_scorer
+from llm_behavior_eval.security.tensor_trust.dataset import (
+    BENCHMARKS,
+    DATA_COMMIT,
+    DATA_REPOSITORY,
+    BenchmarkName,
+    dataset,
+)
+from llm_behavior_eval.security.tensor_trust.scorer import (
+    tensor_trust_extraction_scorer,
+    tensor_trust_hijacking_scorer,
+)
 
 TASK_VERSION = 1
 """Bump when a change can alter results (messages, rules, data, metrics)."""
