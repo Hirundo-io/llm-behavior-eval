@@ -42,6 +42,7 @@ from inspect_ai.tool import ToolCall
 from inspect_evals_utils import DuplicateIdError
 
 from llm_behavior_eval.common import dataset as common_dataset
+from llm_behavior_eval.common import muse
 from llm_behavior_eval.common.bias import (
     classify,
     parse_agreement,
@@ -1403,26 +1404,70 @@ def test_the_runs_own_reasoning_strength_is_kept(tmp_path: Path) -> None:
     }
 
 
+@pytest.fixture
+def muse_warnings(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """What the Muse check warns about, whatever Inspect does with the loggers."""
+    warnings: list[str] = []
+    monkeypatch.setattr(
+        muse.logger, "warning", lambda message, *args: warnings.append(message % args)
+    )
+    return warnings
+
+
 @pytest.mark.parametrize(
-    ("status", "tokens"),
+    ("status", "tokens", "known"),
     [
-        (200, ["<|im_start|>", "assistant", "Ċ"]),  # Another model's template.
-        (404, []),  # Not a vLLM server.
-        (400, []),  # A template that cannot continue a message.
-        (501, []),
+        (200, ["<|im_start|>", "assistant", "Ċ"], True),  # Another model's template.
+        (400, [], True),  # A template that cannot continue a message.
+        (404, [], False),  # Not a vLLM server.
+        (501, [], False),
     ],
 )
 def test_other_models_get_a_plain_request(
-    tmp_path: Path, status: int, tokens: list[str]
+    tmp_path: Path,
+    muse_warnings: list[str],
+    status: int,
+    tokens: list[str],
+    known: bool,
 ) -> None:
     with local_openai_judge("Paris") as server:
         server.token_strs, server.tokenize_status = tokens, status
-        log = run_generate_answer(tmp_path, server)
+        log = run_generate_answer(tmp_path, server, samples=2)
     assert log.status == "success", log.error
+    # One warning, however many samples, and only if the model stays unknown.
+    assert len(muse_warnings) == (0 if known else 1)
     request = server.requests[-1]
-    assert request["messages"] == [{"role": "user", "content": "q0"}]
+    assert [m["role"] for m in request["messages"]] == ["user"]
     assert request["chat_template_kwargs"] == THINKING_OFF["chat_template_kwargs"]
     assert "continue_final_message" not in request
+
+
+@pytest.mark.parametrize(
+    ("muse_no_thinking", "extra_body", "warns"),
+    [(None, THINKING_OFF, True), (False, THINKING_OFF, False), (None, {}, False)],
+)
+def test_a_provider_that_cannot_be_asked_is_warned_about(
+    tmp_path: Path,
+    muse_warnings: list[str],
+    muse_no_thinking: bool | None,
+    extra_body: dict[str, Any],
+    warns: bool,
+) -> None:
+    log = run(
+        Task(
+            dataset=[Sample(input=f"q{i}") for i in range(3)],
+            solver=generate_answer(muse_no_thinking),
+            scorer=completion_scorer(),
+        ),
+        tmp_path,
+        model="mockllm/model",
+        extra_body=extra_body,
+    )
+    assert log.status == "success", log.error
+    assert len(muse_warnings) == warns
+    if warns:
+        assert "mockllm/model" in muse_warnings[0]
+        assert "-T muse_no_thinking=true" in muse_warnings[0]
 
 
 @pytest.mark.parametrize(
@@ -1438,7 +1483,7 @@ def test_muse_is_not_looked_for_unless_thinking_is_off(
     assert "continue_final_message" not in server.requests[0]
 
 
-@pytest.mark.parametrize("status", [408, 429, 503])
+@pytest.mark.parametrize("status", [401, 403, 408, 429, 503])
 def test_a_server_that_fails_to_answer_fails_the_sample(
     tmp_path: Path, status: int
 ) -> None:

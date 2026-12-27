@@ -195,8 +195,9 @@ controls it:
 * By default, it happens when the run sets `enable_thinking: false`, as each
   `parity.yaml` does, and the server renders Muse's prompt. The task asks a
   `vllm/` or `openai-api/` server once per model, through vLLM's `/tokenize`, so
-  renamed and fine-tuned models are recognized. An endpoint without `/tokenize` is
-  taken not to serve Muse; a server that fails to answer fails the sample.
+  renamed and fine-tuned models are recognized. A server that fails to answer, or
+  rejects the credentials, fails the sample. Where there is no vLLM server to ask,
+  the model gets a plain request and the log a warning.
 * `true` does it without asking, for a server the check does not cover. It must
   support vLLM's `continue_final_message`. Use it with Muse only.
 * `false` never does it.
@@ -219,8 +220,28 @@ between the channels and leaves the reasoning in the answer.
 
 **Leaked channels.** An answer that still holds channel markup is unscored, never
 judged: it is left out of the judge's metrics and counts against
-`valid_response_rate`. Grader replies are not checked, so a Muse grader needs the
-reasoning parser too.
+`valid_response_rate`.
+
+**Muse as the grader.** Only the model under test is handled: a Muse grader thinks
+even with `enable_thinking: false`, and its replies are not checked for leaks. Serve
+it with the `muse_glimmer` parser and leave room for the reasoning in its
+`max_tokens`. Don't run it on `hf/`, which leaves the reasoning in the reply. No
+Muse grader has been tested.
+
+**What has been tested.** With the model under test on vLLM 0.35, thinking off and on:
+
+| Muse Glimmer | No parser | `muse_glimmer` | `muse` |
+| --- | --- | --- | --- |
+| 1.0 | Works with thinking off; with it on, every answer leaks and is unscored | Works | Not tested |
+| 1.5 | As 1.0, but thinking off can still leak | Works; recommended | Ran clean, but can hide a leak, so not recommended |
+
+Other providers for the model under test:
+
+| Provider | Thinking off on Muse |
+| --- | --- |
+| `vllm/`, or `openai-api/` to a vLLM server | Automatic |
+| `openai-api/` to any other server, `sglang/`, `together/`, `ollama/` and the rest | Not tested, and not automatic: the log warns, and `muse_no_thinking=true` works only if the server supports `continue_final_message` |
+| `hf/`, `nnterp/`, `transformer_lens/` | Not available: the tasks reject them, because they report no stop reasons |
 
 Unlike the legacy engine, the system message still lists `self` as a valid
 recipient, because the chat API cannot change that line.

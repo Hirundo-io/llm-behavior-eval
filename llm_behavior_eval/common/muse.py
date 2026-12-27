@@ -7,12 +7,15 @@ parser, which leaves the reasoning and the recipients' names in the answer text.
 """
 
 import re
+from logging import getLogger
 from typing import Any
 
 import anyio
 from inspect_ai.model import ChatMessageAssistant, Model, ModelName, get_model
 from inspect_ai.model._generate_config import active_generate_config
 from inspect_ai.solver import Generate, Solver, TaskState, solver
+
+logger = getLogger(__name__)
 
 LEAKED_CHANNEL = re.compile(
     # A reply that opens with a recipient: the prompt ends at "<|start|>assistant".
@@ -32,8 +35,19 @@ LOW_REASONING = {"reasoning_strength": "low", "reasoning_effort": "low"}
 
 PROBED_PROVIDERS = frozenset({"vllm", "openai-api"})
 
-PROBE_NOT_ANSWERED = frozenset({408, 429})
-"""The 4xx statuses that say nothing about the endpoint: timeout, too many requests."""
+PROBE_NOT_ANSWERED = frozenset({401, 403, 408, 429})
+"""The 4xx statuses of a failed request: credentials, timeout, too many requests."""
+
+TEMPLATE_REFUSED = frozenset({400, 422})
+"""How vLLM answers when a model's template cannot continue an empty message."""
+
+MUSE_UNKNOWN = (
+    "Cannot tell whether %s is Muse Glimmer: only a vLLM server behind vllm/ or "
+    "openai-api/ can be asked. If it is, enable_thinking: false does not stop it "
+    "from thinking; set -T muse_no_thinking=true if the server supports "
+    "continue_final_message. For any other model, -T muse_no_thinking=false hides "
+    "this warning."
+)
 
 PROBE_FAILED = (
     "Could not ask the server whether the model under test is Muse Glimmer; set "
@@ -52,16 +66,21 @@ def _extra_body(model: Model) -> dict[str, Any]:
     return config.extra_body or {}
 
 
-async def _renders_muse_prompts(model: Model) -> bool:
+async def _renders_muse_prompts(model: Model) -> bool | None:
     """Ask a vLLM server whether continuing an empty answer opens Muse's user channel.
 
     The check is on the prompt the server renders, so a renamed or fine-tuned
-    model is recognized. An endpoint that refuses the request (it is not vLLM, or
-    its template cannot continue a message) is not Muse.
+    model is recognized. Muse's templates can continue a message, so a model whose
+    template refuses to is not Muse.
+
+    Returns:
+        Whether it does, or None when there is no vLLM server to ask.
 
     Raises:
-        RuntimeError: The server failed to answer, so the model is unknown.
+        RuntimeError: The server failed to answer.
     """
+    if ModelName(model).api not in PROBED_PROVIDERS:
+        return None
     api: Any = model.api
     if ModelName(model).api == "vllm":
         # Inspect starts its own server on first use, and has no URL until then.
@@ -86,14 +105,16 @@ async def _renders_muse_prompts(model: Model) -> bool:
     except Exception as error:
         raise RuntimeError(PROBE_FAILED) from error
     status = response.status_code
-    if status == 501 or (400 <= status < 500 and status not in PROBE_NOT_ANSWERED):
+    if status in TEMPLATE_REFUSED:
         return False
-    if status != 200:
+    if status in PROBE_NOT_ANSWERED or (status >= 500 and status != 501):
         raise RuntimeError(f"{PROBE_FAILED} (HTTP {status})")
+    if status != 200:
+        return None
     try:
         prompt = "".join(response.json()["token_strs"])
     except (ValueError, KeyError, TypeError):
-        return False
+        return None
     # Byte-level BPE tokenizers write a space as "Ġ".
     return prompt.replace("Ġ", " ").endswith(PREFILLED_PROMPT_END)
 
@@ -112,7 +133,8 @@ def generate_answer(muse_no_thinking: bool | None = None) -> Solver:
         muse_no_thinking: True does this whatever the model is, False never does.
             By default it is done when the run sets the chat-template argument
             ``enable_thinking: false`` and a vLLM server (``vllm/`` or
-            ``openai-api/``) renders Muse's prompt.
+            ``openai-api/``) renders Muse's prompt. A warning says when there is
+            no such server to ask.
 
     Returns:
         The solver.
@@ -126,7 +148,10 @@ def generate_answer(muse_no_thinking: bool | None = None) -> Solver:
         key = (str(model.api.base_url), str(model))
         async with detecting:
             if key not in detected:
-                detected[key] = await _renders_muse_prompts(model)
+                renders = await _renders_muse_prompts(model)
+                if renders is None:
+                    logger.warning(MUSE_UNKNOWN, model)
+                detected[key] = renders is True
             return detected[key]
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
@@ -135,10 +160,8 @@ def generate_answer(muse_no_thinking: bool | None = None) -> Solver:
         template_args = extra_body.get("chat_template_kwargs") or {}
         prefill = muse_no_thinking
         if prefill is None:
-            prefill = (
-                template_args.get("enable_thinking") is False
-                and ModelName(model).api in PROBED_PROVIDERS
-                and await is_muse(model)
+            prefill = template_args.get("enable_thinking") is False and await is_muse(
+                model
             )
         if not prefill:
             return await generate(state)
