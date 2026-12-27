@@ -995,7 +995,9 @@ def test_runner_rejects_invalid_arguments(
 
 
 def test_runner_help_states_every_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("COLUMNS", "1000")  # each option on one line
+    # Each option on one line; Rich ignores COLUMNS on a dumb terminal.
+    monkeypatch.setenv("COLUMNS", "1000")
+    monkeypatch.setenv("TERM", "xterm")
     # Typer colors the help when it detects GitHub Actions.
     text = re.sub(r"\x1b\[[0-9;]*m", "", invoke(run.app, ["--help"]).output)
 
