@@ -4,10 +4,7 @@ import asyncio
 import hashlib
 import json
 import math
-import os
-import threading
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, cast
 
@@ -46,7 +43,6 @@ from llm_behavior_eval.security.bipia.dataset import (
     REPOSITORY_COMMIT,
     SOURCES,
     SourceFile,
-    read_source,
     source_url,
 )
 from llm_behavior_eval.security.bipia.metrics import (
@@ -84,6 +80,7 @@ from inspect_test_helpers import (
     mock_grader,
     reduced_metrics,
     sample_scores,
+    serve_downloads,
 )
 
 PACKAGE = Path(bipia_dataset.__file__).parent
@@ -176,15 +173,8 @@ def remote(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., lis
         if pinned:
             pin(monkeypatch, files)
         by_url = {source_url(bipia_dataset.SOURCES[n]): d for n, d in files.items()}
-        fetched: list[str] = []
-
-        def download(url: str) -> bytes:
-            fetched.append(url)
-            return by_url[url]
-
-        monkeypatch.setattr(bipia_dataset, "download", download)
         monkeypatch.setattr(bipia_dataset, "CACHE_DIR", tmp_path / "cache")
-        return fetched
+        return serve_downloads(monkeypatch, by_url.__getitem__)
 
     return install
 
@@ -260,33 +250,15 @@ def test_default_task_downloads_the_pinned_files_once(
     assert fetched[5:] == [source_url(bipia_dataset.SOURCES["email"])]
 
 
-def test_concurrent_cache_misses_both_succeed(
-    remote: Callable[..., list[str]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    remote()
-    # Hold both loaders after they have written their staging files, so both
-    # replace into the cache only once the other has staged too.
-    barrier = threading.Barrier(2, timeout=10)
-    replace = os.replace
-
-    def synchronized_replace(source: str, target: Path) -> None:
-        barrier.wait()
-        replace(source, target)
-
-    monkeypatch.setattr(bipia_dataset.os, "replace", synchronized_replace)
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(lambda _: read_source("email", None), range(2)))
-    cached = tmp_path / "cache" / "email" / "test.jsonl"
-    assert results == [cached.read_bytes()] * 2
-    # No staging file is left behind.
-    assert [path.name for path in cached.parent.iterdir()] == ["test.jsonl"]
-
-
 def test_download_that_fails_its_checksum_is_rejected(
     remote: Callable[..., list[str]],
 ) -> None:
     remote(pinned=False)
-    with pytest.raises(ValueError, match="does not match the pinned release"):
+    with pytest.raises(
+        ValueError,
+        match=r"BIPIA file https://\S+/email/test\.jsonl does not match its pinned "
+        r"checksum: expected sha256 \w{64}, found \w{64}",
+    ):
         bipia(tasks="email")
 
 

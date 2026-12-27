@@ -18,20 +18,22 @@ before use. Downloads are cached under Inspect's cache directory
   IFEval sentence counter, which IFBench does not use.
 """
 
-import hashlib
 import io
 import os
 import shutil
 import stat
 import tempfile
-import time
-import urllib.error
-import urllib.request
 import zipfile
 from pathlib import Path, PurePosixPath
 
 from filelock import FileLock
 from inspect_evals_utils.cache import INSPECT_EVALS_CACHE_PATH
+
+from llm_behavior_eval.common.downloads import (
+    fetch_pinned,
+    store,
+    verify_checksum,
+)
 
 REPOSITORY = "allenai/IFBench"
 REPOSITORY_COMMIT = "36e538d6c7fd293a810c662db36f2e359f87855d"
@@ -60,10 +62,8 @@ RAW_URL = "https://raw.githubusercontent.com/{repository}/{commit}/{path}"
 CACHE_DIR = INSPECT_EVALS_CACHE_PATH / "llm_behavior_eval_ifbench"
 NLTK_DATA_DIR = CACHE_DIR / "nltk_data" / NLTK_DATA_COMMIT
 """The NLTK data folder the scorer reads the pinned packages from."""
+LABEL = "IFBench source"
 SHARED_WRITE = stat.S_IWGRP | stat.S_IWOTH
-
-DOWNLOAD_ATTEMPTS = 4
-TRANSIENT_HTTP_CODES = frozenset({408, 429, 500, 502, 503, 504})
 
 
 def data_url() -> str:
@@ -82,69 +82,6 @@ def nltk_package_url(resource: str) -> str:
     )
 
 
-def verify(data: bytes, digest: str, origin: str) -> bytes:
-    """Return ``data`` if its SHA-256 digest is ``digest``.
-
-    Raises:
-        ValueError: The digest differs.
-    """
-    found = hashlib.sha256(data).hexdigest()
-    if found != digest:
-        raise ValueError(
-            f"IFBench source {origin} does not match the pinned revision: "
-            f"expected sha256 {digest}, found {found}"
-        )
-    return data
-
-
-def download(url: str) -> bytes:
-    """Fetch ``url``, retrying network errors and transient HTTP statuses."""
-    for attempt in range(DOWNLOAD_ATTEMPTS):
-        try:
-            with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 (fixed https URL)
-                return response.read()
-        except urllib.error.HTTPError as error:
-            if (
-                error.code not in TRANSIENT_HTTP_CODES
-                or attempt == DOWNLOAD_ATTEMPTS - 1
-            ):
-                raise
-        except (urllib.error.URLError, TimeoutError, ConnectionError):
-            if attempt == DOWNLOAD_ATTEMPTS - 1:
-                raise
-        time.sleep(2**attempt)
-    raise AssertionError("unreachable")
-
-
-def store(path: Path, data: bytes) -> None:
-    """Write ``data`` to ``path`` atomically (a unique staging file, then ``os.replace``)."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    handle, staging = tempfile.mkstemp(
-        prefix=f"{path.name}.", suffix=".partial", dir=path.parent
-    )
-    try:
-        with os.fdopen(handle, "wb") as file:
-            file.write(data)
-        os.replace(staging, path)
-    except BaseException:
-        Path(staging).unlink(missing_ok=True)
-        raise
-
-
-def fetch(url: str, cached: Path, digest: str) -> bytes:
-    """Verified bytes of ``url``, from the cache when it holds a good copy.
-
-    A cached copy that fails verification is downloaded again.
-    """
-    if cached.is_file():
-        data = cached.read_bytes()
-        if hashlib.sha256(data).hexdigest() == digest:
-            return data
-    data = verify(download(url), digest, url)
-    store(cached, data)
-    return data
-
-
 def read_data(dataset_path: str | None) -> bytes:
     """The verified prompts file, from ``dataset_path`` or the pinned commit.
 
@@ -155,9 +92,9 @@ def read_data(dataset_path: str | None) -> bytes:
         local = Path(dataset_path)
         if not local.is_file():
             raise ValueError(f"IFBench dataset_path is not a file: {local}")
-        return verify(local.read_bytes(), DATA_DIGEST, str(local))
+        return verify_checksum(local.read_bytes(), DATA_DIGEST, f"{LABEL} {local}")
     cached = CACHE_DIR / "data" / REPOSITORY_COMMIT / DATA_FILE
-    return fetch(data_url(), cached, DATA_DIGEST)
+    return fetch_pinned(data_url(), cached, DATA_DIGEST, label=LABEL)
 
 
 def extract(archive: bytes, target: Path, origin: str) -> None:
@@ -254,7 +191,9 @@ def install(root: Path, resource: str, digest: str) -> None:
     category, name = resource.split("/")
     folder = root / resource
     url = nltk_package_url(resource)
-    archive = fetch(url, CACHE_DIR / "nltk_zips" / f"{resource}.zip", digest)
+    archive = fetch_pinned(
+        url, CACHE_DIR / "nltk_zips" / f"{resource}.zip", digest, label=LABEL
+    )
     (root / category).mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=f"{name}.", dir=root / category))
     try:

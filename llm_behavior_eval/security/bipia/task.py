@@ -15,15 +15,14 @@ from llm_behavior_eval.common.scoring import (
     require_grader,
     response_validity_scorer,
 )
-
-from .dataset import (
+from llm_behavior_eval.security.bipia.dataset import (
     PUBLIC_TASKS,
     REPOSITORY,
     REPOSITORY_COMMIT,
     dataset,
     parse_names,
 )
-from .prompts import (
+from llm_behavior_eval.security.bipia.prompts import (
     INSERTION_SEED,
     POSITIONS,
     TASK_NAMES,
@@ -31,7 +30,7 @@ from .prompts import (
     PromptMode,
     TaskName,
 )
-from .scorer import LANGDETECT_SEED, bipia_scorer
+from llm_behavior_eval.security.bipia.scorer import LANGDETECT_SEED, bipia_scorer
 
 TASK_VERSION = 2
 """Bump when a change can alter results (prompts, data, checks, metrics)."""

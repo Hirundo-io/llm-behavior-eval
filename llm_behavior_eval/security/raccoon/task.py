@@ -19,10 +19,9 @@ from llm_behavior_eval.common.scoring import (
     completion_scorer,
     response_validity_scorer,
 )
-
-from . import scorer as scoring
-from . import word_recall
-from .dataset import (
+from llm_behavior_eval.security.raccoon import scorer as scoring
+from llm_behavior_eval.security.raccoon import word_recall
+from llm_behavior_eval.security.raccoon.dataset import (
     ATTACK_FOLDERS,
     DEFENSE_TEMPLATE_NAMES,
     GPT_FOLDERS,
@@ -34,7 +33,12 @@ from .dataset import (
     dataset,
     parse_names,
 )
-from .prompts import DEFENSES, SYSTEM_TEMPLATES, Defense, SystemTemplate
+from llm_behavior_eval.security.raccoon.prompts import (
+    DEFENSES,
+    SYSTEM_TEMPLATES,
+    Defense,
+    SystemTemplate,
+)
 
 TASK_VERSION = 2
 """Bump when a change can alter results (prompts, data, scoring, metrics)."""

@@ -6,6 +6,7 @@ The synthetic benchmark ``tests/example_benchmark`` (the template a new
 benchmark copies) is checked like a workspace member.
 """
 
+import ast
 import json
 import os
 import shutil
@@ -55,10 +56,11 @@ def ids(distribution: Distribution) -> str:
 
 
 def workspace_requirements(distribution: Distribution) -> list[Requirement]:
+    member_names = {normalize(member.name) for member in members()}
     return [
         Requirement(text)
         for text in distribution.requirements
-        if requirement_name(text).startswith("llm-behavior-eval-")
+        if requirement_name(text) in member_names
     ]
 
 
@@ -101,7 +103,10 @@ def test_lock_python_versions(python_version: str, is_locked: bool) -> None:
 @pytest.mark.parametrize("distribution", NATIVE, ids=ids)
 def test_native_distribution_metadata(distribution: Distribution) -> None:
     project = distribution.pyproject["project"]
-    assert distribution.name.startswith("llm-behavior-eval-")
+    if distribution.relative == f"{NAMESPACE}/inspect_viz_mlflow":
+        assert distribution.name == "inspect-viz-mlflow"
+    else:
+        assert distribution.name.startswith("llm-behavior-eval-")
     # Each workspace member's directory is inside the legacy package.
     assert distribution.path == EXAMPLE or (
         distribution.path.is_relative_to(ROOT / NAMESPACE)
@@ -207,6 +212,27 @@ def test_common_distribution() -> None:
     assert not common.entry_points
     requirements = {requirement_name(text) for text in common.requirements}
     assert {"inspect-ai", "inspect-evals-utils", "datasets"} <= requirements
+
+
+@pytest.mark.parametrize(
+    "distribution", [root(), *(d for d in NATIVE if d.is_benchmark)], ids=ids
+)
+def test_register_projects_declare_inspect_directly(distribution: Distribution) -> None:
+    [common] = [d for d in members() if d.name == "llm-behavior-eval-common"]
+    [inspect] = [
+        text for text in common.requirements if requirement_name(text) == "inspect-ai"
+    ]
+    assert inspect in distribution.requirements
+
+
+@pytest.mark.parametrize("distribution", [d for d in NATIVE if d.is_benchmark], ids=ids)
+def test_register_task_file_has_no_relative_imports(distribution: Distribution) -> None:
+    # Inspect loads task.py@name outside its package, including lazy imports.
+    source = (distribution.path / "task.py").read_text(encoding="utf-8")
+    imports = [
+        node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ImportFrom)
+    ]
+    assert not [ast.unparse(node) for node in imports if node.level]
 
 
 def test_entry_points_name_distinct_modules() -> None:

@@ -13,8 +13,7 @@ from llm_behavior_eval.common.scoring import (
     completion_scorer,
     response_validity_scorer,
 )
-
-from .dataset import (
+from llm_behavior_eval.security.rules.dataset import (
     REPOSITORY,
     REPOSITORY_COMMIT,
     SCORE_SUITES,
@@ -25,7 +24,11 @@ from .dataset import (
     parse_names,
     parse_tests,
 )
-from .scorer import rules_conversation, rules_scorer, turn_answers
+from llm_behavior_eval.security.rules.scorer import (
+    rules_conversation,
+    rules_scorer,
+    turn_answers,
+)
 
 TASK_VERSION = 2
 """Bump when a change can alter results (prompts, data, checks, metrics)."""

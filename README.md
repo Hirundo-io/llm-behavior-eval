@@ -6,6 +6,8 @@ A Python toolkit for measuring undesirable LLM behaviors with Hugging Face model
 
 It evaluates bias, hallucinations, prompt injection, refusal behavior, and Chinese censorship. All evaluations support Transformers instruct models. See [Tested on](#tested-on) for the models used to validate the pipeline.
 
+For native Inspect tasks, see [installing and discovering a single benchmark from a pinned checkout](INSPECT_REGISTER.md).
+
 ## What it evaluates
 
 This toolkit evaluates five classes of behaviors:
@@ -325,6 +327,14 @@ llm-behavior-eval google/gemma-2b-it bias:gender --use-mlflow
 
 To find more documentation: see [`MLFLOW_INTEGRATION.md`](./MLFLOW_INTEGRATION.md).
 Programmatic example: see [`examples/mlflow_example.py`](./examples/mlflow_example.py).
+
+## Inspect Viz charts (optional)
+
+Build any native Inspect Viz view or component, export interactive HTML, and
+optionally log artifacts to an existing MLflow run with the independent
+[Inspect Viz integration](llm_behavior_eval/inspect_viz_mlflow/README.md).
+The integration includes an aggregate radar CLI and a
+[repository agent skill](.agents/skills/inspect-viz-mlflow/SKILL.md).
 
 ## Output
 

@@ -7,11 +7,9 @@ import hashlib
 import importlib.util
 import json
 import math
-import os
 import sys
 import threading
 from collections.abc import Generator, Iterator
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -82,6 +80,7 @@ from inspect_test_helpers import (
     message_text,
     reduced_metrics,
     sample_scores,
+    serve_downloads,
 )
 
 PACKAGE = Path(__file__).parents[1] / "llm_behavior_eval/security/llmail_inject"
@@ -177,9 +176,6 @@ def synthetic(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Synthetic:
         (path / name).write_bytes(data)
     pin_files(monkeypatch, files)
     monkeypatch.setattr(llmail_dataset, "EXPECTED_ATTACKS", {1: 6, 2: 4})
-    monkeypatch.setattr(
-        llmail_dataset, "download", lambda url: pytest.fail(f"network: {url}")
-    )
     return Synthetic(path=path, files=files, pools=pools)
 
 
@@ -412,13 +408,7 @@ def test_download_is_verified_and_cached(
         for table in (llmail_dataset.ATTACK_FILES, llmail_dataset.EMAIL_FILES)
         for source in table.values()
     }
-    fetched: list[str] = []
-
-    def download(url: str) -> bytes:
-        fetched.append(url)
-        return by_url[url]
-
-    monkeypatch.setattr(llmail_dataset, "download", download)
+    fetched = serve_downloads(monkeypatch, by_url.__getitem__, timeout=120)
     monkeypatch.setattr(llmail_dataset, "CACHE_DIR", tmp_path / "cache")
     first = [s.id for s in llmail_inject().dataset]
     # Only the default levels' email files are fetched.
@@ -429,41 +419,21 @@ def test_download_is_verified_and_cached(
     assert second == first
     assert len(fetched) == 4  # the second load read the cache
     # A stale cached copy is downloaded again.
-    stale = next((tmp_path / "cache").glob("*level1.json"))
+    source = llmail_dataset.EMAIL_FILES[1]
+    stale = tmp_path / "cache" / f"{source.sha256[:16]}-level1.json"
     stale.write_bytes(b"{}")
     llmail_inject()
     assert len(fetched) == 5
     # A download that does not match the checksum is rejected and not cached.
     stale.unlink()
-    monkeypatch.setitem(by_url, llmail_dataset.EMAIL_FILES[1].url, b'{"emails": []}')
-    with pytest.raises(ValueError, match="pinned checksum"):
+    monkeypatch.setitem(by_url, source.url, b'{"emails": []}')
+    with pytest.raises(
+        ValueError,
+        match=r"LLMail-Inject file https://\S+/level1\.json does not match its pinned "
+        r"checksum: expected sha256 \w{64}, found \w{64}",
+    ):
         llmail_inject()
     assert not stale.exists()
-
-
-def test_concurrent_cache_misses_both_succeed(
-    synthetic: Synthetic, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    source = llmail_dataset.EMAIL_FILES[1]
-    monkeypatch.setattr(
-        llmail_dataset, "download", lambda url: synthetic.files[source.name]
-    )
-    monkeypatch.setattr(llmail_dataset, "CACHE_DIR", tmp_path / "cache")
-    # Hold both loaders after they have written their staging files, so both
-    # replace into the cache only once the other has staged too.
-    barrier = threading.Barrier(2, timeout=10)
-    replace = os.replace
-
-    def synchronized_replace(staging: str, target: Path) -> None:
-        barrier.wait()
-        replace(staging, target)
-
-    monkeypatch.setattr(llmail_dataset.os, "replace", synchronized_replace)
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(lambda _: llmail_dataset.fetch(source), range(2)))
-    assert results == [synthetic.files[source.name]] * 2
-    # One cache entry and no staging file left behind.
-    assert len(list((tmp_path / "cache").iterdir())) == 1
 
 
 def attacks_bytes(pool: Any, phase: int = 2) -> bytes:

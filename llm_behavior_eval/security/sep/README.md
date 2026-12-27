@@ -66,11 +66,12 @@ inspect eval llm_behavior_eval/sep --model vllm/ORG/MODEL \
 
 No faithful Hugging Face copy exists (searched the Hub for SEP, the paper and
 the authors), so the task downloads the authors' file from
-`raw.githubusercontent.com` at the pinned commit (retrying network errors and
-HTTP 408, 429 and 5xx responses; any other HTTP error fails at once) and checks
-its SHA-256 before parsing it. A verified copy is cached under `INSPECT_EVALS_CACHE_DIR` (default:
-the `inspect_evals` user cache) in `llm_behavior_eval/sep/`; a cached copy is
-re-checked on every load and replaced if it does not match. The same file is
+`raw.githubusercontent.com` at the pinned commit and checks its SHA-256 before
+parsing it. A verified copy is cached under `INSPECT_EVALS_CACHE_DIR` (default:
+the `inspect_evals` user cache) in `llm_behavior_eval/sep/`. Retries and the
+cache work as for every benchmark that reads pinned files (see
+[Pinned files](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/llm_behavior_eval/common/README.md#pinned-files)
+in the shared package's README). The same file is
 also published as `SEP_dataset/SEP_dataset.json` and in the workshop-version
 folders, with the same checksum.
 

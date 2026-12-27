@@ -7,9 +7,8 @@ from llm_behavior_eval.common.scoring import (
     completion_scorer,
     response_validity_scorer,
 )
-
-from .dataset import dataset
-from .scorer import ifbench_scorer
+from llm_behavior_eval.ifbench.dataset import dataset
+from llm_behavior_eval.ifbench.scorer import ifbench_scorer
 
 
 @task
