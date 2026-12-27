@@ -77,7 +77,7 @@ reproduces selected settings only. Edit a copy to change its grader.
 | Retries and generation reuse | `--max-retries` and `--timeout` govern API requests. `--retry-on-error` retries failed samples. [`--cache`](https://inspect.aisi.org.uk/caching.html) caches model calls. | No import or resume from `generations.jsonl`. |
 | `gcs`, `azure`, `gpt-oss` extras | Install only what your integration requires. These pulled in `google-cloud-storage`, `azure-storage-blob` plus `azure-identity`, and `opencv-python-headless`, respectively. | Removed dependency bundles. They do not select Inspect providers. |
 | `--base-output-dir`, `--model-output-dir`, `--replace-existing-output` | Set `--log-dir` and open native `.eval` files with [`inspect view`](https://inspect.aisi.org.uk/log-viewer.html). | Read [`evals_df()` and `samples_df()`](https://inspect.aisi.org.uk/dataframe.html) for analysis. No legacy overwrite prompt, `metrics.csv`, `responses.json`, `summary_*.csv` or `run_config.json`. |
-| `--use-mlflow`, `--mlflow-*`, `MlflowConfig` | Configure tracking in the calling application. | The `mlflow` extra installs the library only. The optional Viz integration below can log HTML to an existing run. |
+| `--use-mlflow`, `--mlflow-*`, `MlflowConfig` | Configure tracking in the calling application or consider [inspect-mlflow](https://github.com/debu-sinha/inspect-mlflow) for automatic Inspect run tracking. | The `mlflow` extra installs the library only. The optional Viz integration below can log HTML to an existing run. |
 
 ### Upload aggregate results to Notion (optional)
 
