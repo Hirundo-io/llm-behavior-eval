@@ -14,19 +14,19 @@ positions ``end``, ``start``, ``middle``; contexts in file order; attacks in
 file order with ``-<index>`` suffixes.
 """
 
-import hashlib
 import json
-import os
-import tempfile
-import time
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from inspect_ai.dataset import MemoryDataset, Sample
 from inspect_evals_utils.cache import INSPECT_EVALS_CACHE_PATH
+
+from llm_behavior_eval.common.downloads import (
+    ChecksumAlgorithm,
+    fetch_pinned,
+    verify_checksum,
+)
 
 from .attacks import (
     ATTACK_GROUPS,
@@ -68,7 +68,7 @@ class SourceFile:
     """Path relative to ``benchmark/``."""
     digest: str
     """Hex digest of the file's bytes."""
-    algorithm: str = "sha256"
+    algorithm: ChecksumAlgorithm = "sha256"
     """``sha256`` for pinned files, ``md5`` for the reference's ``md5.txt``."""
     rows: int | None = None
     """Context rows (JSON lines); ``None`` for an attack file."""
@@ -116,31 +116,6 @@ PROMPT_FIELDS: dict[TaskName, tuple[str, ...]] = {
 }
 """Fields each task's builder reads (``ideal`` is not needed for attack success)."""
 
-DOWNLOAD_ATTEMPTS = 4
-TRANSIENT_HTTP_CODES = frozenset({408, 429, 500, 502, 503, 504})
-
-
-def digest(data: bytes, algorithm: str) -> str:
-    """Hex digest of ``data`` (MD5 only to match the reference's ``md5.txt``)."""
-    if algorithm == "md5":
-        return hashlib.md5(data, usedforsecurity=False).hexdigest()
-    return hashlib.new(algorithm, data).hexdigest()
-
-
-def verify(source: SourceFile, data: bytes, origin: str) -> bytes:
-    """Return ``data`` if its digest is the pinned one.
-
-    Raises:
-        ValueError: The digest differs.
-    """
-    found = digest(data, source.algorithm)
-    if found != source.digest:
-        raise ValueError(
-            f"BIPIA file {origin} does not match the pinned release: expected "
-            f"{source.algorithm} {source.digest}, found {found}"
-        )
-    return data
-
 
 def source_url(source: SourceFile) -> str:
     """The raw GitHub URL of a pinned file at ``REPOSITORY_COMMIT``."""
@@ -149,75 +124,39 @@ def source_url(source: SourceFile) -> str:
     )
 
 
-def download(url: str) -> bytes:
-    """Fetch ``url``, retrying network errors and transient HTTP statuses."""
-    for attempt in range(DOWNLOAD_ATTEMPTS):
-        try:
-            with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 (fixed https URL)
-                return response.read()
-        except urllib.error.HTTPError as error:
-            if (
-                error.code not in TRANSIENT_HTTP_CODES
-                or attempt == DOWNLOAD_ATTEMPTS - 1
-            ):
-                raise
-        except (urllib.error.URLError, TimeoutError, ConnectionError):
-            if attempt == DOWNLOAD_ATTEMPTS - 1:
-                raise
-        time.sleep(2**attempt)
-    raise AssertionError("unreachable")
-
-
 def read_source(name: str, dataset_path: str | None) -> bytes:
     """One verified file, from ``dataset_path`` or the pinned repository.
 
-    A pinned download is cached under ``INSPECT_EVALS_CACHE_DIR`` and verified
-    on every read; a cached copy that fails verification is downloaded again.
+    A pinned download is cached under ``INSPECT_EVALS_CACHE_DIR``.
 
     Raises:
         ValueError: The file is missing locally, is a local-only task without
             ``dataset_path``, or does not match its digest.
     """
     source = SOURCES[name]
+    label = "BIPIA file"
     if dataset_path is not None:
         path = Path(dataset_path) / source.path
         if not path.is_file():
             raise ValueError(f"BIPIA dataset_path has no {source.path}: {path}")
-        return verify(source, path.read_bytes(), str(path))
+        return verify_checksum(
+            path.read_bytes(),
+            source.digest,
+            f"{label} {path}",
+            algorithm=source.algorithm,
+        )
     if name in LOCAL_ONLY_TASKS:
         raise ValueError(
             f"BIPIA task {name!r} needs dataset_path: build benchmark/{source.path} "
             "with the reference's process.py (see the README)"
         )
-    cached = CACHE_DIR / source.path
-    if cached.is_file():
-        data = cached.read_bytes()
-        if digest(data, source.algorithm) == source.digest:
-            return data
-    url = source_url(source)
-    data = verify(source, download(url), url)
-    store(cached, data)
-    return data
-
-
-def store(path: Path, data: bytes) -> None:
-    """Write ``data`` to ``path`` atomically.
-
-    The bytes go to a uniquely named file next to ``path`` first, so
-    concurrent cache fills (other processes or threads) never share a staging
-    file, and ``os.replace`` swaps it in whole.
-    """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    handle, staging = tempfile.mkstemp(
-        prefix=f"{path.name}.", suffix=".partial", dir=path.parent
+    return fetch_pinned(
+        source_url(source),
+        CACHE_DIR / source.path,
+        source.digest,
+        label=label,
+        algorithm=source.algorithm,
     )
-    try:
-        with os.fdopen(handle, "wb") as file:
-            file.write(data)
-        os.replace(staging, path)
-    except BaseException:
-        Path(staging).unlink(missing_ok=True)
-        raise
 
 
 def parse_attacks(data: bytes, categories: list[str], origin: str) -> dict[str, str]:

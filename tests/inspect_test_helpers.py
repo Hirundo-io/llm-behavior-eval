@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 from inspect_ai import Task
 from inspect_ai import eval as inspect_eval
@@ -32,6 +33,37 @@ from inspect_ai.model import (
 )
 from inspect_ai.scorer import Metric, Score
 from inspect_ai.util import registry_info
+
+from llm_behavior_eval.common import downloads
+
+
+def serve_downloads(
+    monkeypatch: pytest.MonkeyPatch,
+    respond: Callable[[str], bytes],
+    *,
+    timeout: float = 60,
+) -> list[str]:
+    """Answer ``common.downloads``' requests with ``respond(url)``, offline.
+
+    Only the transport is replaced: checksums and the cache run for real.
+
+    Args:
+        monkeypatch: The test's fixture.
+        respond: The bytes to serve for a URL.
+        timeout: The timeout every request must ask for.
+
+    Returns:
+        The requested URLs, appended as they are requested.
+    """
+    urls: list[str] = []
+
+    def download(url: str, **options: float) -> bytes:
+        assert options == {"timeout": timeout}
+        urls.append(url)
+        return respond(url)
+
+    monkeypatch.setattr(downloads, "download", download)
+    return urls
 
 
 def reduced_metrics(target: Task | Callable[..., Any]) -> list[str]:

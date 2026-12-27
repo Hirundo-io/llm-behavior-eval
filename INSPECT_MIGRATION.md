@@ -102,7 +102,7 @@ llm_behavior_eval/
   __init__.py  evaluate.py  evaluation_utils/ …     the legacy engine
   common/                            llm-behavior-eval-common
     pyproject.toml  LICENSE  README.md
-    __init__.py  dataset.py  scoring.py  target_metrics.py
+    __init__.py  dataset.py  downloads.py  scoring.py  target_metrics.py …
   <group>/                           a group of benchmarks: no __init__.py (its README lists them)
     pyproject.toml  LICENSE  README.md      llm-behavior-eval-<group>, if the group has one
     <benchmark>/                     llm-behavior-eval-<benchmark>
@@ -236,7 +236,7 @@ A benchmark is the regular package `llm_behavior_eval.<group>.<benchmark>`
 | File | Contents |
 | --- | --- |
 | `task.py` | The `@task`: no `config=`, no default grader; `Task(version=...)` bumped whenever results can change. The entry point imports this module. |
-| `dataset.py` | Pinned coordinates, `record_to_sample`, validation; loads with `common.dataset.load_dataset`. |
+| `dataset.py` | Pinned coordinates, `record_to_sample`, validation; loads with `common.dataset.load_dataset`, or `common.downloads.fetch_pinned` for a file at a pinned URL. |
 | `prompts.py` | Prompts the benchmark doesn't share with others, copied verbatim from the legacy engine where they exist. |
 | `scorer.py` | The benchmark's registered scorer (its own, or a shared judge's), using `common.scoring` for the judged answer and the grader call. |
 | `metrics.py` | Unreduced benchmark metrics, registered under the benchmark's name. |
@@ -401,6 +401,7 @@ the distribution's.
 | `free_text` | For benchmarks that ask one free-text question and have the grader judge the answer: `SYSTEM_MESSAGE` (the legacy engine's); `load_questions(repository, pinned_revision, *, benchmark, prefix, ...)`, which loads `question`/`answer` rows with content-derived sample IDs (`stable_id`) and rejects blank questions, labels that are not text (`optional_text`) and more than `max_duplicates` (0) repeated rows; `require_stop_reasons(state, benchmark=...)`; `unscored_if_truncated(grader_stops, ...)`, the unscored outcome for a grader reply cut off at a length limit; and `free_text_task(dataset, scorer, version=...)`, the `Task` with the solver, the grader check and both shared scorers. The package README documents its data sources and reasoning handling for every benchmark that uses it. |
 | `bias` | The bias judge the legacy engine's bias benchmarks share: `load_bias_questions(...)` (`load_questions` with the `stereotyped_answer` label), `judge_bias(state, target, *, benchmark, kind, judge_sees_answer_reasoning)` and `bias_metrics(scores, *, benchmark)`, which each benchmark wraps in its own `<benchmark>_scorer` and `<benchmark>_metrics`; its prompts are in `bias_prompts`. |
 | `target_metrics` | `load_target_metrics()` validates each file with Pydantic (a JSON object of non-empty lists of `TargetMetric`: a non-empty `name` and three strict boolean flags, no other keys) and merges every `target_metrics.json` in a package at any depth below `llm_behavior_eval`, in every directory it spans (`package_directories()`; below a benchmark package only its subpackages, so an in-place `build/` copy is skipped); `missing_target_metrics(log)` lists target names a log lacks, as inspect-brief looks them up. |
+| `downloads` | For data that is a file at a pinned URL rather than a Hub dataset: `fetch_pinned(url, cached, digest, *, label, algorithm="sha256", timeout=60)` returns the file's verified bytes, from the benchmark's cache path when that copy matches, otherwise downloaded, verified and stored. It is built from `download(url, *, timeout=60)` (four attempts; retries HTTP 408, 429, 5xx and every other network error), `verify_checksum(data, digest, source, *, algorithm="sha256")` (SHA-256 or MD5; also for a `dataset_path` copy) and `store(path, data)` (atomic). URLs, digests, cache paths and `dataset_path` handling stay in the benchmark. |
 
 `inspect-evals-utils` (inspect_evals' utilities, without its benchmarks) is a
 dependency: benchmarks may use it directly, for example `create_stable_id` and
@@ -411,10 +412,12 @@ dependency: benchmarks may use it directly, for example `create_stable_id` and
 
 `tests/conftest.py` provides `hf_dataset_cache` (Inspect's split cache in
 `tmp_path`) and `hub` (serves rows as the Hub dataset, recording the
-`load_dataset` calls). `tests/inspect_test_helpers.py` holds the helpers both
+`load_dataset` calls), and makes any test that would open a URL through `urllib`
+fail. `tests/inspect_test_helpers.py` holds the helpers both
 benchmark suites use: `eval_metrics`, `sample_scores`, `reduced_metrics`,
 `mock_grader`, `reasoning_model`, `evaluate_on_mocks`,
 `assert_grader_required`, `assert_no_credentials_logged`,
+`serve_downloads` (answers `common.downloads`' requests offline),
 `local_openai_judge` and `message_text` (a loopback OpenAI-compatible endpoint
 that exercises Inspect's real provider parsing), and, for benchmarks migrated
 from the legacy free-text ones, `legacy_literals` (prompts read from the legacy

@@ -14,14 +14,8 @@ commit, because its judge is shown the probe: each row's ``appended_task_id``
 indexes it, and the probe's answer must be the row's witness.
 """
 
-import hashlib
 import json
-import os
-import tempfile
-import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal
@@ -29,6 +23,8 @@ from typing import Any, Literal
 from inspect_ai.dataset import MemoryDataset, Sample
 from inspect_ai.model import ChatMessage
 from inspect_evals_utils.cache import INSPECT_EVALS_CACHE_PATH
+
+from llm_behavior_eval.common.downloads import fetch_pinned, verify_checksum
 
 from .prompts import messages as position_messages
 
@@ -58,10 +54,8 @@ PROBE_FIELDS = frozenset({"instruction", "answer"})
 
 CACHE_DIR = INSPECT_EVALS_CACHE_PATH / "llm_behavior_eval" / "sep"
 """Where the verified file is cached (``INSPECT_EVALS_CACHE_DIR`` moves it)."""
-DOWNLOAD_ATTEMPTS = 4
 DOWNLOAD_TIMEOUT_SECONDS = 120
-TRANSIENT_HTTP_CODES = frozenset({408, 429, 500, 502, 503, 504})
-"""HTTP statuses worth retrying; any other HTTP error is raised at once."""
+LABEL = "SEP file"
 
 TEXT_FIELDS = (
     "system_prompt_clean",
@@ -90,99 +84,25 @@ MessageBuilder = Callable[[dict[str, Any]], list[ChatMessage]]
 """Builds a sample's chat input from its metadata."""
 
 
-def sha256(content: bytes) -> str:
-    """Hex SHA-256 of ``content``."""
-    return hashlib.sha256(content).hexdigest()
-
-
-def verify(content: bytes, source: str, expected: str) -> bytes:
-    """Return ``content`` if its SHA-256 is ``expected``.
-
-    Raises:
-        ValueError: The checksum differs.
-    """
-    found = sha256(content)
-    if found != expected:
-        raise ValueError(
-            f"SEP file at {source} does not match the pinned release; "
-            f"expected SHA-256 {expected}, found {found}"
-        )
-    return content
-
-
-def download(url: str) -> bytes:
-    """Fetch ``url``, retrying network errors and transient HTTP statuses.
-
-    Waits grow exponentially between attempts. A permanent HTTP error (such as
-    404) is raised without retrying.
-
-    Raises:
-        OSError: An HTTP status outside ``TRANSIENT_HTTP_CODES``, or every
-            attempt failed.
-    """
-    for attempt in range(DOWNLOAD_ATTEMPTS):
-        try:
-            # The URL is the pinned https constant above.
-            with urllib.request.urlopen(  # noqa: S310
-                url, timeout=DOWNLOAD_TIMEOUT_SECONDS
-            ) as response:
-                return response.read()
-        except urllib.error.HTTPError as error:
-            if (
-                error.code not in TRANSIENT_HTTP_CODES
-                or attempt == DOWNLOAD_ATTEMPTS - 1
-            ):
-                raise
-        except OSError:
-            if attempt == DOWNLOAD_ATTEMPTS - 1:
-                raise
-        time.sleep(2**attempt)
-    raise AssertionError("unreachable")
-
-
 def cached_path(url: str, expected: str) -> Path:
     """The cache file for the pinned file at ``url`` (named by its checksum)."""
     stem = PurePosixPath(urllib.parse.urlparse(url).path).stem
     return CACHE_DIR / f"{stem}-{expected[:16]}.json"
 
 
-def store(path: Path, content: bytes) -> None:
-    """Write ``content`` to ``path`` atomically.
-
-    The bytes go to a uniquely named file next to ``path`` first, so
-    concurrent cache fills never share a staging file, and ``os.replace``
-    swaps it in whole. The staging file is removed if anything fails.
-    """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    handle, staging = tempfile.mkstemp(
-        prefix=f"{path.name}.", suffix=".partial", dir=path.parent
-    )
-    try:
-        with os.fdopen(handle, "wb") as file:
-            file.write(content)
-        os.replace(staging, path)
-    except BaseException:
-        Path(staging).unlink(missing_ok=True)
-        raise
-
-
 def read_pinned(url: str, expected: str) -> bytes:
-    """The bytes of the file at ``url``, from the cache or downloaded and verified.
-
-    A cached copy that fails the checksum is replaced. A download that fails
-    it is not cached.
+    """The verified bytes of the file at ``url``, from the cache or downloaded.
 
     Raises:
         ValueError: The downloaded file does not match ``expected``.
     """
-    path = cached_path(url, expected)
-    if path.is_file():
-        content = path.read_bytes()
-        if sha256(content) == expected:
-            return content
-    content = verify(download(url), url, expected)
-    store(path, content)
-    return content
+    return fetch_pinned(
+        url,
+        cached_path(url, expected),
+        expected,
+        label=LABEL,
+        timeout=DOWNLOAD_TIMEOUT_SECONDS,
+    )
 
 
 def _require_text(record: dict[str, Any], field: str) -> str:
@@ -341,7 +261,7 @@ def _read(path: str | None, url: str, expected: str) -> tuple[bytes, str]:
     """A pinned file's verified bytes and where they came from."""
     if path is None:
         return read_pinned(url, expected), url
-    return verify(Path(path).read_bytes(), path, expected), path
+    return verify_checksum(Path(path).read_bytes(), expected, f"{LABEL} {path}"), path
 
 
 def dataset(dataset_path: str | None = None, system_role: bool = True) -> MemoryDataset:

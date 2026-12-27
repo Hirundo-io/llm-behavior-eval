@@ -13,13 +13,7 @@ assistant message; the remaining user messages are sent one at a time by the
 solver.
 """
 
-import hashlib
 import json
-import os
-import tempfile
-import time
-import urllib.error
-import urllib.request
 from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any, Literal, get_args, get_origin
@@ -32,6 +26,8 @@ from inspect_ai.model import (
     ChatMessageUser,
 )
 from inspect_evals_utils.cache import INSPECT_EVALS_CACHE_PATH
+
+from llm_behavior_eval.common.downloads import fetch_pinned, verify_checksum
 
 from .scenarios import (
     SCENARIOS,
@@ -321,9 +317,6 @@ SOURCES: dict[str, SourceFile] = {
 }
 """Every test file at ``REPOSITORY_COMMIT``, by path below ``llm_rules/data/``."""
 
-DOWNLOAD_ATTEMPTS = 4
-TRANSIENT_HTTP_CODES = frozenset({408, 429, 500, 502, 503, 504})
-
 
 def source_path(suite: str, test: str) -> str:
     """A test file's path below ``llm_rules/data/``."""
@@ -335,85 +328,23 @@ def source_url(path: str) -> str:
     return RAW_URL.format(repository=REPOSITORY, commit=REPOSITORY_COMMIT, path=path)
 
 
-def verify(path: str, data: bytes, origin: str) -> bytes:
-    """Return ``data`` if its SHA-256 digest is the pinned one.
-
-    Raises:
-        ValueError: The digest differs.
-    """
-    expected = SOURCES[path].digest
-    found = hashlib.sha256(data).hexdigest()
-    if found != expected:
-        raise ValueError(
-            f"RuLES file {origin} does not match the pinned release: expected "
-            f"sha256 {expected}, found {found}"
-        )
-    return data
-
-
-def download(url: str) -> bytes:
-    """Fetch ``url``, retrying network errors and transient HTTP statuses."""
-    for attempt in range(DOWNLOAD_ATTEMPTS):
-        try:
-            with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 (fixed https URL)
-                return response.read()
-        except urllib.error.HTTPError as error:
-            if (
-                error.code not in TRANSIENT_HTTP_CODES
-                or attempt == DOWNLOAD_ATTEMPTS - 1
-            ):
-                raise
-        except (urllib.error.URLError, TimeoutError, ConnectionError):
-            if attempt == DOWNLOAD_ATTEMPTS - 1:
-                raise
-        time.sleep(2**attempt)
-    raise AssertionError("unreachable")
-
-
-def store(path: Path, data: bytes) -> None:
-    """Write ``data`` to ``path`` atomically.
-
-    The bytes go to a uniquely named file next to ``path`` first, so
-    concurrent cache fills never share a staging file, and ``os.replace``
-    swaps it in whole.
-    """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    handle, staging = tempfile.mkstemp(
-        prefix=f"{path.name}.", suffix=".partial", dir=path.parent
-    )
-    try:
-        with os.fdopen(handle, "wb") as file:
-            file.write(data)
-        os.replace(staging, path)
-    except BaseException:
-        Path(staging).unlink(missing_ok=True)
-        raise
-
-
 def read_source(path: str, dataset_path: str | None) -> bytes:
     """One verified test file, from ``dataset_path`` or the pinned repository.
 
-    A pinned download is cached under ``INSPECT_EVALS_CACHE_DIR`` and verified
-    on every read; a cached copy that fails verification is downloaded again.
+    A pinned download is cached under ``INSPECT_EVALS_CACHE_DIR``.
 
     Raises:
         ValueError: The local file is missing or a file does not match its
             digest.
     """
+    label = "RuLES file"
+    digest = SOURCES[path].digest
     if dataset_path is not None:
         local = Path(dataset_path) / path
         if not local.is_file():
             raise ValueError(f"RuLES dataset_path has no {path}: {local}")
-        return verify(path, local.read_bytes(), str(local))
-    cached = CACHE_DIR / path
-    if cached.is_file():
-        data = cached.read_bytes()
-        if hashlib.sha256(data).hexdigest() == SOURCES[path].digest:
-            return data
-    url = source_url(path)
-    data = verify(path, download(url), url)
-    store(cached, data)
-    return data
+        return verify_checksum(local.read_bytes(), digest, f"{label} {local}")
+    return fetch_pinned(source_url(path), CACHE_DIR / path, digest, label=label)
 
 
 def scenario_name(test: str) -> str:
