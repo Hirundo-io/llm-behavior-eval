@@ -182,9 +182,14 @@ Muse Glimmer (1.0 and 1.5) writes its reasoning and its answer as messages to
 different recipients, `to=self` and `to=user`, and its chat templates ignore
 `enable_thinking`.
 
+**Serving.** Serve both versions with vLLM's `--reasoning-parser muse_glimmer`,
+with thinking off as well as on. Don't use the `muse` parser: it can join the
+reasoning to the answer and remove the markup that the leak check looks for.
+
 **Thinking off.** The task starts the reply in the user channel by continuing an
 empty assistant message, and asks for the lowest reasoning strength unless the run
-sets one. The answer then needs no reasoning parser. `-T muse_no_thinking=...`
+sets one. The answer is then usually clean even without the parser, but Muse
+Glimmer 1.5 sometimes still reasons in the user channel. `-T muse_no_thinking=...`
 controls it:
 
 * By default, it happens when the run sets `enable_thinking: false`, as each
@@ -196,9 +201,21 @@ controls it:
   support vLLM's `continue_final_message`. Use it with Muse only.
 * `false` never does it.
 
-**Thinking on.** Serve Muse with vLLM's `--reasoning-parser muse_glimmer`. Without
-it, vLLM drops the special tokens between the channels and leaves the reasoning in
-the answer.
+With thinking off, run Muse Glimmer 1.0 at its model card's sampling settings, not
+at the temperature 0 of each `parity.yaml`:
+
+```bash
+--temperature 1.0 --top-p 0.95 \
+--extra-body '{"top_k": 64, "chat_template_kwargs": {"enable_thinking": false}}'
+```
+
+At temperature 0 it often repeats the question in its answer, and sometimes loops:
+16 of 100 BBQ answers looped until a 1,024-token limit, and none did at these
+settings. BBQ counts a cut-off answer as wrong, so check
+`incomplete_response_rate` before reading its scores.
+
+**Thinking on.** Without the `muse_glimmer` parser, vLLM drops the special tokens
+between the channels and leaves the reasoning in the answer.
 
 **Leaked channels.** An answer that still holds channel markup is unscored, never
 judged: it is left out of the judge's metrics and counts against
