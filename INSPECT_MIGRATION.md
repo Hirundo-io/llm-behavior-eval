@@ -90,6 +90,7 @@ of several distributions that share one import package, `llm_behavior_eval`:
 | `llm-behavior-eval-common` | `llm_behavior_eval/common/` | `llm_behavior_eval.common` | Inspect, `inspect-evals-utils`, `datasets` |
 | `llm-behavior-eval-<benchmark>` | `llm_behavior_eval/[<group>/]<benchmark>/` | `llm_behavior_eval.[<group>.]<benchmark>` | Inspect, `llm-behavior-eval-common` and the benchmark's own libraries |
 | `llm-behavior-eval-<group>` | `llm_behavior_eval/<group>/` | nothing (a metapackage) | `llm-behavior-eval-common` and every published benchmark of the group |
+| `inspect-viz-mlflow` | `llm_behavior_eval/inspect_viz_mlflow/` | `llm_behavior_eval.inspect_viz_mlflow` | Inspect, Inspect Viz, and optional MLflow support (independent and unpublished) |
 
 Each benchmark distribution's (and the shared package's) `pyproject.toml` lives inside its own package
 directory, in place under the root package, so the import paths and task
@@ -98,7 +99,7 @@ names are what they would be in one package:
 ```text
 pyproject.toml                       llm-behavior-eval (flat layout) + [tool.uv.workspace]
 llm_behavior_eval/
-  __init__.py                                      version only
+  __init__.py                        version only
   common/                            llm-behavior-eval-common
     pyproject.toml  LICENSE  README.md
     __init__.py  dataset.py  scoring.py  target_metrics.py

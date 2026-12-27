@@ -33,7 +33,7 @@ The `llm-behavior-eval` command, `python -m llm_behavior_eval` and
 the task's `-T` arguments. The package no longer exposes `EvaluateFactory`,
 `FreeText*Evaluator`, the dataset, evaluation, MLflow, sampling and vLLM
 config classes, model and tokenizer helpers, or the preset catalog and
-expansion functions. The [last source before removal](https://github.com/Hirundo-io/llm-behavior-eval/tree/b97e3770f184c8a692b5616ddfe7ba42c48c4318)
+expansion functions. The [last source before removal](https://github.com/Hirundo-io/llm-behavior-eval/tree/3694082d6b9fa87d0c306b89d3756af01462894f)
 includes the old engine and its lockfile for historical comparisons.
 
 | Former selection | Existing task under `llm_behavior_eval/` |
@@ -57,6 +57,14 @@ cannot resume an Inspect run. Consumers of `metrics.csv`, `responses.json`,
 `generations.jsonl`, `summary_*.csv` and `run_config.json` must migrate.
 The Notion uploader and evaluator's MLflow logger are removed. Installing
 the `mlflow` extra supplies the library only.
+
+## Inspect Viz charts (optional)
+
+Build any native Inspect Viz view or component, export interactive HTML, and
+optionally log artifacts to an existing MLflow run with the independent
+[Inspect Viz integration](llm_behavior_eval/inspect_viz_mlflow/README.md).
+The integration includes an aggregate radar CLI and a
+[repository agent skill](.agents/skills/inspect-viz-mlflow/SKILL.md).
 
 ## vLLM extra
 

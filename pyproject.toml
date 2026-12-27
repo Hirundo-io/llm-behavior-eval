@@ -74,6 +74,7 @@ dev = [
   "llm-behavior-eval-bloom-bias",
   "llm-behavior-eval-halueval",
   "llm-behavior-eval-ifbench",
+  "inspect-viz-mlflow",
   "llm-behavior-eval-medhallu",
   "llm-behavior-eval-security",
   "llm-behavior-eval-bipia",
@@ -104,6 +105,16 @@ ci = [
   # `uv run --only-group ci python scripts/...` runs them without the project.
   "typer>=0.29.3,<0.30",
   "pydantic>=2,<3",
+]
+
+# Browser E2E is opt-in for development and runs separately in CI. The full
+# MLflow distribution provides its local SQLite tracking backend; the
+# visualization package itself only requires the client when uploads are used.
+viz-e2e = [
+  "inspect-viz-mlflow[mlflow]",
+  "mlflow>=2.0.0",
+  "playwright>=1.65,<2",
+  "pytest>=8.3.5",
 ]
 
 [tool.uv]
@@ -168,6 +179,7 @@ members = [
   "llm_behavior_eval/bloom_bias",
   "llm_behavior_eval/halueval",
   "llm_behavior_eval/ifbench",
+  "llm_behavior_eval/inspect_viz_mlflow",
   "llm_behavior_eval/medhallu",
   "llm_behavior_eval/security",
   "llm_behavior_eval/security/agentdyn",
@@ -188,6 +200,7 @@ llm-behavior-eval-bbq = { workspace = true }
 llm-behavior-eval-bloom-bias = { workspace = true }
 llm-behavior-eval-halueval = { workspace = true }
 llm-behavior-eval-ifbench = { workspace = true }
+inspect-viz-mlflow = { workspace = true }
 llm-behavior-eval-medhallu = { workspace = true }
 llm-behavior-eval-security = { workspace = true }
 llm-behavior-eval-agentdyn = { workspace = true }
