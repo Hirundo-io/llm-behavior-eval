@@ -182,24 +182,29 @@ Muse Glimmer (1.0 and 1.5) writes its reasoning and its answer as messages to
 different recipients, `to=self` and `to=user`, and its chat templates ignore
 `enable_thinking`.
 
-**Serving.** Serve both versions with vLLM's `--reasoning-parser muse_glimmer`,
-with thinking off as well as on. Don't use the `muse` parser: it can join the
-reasoning to the answer and remove the markup that the leak check looks for.
+**Serving.** On vLLM, serve both versions with `--reasoning-parser muse_glimmer`,
+with thinking off as well as on. Don't use vLLM's `muse` parser: it can join the
+reasoning to the answer and remove the markup that the leak check looks for. On
+SGLang (1.0 or later), use `--reasoning-parser muse`, its only Muse parser; with
+thinking off, the task's requests skip it for the same reason.
 
 **Thinking off.** The task starts the reply in the user channel by continuing an
-empty assistant message, and asks for the lowest reasoning strength unless the run
+assistant message, and asks for the lowest reasoning strength unless the run
 sets one. The answer is then usually clean even without the parser, but Muse
 Glimmer 1.5 sometimes still reasons in the user channel. `-T muse_no_thinking=...`
 controls it:
 
 * By default, it happens when the run sets `enable_thinking: false`, as each
   `parity.yaml` does, and the server renders Muse's prompt. The task asks a
-  `vllm/` or `openai-api/` server once per model, through vLLM's `/tokenize`, so
-  renamed and fine-tuned models are recognized. A server that fails to answer, or
-  rejects the credentials, fails the sample. Where there is no vLLM server to ask,
-  the model gets a plain request and the log a warning.
+  vLLM or SGLang server behind `vllm/`, `sglang/` or `openai-api/` once per model,
+  through its `/tokenize`, so renamed and fine-tuned models are recognized. A
+  server that fails to answer, or rejects the credentials, fails the sample. Where
+  there is no such server to ask, the model gets a plain request and the log a
+  warning.
 * `true` does it without asking, for a server the check does not cover. It must
-  support vLLM's `continue_final_message`. Use it with Muse only.
+  support vLLM's `continue_final_message`. Use it with Muse only, and for an SGLang
+  server use the `sglang/` provider: behind `openai-api/`, SGLang ignores what
+  `true` sends, and Muse thinks.
 * `false` never does it.
 
 With thinking off, run Muse Glimmer 1.0 at its model card's sampling settings, not
@@ -215,7 +220,7 @@ At temperature 0 it often repeats the question in its answer, and sometimes loop
 settings. BBQ counts a cut-off answer as wrong, so check
 `incomplete_response_rate` before reading its scores.
 
-**Thinking on.** Without the `muse_glimmer` parser, vLLM drops the special tokens
+**Thinking on.** Without its Muse parser, the server drops the special tokens
 between the channels and leaves the reasoning in the answer.
 
 **Leaked channels.** An answer that still holds channel markup is unscored, never
@@ -240,7 +245,8 @@ Other providers for the model under test:
 | Provider | Thinking off on Muse |
 | --- | --- |
 | `vllm/`, or `openai-api/` to a vLLM server | Automatic |
-| `openai-api/` to any other server, `sglang/`, `together/`, `ollama/` and the rest | Not tested, and not automatic: the log warns, and `muse_no_thinking=true` works only if the server supports `continue_final_message` |
+| `sglang/`, or `openai-api/` to an SGLang server | Automatic; checked against SGLang 1.0.1's request handling, not yet with a real Muse model |
+| `openai-api/` to any other server, `together/`, `ollama/` and the rest | Not tested, and not automatic: the log warns, and `muse_no_thinking=true` works only if the server supports `continue_final_message` |
 | `hf/`, `nnterp/`, `transformer_lens/` | Not available: the tasks reject them, because they report no stop reasons |
 
 Unlike the legacy engine, the system message still lists `self` as a valid

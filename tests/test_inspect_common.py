@@ -1339,12 +1339,23 @@ THINKING_OFF: dict[str, Any] = {
 }
 
 
+@pytest.fixture
+def muse_warnings(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """What the Muse check warns about, whatever Inspect does with the loggers."""
+    warnings: list[str] = []
+    monkeypatch.setattr(
+        muse.logger, "warning", lambda message, *args: warnings.append(message % args)
+    )
+    return warnings
+
+
 def run_generate_answer(
     tmp_path: Path,
     server: LocalOpenAIJudge,
     muse_no_thinking: bool | None = None,
     extra_body: dict[str, Any] | None = None,
     samples: int = 1,
+    provider: str = "openai-api/local",
 ) -> EvalLog:
     return run(
         Task(
@@ -1354,7 +1365,7 @@ def run_generate_answer(
         ),
         tmp_path,
         model=get_model(
-            "openai-api/local/org/tuned",
+            f"{provider}/org/tuned",
             base_url=server.base_url,
             api_key="key",
             memoize=False,
@@ -1373,7 +1384,7 @@ def test_muse_without_thinking_starts_in_the_user_channel(tmp_path: Path) -> Non
     assert server.paths == ["/tokenize", *["/v1/chat/completions"] * 20]
     probe, request, *_ = server.requests
     assert probe["model"] == "org/tuned"
-    assert probe["messages"][-1] == {"role": "assistant", "content": ""}
+    assert [m["role"] for m in probe["messages"]] == ["user", "assistant", "user"]
     assert server.authorizations[0] == "Bearer key"
     assert request["messages"][-1] == {"role": "assistant", "content": ""}
     assert request["continue_final_message"] is True
@@ -1392,6 +1403,48 @@ def test_muse_without_thinking_starts_in_the_user_channel(tmp_path: Path) -> Non
     ]
 
 
+@pytest.mark.parametrize(
+    ("provider", "muse_no_thinking"),
+    [("sglang", None), ("openai-api/local", None), ("sglang", True)],
+)
+def test_sglang_is_sent_the_header_of_the_answer(
+    tmp_path: Path, provider: str, muse_no_thinking: bool | None
+) -> None:
+    with local_openai_judge("Paris") as server:
+        server.token_strs, server.tokenize_status = MUSE_TOKENS, 200
+        server.sglang = True
+        log = run_generate_answer(
+            tmp_path, server, muse_no_thinking, samples=3, provider=provider
+        )
+    assert log.status == "success", log.error
+    asked = [] if muse_no_thinking else ["/tokenize", "/detokenize"]
+    assert server.paths == [*asked, *["/v1/chat/completions"] * 3]
+    request = server.requests[-1]
+    # SGLang ignores an empty message, and its parser would hide a leak.
+    assert request["messages"][-1] == {
+        "role": "assistant",
+        "content": " to=user<|message|>",
+    }
+    assert request["continue_final_message"] is True
+    assert request["separate_reasoning"] is False
+    assert log.samples is not None
+    assert [m.text for m in log.samples[0].messages][1:] == ["Paris"]
+
+
+def test_gpt_oss_on_sglang_is_not_muse(
+    tmp_path: Path, muse_warnings: list[str]
+) -> None:
+    with local_openai_judge("Paris") as server:
+        # Its prompts end like Muse's; only its earlier answers differ.
+        server.token_strs = ["<|start|>", "assistant", "<|channel|>", "final"]
+        server.token_strs += ["<|message|>", "Hi", "<|end|>", "<|start|>", "assistant"]
+        server.tokenize_status, server.sglang = 200, True
+        log = run_generate_answer(tmp_path, server, provider="sglang")
+    assert log.status == "success", log.error
+    assert muse_warnings == []
+    assert [m["role"] for m in server.requests[-1]["messages"]] == ["user"]
+
+
 def test_the_runs_own_reasoning_strength_is_kept(tmp_path: Path) -> None:
     own = {"chat_template_kwargs": {"reasoning_effort": "medium"}}
     with local_openai_judge("Paris") as server:
@@ -1404,22 +1457,12 @@ def test_the_runs_own_reasoning_strength_is_kept(tmp_path: Path) -> None:
     }
 
 
-@pytest.fixture
-def muse_warnings(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """What the Muse check warns about, whatever Inspect does with the loggers."""
-    warnings: list[str] = []
-    monkeypatch.setattr(
-        muse.logger, "warning", lambda message, *args: warnings.append(message % args)
-    )
-    return warnings
-
-
 @pytest.mark.parametrize(
     ("status", "tokens", "known"),
     [
         (200, ["<|im_start|>", "assistant", "Ċ"], True),  # Another model's template.
-        (400, [], True),  # A template that cannot continue a message.
-        (404, [], False),  # Not a vLLM server.
+        (400, [], False),  # Muse's templates can render the question.
+        (404, [], False),  # Neither vLLM nor SGLang.
         (501, [], False),
     ],
 )

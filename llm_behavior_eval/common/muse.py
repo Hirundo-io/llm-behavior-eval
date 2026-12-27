@@ -2,11 +2,13 @@
 
 Muse writes a turn as messages to recipients: its reasoning goes ``to=self`` and
 its answer ``to=user``. Its chat templates have no ``enable_thinking``, and vLLM
-drops the special tokens around each message unless it runs a Muse reasoning
-parser, which leaves the reasoning and the recipients' names in the answer text.
+and SGLang drop the special tokens around each message unless they run a Muse
+reasoning parser, which leaves the reasoning and the recipients' names in the
+answer text.
 """
 
 import re
+from dataclasses import dataclass
 from logging import getLogger
 from typing import Any
 
@@ -27,26 +29,55 @@ LEAKED_CHANNEL = re.compile(
 )
 """Muse channel markup in an answer, whether or not special tokens were dropped."""
 
-PREFILLED_PROMPT_END = "<|start|>assistant to=user<|message|>"
-"""How a Muse prompt ends when an empty assistant message is continued."""
+ANSWER_HEADER = " to=user<|message|>"
+"""What follows ``<|start|>assistant`` in a message to the user."""
+
+PAST_ANSWER = f"<|start|>assistant{ANSWER_HEADER}"
+"""How Muse's templates start an earlier answer. gpt-oss, whose prompts also end at
+``<|start|>assistant``, starts one differently."""
+
+
+@dataclass(frozen=True)
+class Prefill:
+    """How a server is asked to start Muse's reply in its user channel."""
+
+    content: str
+    """The assistant message to continue."""
+    extra_body: dict[str, Any]
+
+
+VLLM_PREFILL = Prefill(
+    # Muse's templates write the header of the message that is continued.
+    content="",
+    extra_body={"add_generation_prompt": False, "continue_final_message": True},
+)
+
+SGLANG_PREFILL = Prefill(
+    # SGLang adds the message's text to the prompt without the template, and
+    # ignores an empty one.
+    content=ANSWER_HEADER,
+    extra_body={
+        "continue_final_message": True,
+        # Its Muse parser joins every message to the user, which would hide a
+        # leak. The reply is already in the user channel, so none is needed.
+        "separate_reasoning": False,
+    },
+)
 
 LOW_REASONING = {"reasoning_strength": "low", "reasoning_effort": "low"}
 """The chat-template argument of Muse Glimmer 1.0, then that of 1.5."""
 
-PROBED_PROVIDERS = frozenset({"vllm", "openai-api"})
+PROBED_PROVIDERS = frozenset({"vllm", "sglang", "openai-api"})
 
 PROBE_NOT_ANSWERED = frozenset({401, 403, 408, 429})
 """The 4xx statuses of a failed request: credentials, timeout, too many requests."""
 
-TEMPLATE_REFUSED = frozenset({400, 422})
-"""How vLLM answers when a model's template cannot continue an empty message."""
-
 MUSE_UNKNOWN = (
-    "Cannot tell whether %s is Muse Glimmer: only a vLLM server behind vllm/ or "
-    "openai-api/ can be asked. If it is, enable_thinking: false does not stop it "
-    "from thinking; set -T muse_no_thinking=true if the server supports "
-    "continue_final_message. For any other model, -T muse_no_thinking=false hides "
-    "this warning."
+    "Cannot tell whether %s is Muse Glimmer: only a vLLM or SGLang server behind "
+    "vllm/, sglang/ or openai-api/ can be asked. If it is, enable_thinking: false "
+    "does not stop it from thinking; set -T muse_no_thinking=true if the server "
+    "supports vLLM's continue_final_message. For any other model, "
+    "-T muse_no_thinking=false hides this warning."
 )
 
 PROBE_FAILED = (
@@ -66,114 +97,141 @@ def _extra_body(model: Model) -> dict[str, Any]:
     return config.extra_body or {}
 
 
-async def _renders_muse_prompts(model: Model) -> bool | None:
-    """Ask a vLLM server whether continuing an empty answer opens Muse's user channel.
-
-    The check is on the prompt the server renders, so a renamed or fine-tuned
-    model is recognized. Muse's templates can continue a message, so a model whose
-    template refuses to is not Muse.
+async def _ask(model: Model, path: str, body: dict[str, Any]) -> Any:
+    """Send a request to the model's server, outside its OpenAI API.
 
     Returns:
-        Whether it does, or None when there is no vLLM server to ask.
+        The reply, or None when the server cannot answer that request.
 
     Raises:
         RuntimeError: The server failed to answer.
     """
-    if ModelName(model).api not in PROBED_PROVIDERS:
-        return None
     api: Any = model.api
-    if ModelName(model).api == "vllm":
-        # Inspect starts its own server on first use, and has no URL until then.
-        await api.tokenize("Muse")
     root = str(api.base_url).rstrip("/").removesuffix("/v1")
     try:
         response = await api.http_client.post(
-            f"{root}/tokenize",
-            json={
-                "model": api.service_model_name(),
-                "messages": [
-                    {"role": "user", "content": "Hello"},
-                    {"role": "assistant", "content": ""},
-                ],
-                "add_generation_prompt": False,
-                "continue_final_message": True,
-                "return_token_strs": True,
-            },
+            f"{root}/{path}",
+            json={"model": api.service_model_name(), **body},
             headers={"Authorization": f"Bearer {api.api_key}"},
             timeout=30.0,
         )
     except Exception as error:
         raise RuntimeError(PROBE_FAILED) from error
     status = response.status_code
-    if status in TEMPLATE_REFUSED:
-        return False
     if status in PROBE_NOT_ANSWERED or (status >= 500 and status != 501):
         raise RuntimeError(f"{PROBE_FAILED} (HTTP {status})")
     if status != 200:
         return None
     try:
-        prompt = "".join(response.json()["token_strs"])
-    except (ValueError, KeyError, TypeError):
+        return response.json()
+    except ValueError:
         return None
-    # Byte-level BPE tokenizers write a space as "Ġ".
-    return prompt.replace("Ġ", " ").endswith(PREFILLED_PROMPT_END)
+
+
+async def _find_prefill(model: Model) -> Prefill | None:
+    """Ask a vLLM or SGLang server whether it serves Muse, and so how to prefill.
+
+    The check is on how the server renders an earlier answer, so a renamed or
+    fine-tuned model is recognized.
+
+    Returns:
+        How to start Muse's reply, or None for any other model.
+
+    Raises:
+        LookupError: There is no such server to ask.
+        RuntimeError: The server failed to answer.
+    """
+    provider = ModelName(model).api
+    if provider not in PROBED_PROVIDERS:
+        raise LookupError(provider)
+    if provider == "vllm":
+        # Inspect starts its own server on first use, and has no URL until then.
+        api: Any = model.api
+        await api.tokenize("Muse")
+    question = {
+        "messages": [
+            {"role": "user", "content": "Hello"},
+            {"role": "assistant", "content": "Hi"},
+            {"role": "user", "content": "Bye"},
+        ],
+        "return_token_strs": True,
+    }
+    match await _ask(model, "tokenize", question):
+        case {"token_strs": [*tokens]}:
+            prefill = VLLM_PREFILL
+            # Byte-level BPE tokenizers write a space as "Ġ".
+            prompt = "".join(map(str, tokens)).replace("Ġ", " ")
+        case {"tokens": [*tokens]}:
+            # SGLang returns token ids only.
+            prefill = SGLANG_PREFILL
+            body = {"tokens": tokens, "skip_special_tokens": False}
+            match await _ask(model, "detokenize", body):
+                case {"text": str(prompt)}:
+                    pass
+                case _:
+                    raise LookupError(provider)
+        case _:
+            raise LookupError(provider)
+    return prefill if PAST_ANSWER in prompt else None
 
 
 @solver
 def generate_answer(muse_no_thinking: bool | None = None) -> Solver:
     """Generate the answer, honoring "thinking off" on Muse Glimmer.
 
-    Without thinking, Muse's reply is started in its user channel: the request
-    continues an empty assistant message, which its templates render as
-    ``to=user``, and asks for the lowest reasoning strength. The reply then holds
-    only the answer, with or without a server reasoning parser. Every other
-    model, and Muse with thinking on, gets a plain ``generate()``.
+    Without thinking, Muse's reply is started in its user channel, by continuing
+    an assistant message (see ``Prefill``), and the lowest reasoning strength is
+    asked for. The reply then holds only the answer, with or without a server
+    reasoning parser. Every other model, and Muse with thinking on, gets a plain
+    ``generate()``.
 
     Args:
         muse_no_thinking: True does this whatever the model is, False never does.
             By default it is done when the run sets the chat-template argument
-            ``enable_thinking: false`` and a vLLM server (``vllm/`` or
-            ``openai-api/``) renders Muse's prompt. A warning says when there is
-            no such server to ask.
+            ``enable_thinking: false`` and a vLLM or SGLang server (``vllm/``,
+            ``sglang/`` or ``openai-api/``) renders Muse's prompt. A warning says
+            when there is no such server to ask. True asks no server, so it
+            prefills as SGLang needs on ``sglang/`` and as vLLM does elsewhere.
 
     Returns:
         The solver.
     """
     # A task object can be evaluated on several models.
-    detected: dict[tuple[str, str], bool] = {}
+    detected: dict[tuple[str, str], Prefill | None] = {}
     # Samples run concurrently: the first asks the server and the others wait.
     detecting = anyio.Lock()
 
-    async def is_muse(model: Model) -> bool:
+    async def detect(model: Model) -> Prefill | None:
         key = (str(model.api.base_url), str(model))
         async with detecting:
             if key not in detected:
-                renders = await _renders_muse_prompts(model)
-                if renders is None:
+                try:
+                    detected[key] = await _find_prefill(model)
+                except LookupError:
                     logger.warning(MUSE_UNKNOWN, model)
-                detected[key] = renders is True
+                    detected[key] = None
             return detected[key]
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
         model = get_model()
         extra_body = _extra_body(model)
         template_args = extra_body.get("chat_template_kwargs") or {}
-        prefill = muse_no_thinking
+        prefill = None
+        if muse_no_thinking:
+            on_sglang = ModelName(model).api == "sglang"
+            prefill = SGLANG_PREFILL if on_sglang else VLLM_PREFILL
+        elif muse_no_thinking is None and template_args.get("enable_thinking") is False:
+            prefill = await detect(model)
         if prefill is None:
-            prefill = template_args.get("enable_thinking") is False and await is_muse(
-                model
-            )
-        if not prefill:
             return await generate(state)
 
-        opening = ChatMessageAssistant(content="")
+        opening = ChatMessageAssistant(content=prefill.content)
         state.messages.append(opening)
         state = await generate(
             state,
             extra_body={
                 **extra_body,
-                "add_generation_prompt": False,
-                "continue_final_message": True,
+                **prefill.extra_body,
                 "chat_template_kwargs": {**LOW_REASONING, **template_args},
             },
         )

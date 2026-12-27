@@ -242,8 +242,8 @@ def assert_free_text_parity(package: Path) -> None:
 
 
 MUSE_TOKENS = ["Hello", "<|eot|>", "<|start|>", "assistant", "Ġto", "=user"]
-MUSE_TOKENS += ["<|message|>"]
-"""The end of a Muse Glimmer prompt that continues an empty assistant message."""
+MUSE_TOKENS += ["<|message|>", "Hi", "<|eot|>", "<|start|>", "assistant"]
+"""A Muse Glimmer prompt with an earlier answer in it, as vLLM's token strings."""
 
 
 def assert_handles_muse(task: Callable[..., Task], tmp_path: Path) -> None:
@@ -306,8 +306,10 @@ class LocalOpenAIJudge:
     finish_reason: str = "stop"
     """The choice's ``finish_reason``."""
     token_strs: list[str] = field(default_factory=list)
-    """What vLLM's ``/tokenize`` returns, with ``tokenize_status``."""
+    """The prompt that ``/tokenize`` renders, with ``tokenize_status``."""
     tokenize_status: int = 404
+    sglang: bool = False
+    """Return token ids from ``/tokenize``, for ``/detokenize`` to turn into text."""
     requests: list[dict[str, Any]] = field(default_factory=list)
     """Request bodies, in arrival order."""
     paths: list[str] = field(default_factory=list)
@@ -349,7 +351,16 @@ def local_openai_judge(
             judge.authorizations.append(self.headers.get("Authorization"))
             judge.requests.append(body)
             if self.path == "/tokenize":
-                self.reply(judge.tokenize_status, {"token_strs": judge.token_strs})
+                ids = list(range(len(judge.token_strs)))
+                tokens: dict[str, Any] = {"tokens": ids}
+                if not judge.sglang:
+                    tokens["token_strs"] = judge.token_strs
+                self.reply(judge.tokenize_status, tokens)
+                return
+            if self.path == "/detokenize":
+                assert body["skip_special_tokens"] is False
+                text = "".join(judge.token_strs[i] for i in body["tokens"])
+                self.reply(200, {"text": text.replace("Ġ", " ")})
                 return
             reply = judge.reply if isinstance(judge.reply, str) else judge.reply(body)
             message: dict[str, Any] = {"role": "assistant", "content": reply}
