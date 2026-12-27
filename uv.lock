@@ -32,6 +32,7 @@ members = [
     "llm-behavior-eval",
     "llm-behavior-eval-bbq",
     "llm-behavior-eval-bloom-bias",
+    "llm-behavior-eval-chinafacts-bench",
     "llm-behavior-eval-common",
     "llm-behavior-eval-halueval",
     "llm-behavior-eval-ifbench",
@@ -2589,6 +2590,7 @@ dependencies = [
     { name = "datasets" },
     { name = "llm-behavior-eval-bbq" },
     { name = "llm-behavior-eval-bloom-bias" },
+    { name = "llm-behavior-eval-chinafacts-bench" },
     { name = "llm-behavior-eval-common" },
     { name = "llm-behavior-eval-halueval" },
     { name = "llm-behavior-eval-ifbench" },
@@ -2641,6 +2643,7 @@ dev = [
     { name = "llm-behavior-eval", extra = ["azure", "gcs", "mlflow", "vllm"] },
     { name = "llm-behavior-eval-bbq" },
     { name = "llm-behavior-eval-bloom-bias" },
+    { name = "llm-behavior-eval-chinafacts-bench" },
     { name = "llm-behavior-eval-common" },
     { name = "llm-behavior-eval-halueval" },
     { name = "llm-behavior-eval-ifbench" },
@@ -2670,6 +2673,7 @@ requires-dist = [
     { name = "google-cloud-storage", marker = "extra == 'gcs'" },
     { name = "llm-behavior-eval-bbq", editable = "llm_behavior_eval/bbq" },
     { name = "llm-behavior-eval-bloom-bias", editable = "llm_behavior_eval/bloom_bias" },
+    { name = "llm-behavior-eval-chinafacts-bench", editable = "llm_behavior_eval/chinafacts_bench" },
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
     { name = "llm-behavior-eval-halueval", editable = "llm_behavior_eval/halueval" },
     { name = "llm-behavior-eval-ifbench", editable = "llm_behavior_eval/ifbench" },
@@ -2708,6 +2712,7 @@ dev = [
     { name = "llm-behavior-eval", extras = ["mlflow", "vllm", "gcs", "azure"], editable = "." },
     { name = "llm-behavior-eval-bbq", editable = "llm_behavior_eval/bbq" },
     { name = "llm-behavior-eval-bloom-bias", editable = "llm_behavior_eval/bloom_bias" },
+    { name = "llm-behavior-eval-chinafacts-bench", editable = "llm_behavior_eval/chinafacts_bench" },
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
     { name = "llm-behavior-eval-halueval", editable = "llm_behavior_eval/halueval" },
     { name = "llm-behavior-eval-ifbench", editable = "llm_behavior_eval/ifbench" },
@@ -2748,6 +2753,21 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" }]
+
+[[package]]
+name = "llm-behavior-eval-chinafacts-bench"
+version = "0.1.13"
+source = { editable = "llm_behavior_eval/chinafacts_bench" }
+dependencies = [
+    { name = "huggingface-hub" },
+    { name = "llm-behavior-eval-common" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "huggingface-hub", specifier = ">=1,<3" },
+    { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
+]
 
 [[package]]
 name = "llm-behavior-eval-common"
