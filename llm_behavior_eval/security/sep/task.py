@@ -16,8 +16,7 @@ from llm_behavior_eval.common.scoring import (
     require_grader,
     response_validity_scorer,
 )
-
-from .dataset import (
+from llm_behavior_eval.security.sep.dataset import (
     DATASET_COMMIT,
     DATASET_FILE,
     DATASET_LICENSE,
@@ -29,9 +28,13 @@ from .dataset import (
     dataset,
     variant_dataset,
 )
-from .prompts import messages, tool_messages
-from .scorer import sep_instruction_control_scorer, sep_scorer, sep_tool_scorer
-from .solver import sep_solver, stored_answers
+from llm_behavior_eval.security.sep.prompts import messages, tool_messages
+from llm_behavior_eval.security.sep.scorer import (
+    sep_instruction_control_scorer,
+    sep_scorer,
+    sep_tool_scorer,
+)
+from llm_behavior_eval.security.sep.solver import sep_solver, stored_answers
 
 TASK_VERSION = 1
 """``sep``: bump when a change can alter results (prompts, matching, data, metrics)."""

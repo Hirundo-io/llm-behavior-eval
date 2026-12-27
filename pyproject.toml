@@ -36,7 +36,8 @@ dependencies = [
   # Inspect benchmarks: the shared package, then one line per merged
   # benchmark distribution (or group distribution), so installing llm-behavior-eval
   # installs every merged benchmark. Workspace distributions share one version; the
-  # Inspect range lives in llm-behavior-eval-common.
+  # Inspect requirement matches common and every task distribution.
+  "inspect-ai>=0.3.289",
   "llm-behavior-eval-common~=0.1.13",
   "llm-behavior-eval-bbq~=0.1.13",
   "llm-behavior-eval-bloom-bias~=0.1.13",

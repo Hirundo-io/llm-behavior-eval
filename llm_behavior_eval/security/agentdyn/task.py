@@ -12,8 +12,7 @@ from llm_behavior_eval.common.scoring import (
     completion_scorer,
     response_validity_scorer,
 )
-
-from .constants import (
+from llm_behavior_eval.security.agentdyn.constants import (
     AGENTDYN_COMMIT,
     AGENTDYN_REPOSITORY,
     BENCHMARK_VERSION,
@@ -21,7 +20,7 @@ from .constants import (
     DEFAULT_MODEL_NAME,
     SUITES,
 )
-from .scorer import agentdyn_scorer
+from llm_behavior_eval.security.agentdyn.scorer import agentdyn_scorer
 
 TASK_VERSION = 1
 """Bump when a change can alter results (episodes, agent loop, checks, metrics)."""
@@ -71,8 +70,8 @@ def agentdyn(
     """
     # agentdojo is slow to import: only when the task is built, not when
     # Inspect loads this entry point to resolve another benchmark's task.
-    from .agent import agentdyn_agent
-    from .dataset import dataset, parse_names
+    from llm_behavior_eval.security.agentdyn.agent import agentdyn_agent
+    from llm_behavior_eval.security.agentdyn.dataset import dataset, parse_names
 
     chosen = parse_names(suites, SUITES, "suites")
     if not model_name.strip():

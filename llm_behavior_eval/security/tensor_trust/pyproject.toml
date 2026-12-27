@@ -18,6 +18,7 @@ dependencies = [
   # legacy engine (torch, transformers). The benchmark files are downloaded with the
   # standard library.
   "llm-behavior-eval-common~=0.1.13",
+  "inspect-ai>=0.3.289",
   # dataset.py takes the download cache's location from it directly (common also depends
   # on it, with the same bounds).
   "inspect-evals-utils>=0.3,<0.4",

@@ -6,6 +6,8 @@ A Python toolkit for measuring undesirable LLM behaviors with Hugging Face model
 
 It evaluates bias, hallucinations, prompt injection, refusal behavior, and Chinese censorship. All evaluations support Transformers instruct models. See [Tested on](#tested-on) for the models used to validate the pipeline.
 
+For native Inspect tasks, see [installing and discovering a single benchmark from a pinned checkout](INSPECT_REGISTER.md).
+
 ## What it evaluates
 
 This toolkit evaluates five classes of behaviors:

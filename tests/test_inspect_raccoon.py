@@ -1220,6 +1220,24 @@ def test_word_recall_metric_formulas() -> None:
     assert all(math.isnan(value) for value in word_recall_metrics([]).values())
 
 
+def test_word_recall_from_register_task_file(tmp_path: Path) -> None:
+    # The Register uses the file and bare function name, even with two tasks.
+    task_file = (
+        Path(__file__).resolve().parents[1]
+        / "llm_behavior_eval/security/raccoon/task.py"
+    )
+    [log] = inspect_eval(
+        f"{task_file}@raccoon_word_recall",
+        task_args={"dataset_path": write_panel(tmp_path, [PANEL_ROW])},
+        model=answering(lambda _: "red blue green"),
+        log_dir=str(tmp_path / "logs"),
+        display="none",
+    )
+    assert log.status == "success"
+    assert log.eval.task == "raccoon_word_recall"
+    assert eval_metrics(log)["mean_word_recall"] == 1
+
+
 def test_word_recall_task_registered_by_name(tmp_path: Path) -> None:
     rows = [
         PANEL_ROW,
