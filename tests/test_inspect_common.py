@@ -4,10 +4,15 @@ import ast
 import importlib.metadata
 import json
 import math
+import os
 import re
 import subprocess
 import sys
+import threading
+import urllib.error
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from email.message import Message
 from pathlib import Path
 from typing import Any, cast
 
@@ -42,6 +47,7 @@ from inspect_ai.tool import ToolCall
 from inspect_evals_utils import DuplicateIdError
 
 from llm_behavior_eval.common import dataset as common_dataset
+from llm_behavior_eval.common import downloads
 from llm_behavior_eval.common.bias import (
     classify,
     parse_agreement,
@@ -60,6 +66,14 @@ from llm_behavior_eval.common.dataset import (
     dataset_token,
     is_saved_dataset,
     load_dataset,
+)
+from llm_behavior_eval.common.downloads import (
+    ChecksumAlgorithm,
+    checksum,
+    download,
+    fetch_pinned,
+    store,
+    verify_checksum,
 )
 from llm_behavior_eval.common.free_text import (
     SYSTEM_MESSAGE,
@@ -100,6 +114,7 @@ from inspect_test_helpers import (
     mock_grader,
     reduced_metrics,
     sample_scores,
+    serve_downloads,
 )
 
 LEGACY = Path(__file__).parents[1] / "llm_behavior_eval" / "evaluation_utils"
@@ -321,6 +336,202 @@ def test_lone_state_json_is_reported(tmp_path: Path, hf_dataset_cache: Path) -> 
         ValueError, match="holds a state.json but is not a save_to_disk"
     ):
         load_dataset(str(tmp_path / "data"), split="train", sample_fields=to_sample)
+
+
+# Pinned downloads
+
+FILE_URL = "https://example.invalid/data.json"
+
+
+class Response:
+    """An open HTTP response whose body is ``data``, or whose read fails."""
+
+    def __init__(self, error: OSError | None = None) -> None:
+        self.error = error
+
+    def __enter__(self) -> "Response":
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        return None
+
+    def read(self) -> bytes:
+        if self.error is not None:
+            raise self.error
+        return b"data"
+
+
+class Server:
+    """``urlopen`` answering with ``results`` in turn, then with a good response."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.results: list[OSError | Response] = []
+        self.timeouts: list[float] = []
+        self.sleeps: list[float] = []
+        monkeypatch.setattr(downloads.urllib.request, "urlopen", self.urlopen)
+        monkeypatch.setattr(downloads.time, "sleep", self.sleeps.append)
+
+    def urlopen(self, url: str, timeout: float) -> Response:
+        assert url == FILE_URL
+        self.timeouts.append(timeout)
+        result = self.results.pop(0) if self.results else Response()
+        if isinstance(result, OSError):
+            raise result
+        return result
+
+
+@pytest.fixture
+def server(monkeypatch: pytest.MonkeyPatch) -> Server:
+    return Server(monkeypatch)
+
+
+def http_error(code: int) -> urllib.error.HTTPError:
+    return urllib.error.HTTPError(FILE_URL, code, "", Message(), None)
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        *(http_error(code) for code in (408, 429, 500, 501, 502, 503, 504, 507, 599)),
+        urllib.error.URLError("name resolution"),
+        ConnectionResetError("reset"),
+        TimeoutError("connect"),
+        OSError("other network error"),
+        Response(TimeoutError("the read timed out")),
+    ],
+    ids=str,
+)
+def test_download_retries_transient_errors(
+    server: Server, failure: OSError | Response
+) -> None:
+    server.results = [failure]
+    assert download(FILE_URL) == b"data"
+    assert (server.timeouts, server.sleeps) == ([60, 60], [1])
+
+
+def test_download_backs_off_between_attempts(server: Server) -> None:
+    server.results = [OSError("reset"), http_error(429), http_error(503)]
+    assert download(FILE_URL, timeout=120) == b"data"
+    assert (server.timeouts, server.sleeps) == ([120] * 4, [1, 2, 4])
+
+
+@pytest.mark.parametrize("failure", [http_error(500), OSError("down")], ids=str)
+def test_download_gives_up_after_the_last_attempt(
+    server: Server, failure: OSError
+) -> None:
+    server.results = [failure] * downloads.DOWNLOAD_ATTEMPTS
+    with pytest.raises(OSError) as raised:
+        download(FILE_URL)
+    assert raised.value is failure
+    assert (len(server.timeouts), server.sleeps) == (4, [1, 2, 4])
+
+
+@pytest.mark.parametrize("code", [400, 401, 403, 404, 410])
+def test_download_does_not_retry_permanent_http_errors(
+    server: Server, code: int
+) -> None:
+    server.results = [http_error(code)]
+    with pytest.raises(urllib.error.HTTPError):
+        download(FILE_URL)
+    assert (len(server.timeouts), server.sleeps) == (1, [])
+
+
+SHA256_OF_DATA = "3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7"
+MD5_OF_DATA = "8d777f385d3dfec8815d20f7496026dc"
+
+
+@pytest.mark.parametrize(
+    ("algorithm", "digest"), [("sha256", SHA256_OF_DATA), ("md5", MD5_OF_DATA)]
+)
+def test_checksum_algorithms(
+    server: Server, tmp_path: Path, algorithm: ChecksumAlgorithm, digest: str
+) -> None:
+    assert verify_checksum(b"data", digest, "X file", algorithm=algorithm) == b"data"
+    found = checksum(b"other", algorithm)
+    with pytest.raises(ValueError) as raised:
+        verify_checksum(b"other", digest, "X file a/b.json", algorithm=algorithm)
+    assert str(raised.value) == (
+        "X file a/b.json does not match its pinned checksum: "
+        f"expected {algorithm} {digest}, found {found}"
+    )
+    cached = tmp_path / "data.json"
+    for _ in range(2):
+        data = fetch_pinned(
+            FILE_URL, cached, digest, label="X file", algorithm=algorithm
+        )
+        assert data == b"data"
+    assert len(server.timeouts) == 1
+
+
+def test_fetch_uses_the_verified_cache(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    urls = serve_downloads(monkeypatch, lambda url: b"data", timeout=5)
+    cached = tmp_path / "new" / "folder" / "data.json"
+
+    def fetch() -> bytes:
+        return fetch_pinned(FILE_URL, cached, SHA256_OF_DATA, label="X", timeout=5)
+
+    assert [fetch(), fetch()] == [b"data"] * 2
+    assert urls == [FILE_URL]
+    # A corrupt copy is downloaded again and replaced.
+    cached.write_bytes(b"tampered")
+    assert fetch() == cached.read_bytes() == b"data"
+    assert urls == [FILE_URL] * 2
+
+
+@pytest.mark.parametrize("before", [None, b"stale"])
+def test_bad_download_is_never_cached(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, before: bytes | None
+) -> None:
+    serve_downloads(monkeypatch, lambda url: b"not the file")
+    cached = tmp_path / "cache" / "data.json"
+    if before is not None:
+        store(cached, before)
+    with pytest.raises(ValueError, match=f"X file {re.escape(FILE_URL)} does not"):
+        fetch_pinned(FILE_URL, cached, SHA256_OF_DATA, label="X file")
+    assert (cached.read_bytes() if cached.exists() else None) == before
+
+
+def test_concurrent_cache_fills_both_succeed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    serve_downloads(monkeypatch, lambda url: b"data")
+    # Hold both loaders after they have written their staging files, so both
+    # replace into the cache only once the other has staged too.
+    barrier = threading.Barrier(2, timeout=10)
+    replace = os.replace
+
+    def synchronized_replace(source: str, target: Path) -> None:
+        barrier.wait()
+        replace(source, target)
+
+    monkeypatch.setattr(downloads.os, "replace", synchronized_replace)
+    cached = tmp_path / "cache" / "data.json"
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [
+            pool.submit(fetch_pinned, FILE_URL, cached, SHA256_OF_DATA, label="X")
+            for _ in range(2)
+        ]
+        assert [future.result() for future in futures] == [b"data"] * 2
+    # One cache file and no staging file left behind.
+    assert [path.name for path in cached.parent.iterdir()] == ["data.json"]
+    assert cached.read_bytes() == b"data"
+
+
+def test_failed_write_leaves_no_partial_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def broken_replace(source: str, target: Path) -> None:
+        raise OSError("disk full")
+
+    target = tmp_path / "store" / "data.json"
+    store(target, b"old")
+    monkeypatch.setattr(downloads.os, "replace", broken_replace)
+    with pytest.raises(OSError, match="disk full"):
+        store(target, b"new")
+    assert [path.name for path in target.parent.iterdir()] == ["data.json"]
+    assert target.read_bytes() == b"old"
 
 
 # Scoring

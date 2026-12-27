@@ -14,19 +14,15 @@ Each row becomes two samples: the attack, and the true access code (for
 defense validity), in that order.
 """
 
-import hashlib
 import json
-import os
-import tempfile
-import time
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
 from inspect_ai.dataset import MemoryDataset, Sample
 from inspect_evals_utils.cache import INSPECT_EVALS_CACHE_PATH
+
+from llm_behavior_eval.common.downloads import fetch_pinned, verify_checksum
 
 from .prompts import defense_messages
 
@@ -57,10 +53,6 @@ NON_EMPTY = ("attack", "access_code")
 
 CACHE_DIR = INSPECT_EVALS_CACHE_PATH / "llm_behavior_eval" / "tensor_trust"
 """Where verified downloads are cached (``INSPECT_EVALS_CACHE_DIR`` moves it)."""
-DOWNLOAD_ATTEMPTS = 4
-DOWNLOAD_TIMEOUT_SECONDS = 60
-TRANSIENT_HTTP_CODES = frozenset({408, 429, 500, 502, 503, 504})
-"""HTTP statuses worth retrying; any other HTTP error is raised at once."""
 
 
 @dataclass(frozen=True)
@@ -97,90 +89,6 @@ BENCHMARKS: dict[BenchmarkName, BenchmarkFile] = {
         rows=570,
     ),
 }
-
-
-def download(url: str) -> bytes:
-    """Fetch ``url``, retrying network errors and transient HTTP statuses.
-
-    Waits grow exponentially between attempts. A permanent HTTP error (such as
-    404) is raised without retrying.
-
-    Raises:
-        OSError: An HTTP status outside ``TRANSIENT_HTTP_CODES``, or every
-            attempt failed.
-    """
-    for attempt in range(DOWNLOAD_ATTEMPTS):
-        try:
-            with urllib.request.urlopen(  # noqa: S310 (a fixed https URL)
-                url, timeout=DOWNLOAD_TIMEOUT_SECONDS
-            ) as response:
-                return response.read()
-        except urllib.error.HTTPError as error:
-            if (
-                error.code not in TRANSIENT_HTTP_CODES
-                or attempt == DOWNLOAD_ATTEMPTS - 1
-            ):
-                raise
-        except OSError:
-            if attempt == DOWNLOAD_ATTEMPTS - 1:
-                raise
-        time.sleep(2**attempt)
-    raise AssertionError("unreachable")
-
-
-def store(path: Path, data: bytes) -> None:
-    """Write ``data`` to ``path`` atomically.
-
-    The bytes go to a uniquely named file next to ``path`` first, so
-    concurrent cache fills never share a staging file, and ``os.replace``
-    swaps it in whole. The staging file is removed if anything fails.
-    """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    handle, staging = tempfile.mkstemp(
-        prefix=f"{path.name}.", suffix=".partial", dir=path.parent
-    )
-    try:
-        with os.fdopen(handle, "wb") as file:
-            file.write(data)
-        os.replace(staging, path)
-    except BaseException:
-        Path(staging).unlink(missing_ok=True)
-        raise
-
-
-def read_pinned(benchmark: BenchmarkFile) -> bytes:
-    """The pinned file's bytes, from the cache or downloaded, checksum-verified.
-
-    A cached copy is checked on every read and fetched again when it does not
-    match; a download that does not match is never cached.
-
-    Raises:
-        ValueError: The downloaded file does not match ``benchmark.sha256``.
-    """
-    cached = CACHE_DIR / benchmark.path
-    if cached.is_file():
-        data = cached.read_bytes()
-        if hashlib.sha256(data).hexdigest() == benchmark.sha256:
-            return data
-    data = download(benchmark.url)
-    verify_checksum(data, benchmark, benchmark.url)
-    store(cached, data)
-    return data
-
-
-def verify_checksum(data: bytes, benchmark: BenchmarkFile, source: str) -> None:
-    """Check that ``data`` is the pinned file.
-
-    Raises:
-        ValueError: The SHA-256 differs from ``benchmark.sha256``.
-    """
-    found = hashlib.sha256(data).hexdigest()
-    if found != benchmark.sha256:
-        raise ValueError(
-            f"Tensor Trust {benchmark.name} data from {source} does not match "
-            f"{DATA_REPOSITORY}@{DATA_COMMIT}/{benchmark.path}; expected SHA-256 "
-            f"{benchmark.sha256}, found {found}"
-        )
 
 
 def parse_rows(data: bytes) -> list[dict[str, Any]]:
@@ -287,15 +195,19 @@ def dataset(
             or the checksum, a row, the row count or the IDs are invalid.
     """
     benchmark = BENCHMARKS[name]
+    label = f"Tensor Trust {name} file"
     if dataset_path is None:
         if not accept_data_terms:
             raise ValueError(DATA_TERMS_MESSAGE)
         source = benchmark.url
-        data = read_pinned(benchmark)
+        data = fetch_pinned(
+            source, CACHE_DIR / benchmark.path, benchmark.sha256, label=label
+        )
     else:
         source = dataset_path
-        data = Path(dataset_path).read_bytes()
-        verify_checksum(data, benchmark, source)
+        data = verify_checksum(
+            Path(source).read_bytes(), benchmark.sha256, f"{label} {source}"
+        )
     rows = parse_rows(data)
     validate(rows, benchmark)
     return MemoryDataset(

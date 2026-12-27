@@ -3,6 +3,7 @@
 Shared code for the [Inspect](https://inspect.aisi.org.uk/) benchmarks
 of [llm-behavior-eval](https://github.com/Hirundo-io/llm-behavior-eval):
 `llm_behavior_eval.common.dataset` (pinned dataset loading),
+`llm_behavior_eval.common.downloads` (pinned files, below),
 `llm_behavior_eval.common.scoring` (the grader role and the completion scorer),
 `llm_behavior_eval.common.free_text` (free-text question benchmarks, below),
 `llm_behavior_eval.common.bias` (the bias benchmarks' judge),
@@ -18,6 +19,22 @@ the benchmark layout.
 Model clients are left to you, as Inspect leaves them: Inspect's
 OpenAI-compatible providers (`openai-api/`, `vllm/`) need the `openai`
 package (`uv pip install openai`).
+
+## Pinned files
+
+Benchmarks whose data is a file at a fixed URL, not a Hugging Face dataset,
+read it with `llm_behavior_eval.common.downloads.fetch_pinned`. Each benchmark's
+README gives its URLs, checksums and cache folder; what follows holds for all
+of them.
+
+* **Cache.** A cached copy is verified on every read and used without a
+  network request when its checksum matches; otherwise the file is downloaded
+  again. Files are written atomically, so concurrent runs can share a cache.
+* **Retries.** A download makes up to four attempts, waiting 1, 2 and 4
+  seconds between them. Network errors and HTTP 408, 429 and 5xx responses are
+  retried; any other HTTP error fails at once.
+* **Checksum.** A download that does not match raises `ValueError`, naming the
+  benchmark, the URL and both digests, and is not cached.
 
 ## Free-text benchmarks
 
