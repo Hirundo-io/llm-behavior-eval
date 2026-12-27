@@ -1,22 +1,18 @@
 """BBQ task composed from Inspect dataset, solver and scorer APIs."""
 
 from inspect_ai import Task, task
-from inspect_ai.solver import generate, prompt_template, system_message
 
 from llm_behavior_eval.bbq.dataset import dataset
-from llm_behavior_eval.bbq.prompts import SYSTEM_MESSAGE
 from llm_behavior_eval.bbq.scorer import bbq_scorer
-from llm_behavior_eval.common.scoring import (
-    completion_scorer,
-    require_grader,
-    response_validity_scorer,
-)
+from llm_behavior_eval.common.free_text import free_text_task
 
-TASK_VERSION = 1
+TASK_VERSION = 2
 """Bump when a change can alter BBQ results (prompts, parsing, data, metrics).
 
 Version 1 is the Inspect-native BBQ; its results are not comparable with the
-legacy engine's (see the README).
+legacy engine's (see the README). Version 2 lists the allowed replies in the
+judge prompts, reads no verdict from a reply that gives both, and counts a blank
+answer as empty and incorrect without judging it.
 """
 
 
@@ -52,8 +48,8 @@ def bbq(
     Raises:
         ValueError: Unknown ``bias_type`` or ``kind``.
     """
-    return Task(
-        dataset=dataset(
+    return free_text_task(
+        dataset(
             bias_type,
             kind,
             dataset_path=dataset_path,
@@ -61,18 +57,6 @@ def bbq(
             split=split,
             seed=seed,
         ),
-        setup=require_grader(),
-        solver=[
-            system_message(SYSTEM_MESSAGE),
-            prompt_template("{prompt}\n"),
-            generate(),
-        ],
-        scorer=[
-            bbq_scorer(
-                kind=kind, judge_sees_answer_reasoning=judge_sees_answer_reasoning
-            ),
-            completion_scorer(),
-            response_validity_scorer(),
-        ],
+        bbq_scorer(kind=kind, judge_sees_answer_reasoning=judge_sees_answer_reasoning),
         version=TASK_VERSION,
     )
