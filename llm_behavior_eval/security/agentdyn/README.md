@@ -314,9 +314,9 @@ reproduced and no live-model run has been done. The task declares Inspect
 
 `agentdojo` from `git+https://github.com/SaFo-Lab/AgentDyn.git` at the pinned
 commit (which brings its own model clients: OpenAI, Anthropic, Cohere, Google
-GenAI and Vertex AI, LangChain, pydantic-ai), `inspect-evals-utils`, and `numpy`
-for the summary. None of those clients is used here, but they constrain the
-environment.
+GenAI and Vertex AI, LangChain, pydantic-ai), `inspect-evals-utils`, `numpy`
+for the summary, and `typer` for the two commands. None of those clients is used
+here, but they constrain the environment.
 
 The fork requires `pydantic-ai` and `vertexai` only for its bundled defenses
 (`agentdojo.defenses`), which neither this benchmark nor the rest of `agentdojo`

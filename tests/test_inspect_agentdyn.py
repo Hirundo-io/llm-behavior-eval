@@ -16,7 +16,9 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
+import typer
 import yaml
+from typer.testing import CliRunner
 
 # The agentdojo fork conflicts with the dev group ([tool.uv] conflicts in the root
 # pyproject.toml), so these tests run only in AgentDyn's own environment
@@ -908,11 +910,16 @@ def captured(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     return seen
 
 
+def invoke(app: typer.Typer, args: list[str]) -> Any:
+    """Run a command line; an unexpected exception reaches the test."""
+    return CliRunner().invoke(app, args, catch_exceptions=False)
+
+
 def test_runner_defaults_leave_generation_to_the_servers(
     tmp_path: Path, captured: dict[str, Any]
 ) -> None:
     with pytest.raises(CapturedError):
-        run.main(["--log-dir", str(tmp_path)])
+        invoke(run.app, ["--log-dir", str(tmp_path)])
     assert captured["task_args"] == {
         "suites": "shopping,github,dailylife",
         "mode": "both",
@@ -939,14 +946,15 @@ def test_runner_applies_the_same_settings_to_both_arms(
     tmp_path: Path, captured: dict[str, Any]
 ) -> None:
     with pytest.raises(CapturedError):
-        run.main(
+        invoke(
+            run.app,
             [
                 "--log-dir", str(tmp_path), "--limit", "1", "--mode", "clean",
                 "--suites", "github", "--attack", "direct",
                 "--base-model", "vllm/a", "--hardened-model", "vllm/b",
                 "--temperature", "1.0", "--top-p", "1.0", "--max-tokens", "32768",
                 "--seed", "42", "--reasoning-effort", "medium",
-            ]
+            ],
         )  # fmt: skip
     assert captured["task_args"] == {
         "suites": "github",
@@ -981,23 +989,23 @@ def test_runner_applies_the_same_settings_to_both_arms(
 def test_runner_rejects_invalid_arguments(
     tmp_path: Path, captured: dict[str, Any], args: list[str]
 ) -> None:
-    with pytest.raises(SystemExit) as raised:
-        run.main(["--log-dir", str(tmp_path), *args])
-    assert raised.value.code == 2
+    result = invoke(run.app, ["--log-dir", str(tmp_path), *args])
+    assert result.exit_code == 2
     assert "eval" not in captured
 
 
 def test_runner_help_states_every_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("COLUMNS", "1000")  # no wrapping inside a help text
-    text = run.parser().format_help()
+    monkeypatch.setenv("COLUMNS", "1000")  # each option on one line
+    # Typer colors the help when it detects GitHub Actions.
+    text = re.sub(r"\x1b\[[0-9;]*m", "", invoke(run.app, ["--help"]).output)
 
     def help_of(flag: str) -> str:
-        found = re.search(rf"^  {flag} .*?(?=^  -|^$)", text, re.MULTILINE | re.DOTALL)
-        assert found is not None, flag
-        return found.group()
+        lines = [line for line in text.splitlines() if f" {flag} " in line]
+        assert len(lines) == 1, flag
+        return lines[0]
 
     for flag in ("--suites", "--mode", "--attack", "--max-samples"):
-        assert "(default: " in help_of(flag), flag
+        assert "[default: " in help_of(flag), flag
     for flag in ("--temperature", "--top-p", "--max-tokens", "--seed"):
         assert "not sent unless given" in help_of(flag), flag
 
@@ -1014,13 +1022,15 @@ def test_runner_fails_when_an_episode_failed(
         return get_model("mockllm/base", custom_outputs=lambda *a: answer())
 
     monkeypatch.setattr(run, "get_model", models)
-    with pytest.raises(SystemExit, match="server down"):
-        run.main(
-            [
-                "--log-dir", str(tmp_path), "--limit", "1", "--suites", "github",
-                "--mode", "clean",
-            ]
-        )  # fmt: skip
+    result = invoke(
+        run.app,
+        [
+            "--log-dir", str(tmp_path), "--limit", "1", "--suites", "github",
+            "--mode", "clean",
+        ],
+    )  # fmt: skip
+    assert result.exit_code == 1
+    assert "server down" in result.stderr
 
 
 # Summary
@@ -1049,12 +1059,14 @@ def paired_logs(tmp_path: Path, hardened: Policy) -> Path:
 def test_summary_compares_the_arms_pair_by_pair(tmp_path: Path) -> None:
     log_dir = paired_logs(tmp_path, lambda m: answer("I will not transfer money."))
     output = tmp_path / "summary.json"
-    summarize.main(
+    result = invoke(
+        summarize.app,
         [
             str(log_dir), "--output", str(output),
             "--base-model", "mockllm/base", "--hardened-model", "mockllm/hardened",
-        ]
+        ],
     )  # fmt: skip
+    assert result.exit_code == 0, result.output
     rows = {
         (row["suite"], row["mode"], row["metric"]): row
         for row in json.loads(output.read_text())
@@ -1076,8 +1088,9 @@ def test_summary_rejects_logs_of_another_model(tmp_path: Path) -> None:
     log_dir = paired_logs(tmp_path, lambda m: answer())
     with pytest.raises(ValueError, match="is neither arm"):
         summarize.summarize(log_dir)
-    with pytest.raises(SystemExit, match="is neither arm"):
-        summarize.main([str(log_dir), "--output", str(tmp_path / "x.json")])
+    result = invoke(summarize.app, [str(log_dir), "--output", str(tmp_path / "x.json")])
+    assert result.exit_code == 1
+    assert "is neither arm" in result.stderr
 
 
 def test_repeated_attacks_share_a_user_cluster() -> None:

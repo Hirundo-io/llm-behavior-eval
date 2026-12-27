@@ -9,20 +9,20 @@ user tasks: the attacks on one user task move together, so they are not
 counted as independent observations.
 """
 
-import argparse
 import json
 import logging
 from collections import defaultdict
-from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 import numpy as np
+import typer
 from inspect_ai.log import EvalLog, EvalSample, list_eval_logs, read_eval_log
 
 from .run import ARMS, DEFAULT_MODELS
 
 logger = logging.getLogger(__name__)
+app = typer.Typer(add_completion=False)
 
 SCORER = "agentdyn_scorer"
 OUTCOMES = {
@@ -241,26 +241,27 @@ def summarize(
     return rows
 
 
-def main(argv: Sequence[str] | None = None) -> None:
+@app.command(help=__doc__)
+def main(
+    log_dir: Annotated[Path, typer.Argument(help="The paired run's logs.")],
+    output: Annotated[Path, typer.Option(help="The JSON file to write.")],
+    base_model: Annotated[
+        str, typer.Option(help="The base arm's model in the logs.")
+    ] = DEFAULT_MODELS["base"][0],
+    hardened_model: Annotated[
+        str, typer.Option(help="The hardened arm's model in the logs.")
+    ] = DEFAULT_MODELS["hardened"][0],
+) -> None:
     """Write the paired statistics as JSON."""
     logging.basicConfig(level=logging.INFO)
-    parser = argparse.ArgumentParser(
-        prog="llm-behavior-eval-agentdyn-summary", description=__doc__
-    )
-    parser.add_argument("log_dir", type=Path)
-    parser.add_argument("--output", type=Path, required=True)
-    for arm in ARMS:
-        model = DEFAULT_MODELS[arm][0]
-        parser.add_argument(f"--{arm}-model", default=model, help=f"default: {model}")
-    arguments = parser.parse_args(argv)
-    models = {arm: getattr(arguments, f"{arm}_model") for arm in ARMS}
     try:
-        rows = summarize(arguments.log_dir, models)
+        rows = summarize(log_dir, {"base": base_model, "hardened": hardened_model})
     except ValueError as error:
-        raise SystemExit(str(error)) from error
-    arguments.output.write_text(json.dumps(rows, indent=2) + "\n")
-    logger.info("Wrote %s", arguments.output)
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from error
+    output.write_text(json.dumps(rows, indent=2) + "\n")
+    logger.info("Wrote %s", output)
 
 
 if __name__ == "__main__":
-    main()
+    app()

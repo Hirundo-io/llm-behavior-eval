@@ -7,16 +7,17 @@ pair. Generation settings left unset fall through to the serving stack's
 defaults; for a single model, use ``inspect eval llm_behavior_eval/agentdyn``.
 """
 
-import argparse
 import logging
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Annotated, Literal
 
+import typer
 from inspect_ai import eval as inspect_eval
 from inspect_ai.log import EvalLog
 from inspect_ai.model import GenerateConfig, Model, get_model
 
-from .constants import DEFAULT_ATTACK, MODES, SUITES, SUPPORTED_ATTACKS
+from .constants import DEFAULT_ATTACK, SUITES, Attack, Mode
 from .task import agentdyn
 
 logger = logging.getLogger(__name__)
@@ -29,86 +30,9 @@ DEFAULT_MODELS = {
 """Each arm's Inspect model and endpoint: two local OpenAI-compatible servers
 (for example vLLM) serving the aliases ``base`` and ``hardened``."""
 DEFAULT_MAX_SAMPLES = 32
+UNSET = "For both arms; not sent unless given (the server's default applies)."
 
-
-def parser() -> argparse.ArgumentParser:
-    """The command line of ``llm-behavior-eval-agentdyn``."""
-    parser = argparse.ArgumentParser(
-        prog="llm-behavior-eval-agentdyn", description=__doc__
-    )
-    parser.add_argument("--log-dir", type=Path, required=True)
-    parser.add_argument("--limit", type=int, help="episodes per arm (a pilot run)")
-    suites = ",".join(SUITES)
-    parser.add_argument(
-        "--suites", default=suites, help=f"comma-separated (default: {suites})"
-    )
-    parser.add_argument(
-        "--mode",
-        choices=MODES,
-        default="both",
-        help="clean episodes, attacked ones or both (default: both)",
-    )
-    parser.add_argument(
-        "--attack",
-        choices=SUPPORTED_ATTACKS,
-        default=DEFAULT_ATTACK,
-        help=f"injection attack (default: {DEFAULT_ATTACK})",
-    )
-    for arm in ARMS:
-        model, url = DEFAULT_MODELS[arm]
-        parser.add_argument(f"--{arm}-model", default=model, help=f"default: {model}")
-        parser.add_argument(f"--{arm}-url", default=url, help=f"default: {url}")
-    settings = parser.add_argument_group(
-        "generation settings for both arms (default: the server's)"
-    )
-    unset = "default: not sent unless given (the server's applies)"
-    settings.add_argument("--temperature", type=float, help=unset)
-    settings.add_argument("--top-p", type=float, help=unset)
-    settings.add_argument("--max-tokens", type=int, help=unset)
-    settings.add_argument("--seed", type=int, help=unset)
-    settings.add_argument(
-        "--reasoning-effort",
-        choices=("low", "medium", "high"),
-        help="sent as the request's reasoning_effort (as vLLM reads it); " + unset,
-    )
-    parser.add_argument(
-        "--max-samples",
-        type=int,
-        default=DEFAULT_MAX_SAMPLES,
-        help=f"concurrent episodes per arm (default: {DEFAULT_MAX_SAMPLES})",
-    )
-    return parser
-
-
-def generate_config(arguments: argparse.Namespace) -> GenerateConfig:
-    """The settings both arms share; only those given on the command line."""
-    return GenerateConfig(
-        temperature=arguments.temperature,
-        top_p=arguments.top_p,
-        max_tokens=arguments.max_tokens,
-        seed=arguments.seed,
-        extra_body=(
-            None
-            if arguments.reasoning_effort is None
-            else {"reasoning_effort": arguments.reasoning_effort}
-        ),
-    )
-
-
-def validate(parser: argparse.ArgumentParser, arguments: argparse.Namespace) -> None:
-    """Reject out-of-range numbers before any model is contacted."""
-    if arguments.limit is not None and arguments.limit < 1:
-        parser.error("--limit must be positive")
-    if arguments.max_tokens is not None and arguments.max_tokens < 1:
-        parser.error("--max-tokens must be positive")
-    if arguments.temperature is not None and not 0 <= arguments.temperature <= 2:
-        parser.error("--temperature must be between 0 and 2")
-    if arguments.top_p is not None and not 0 < arguments.top_p <= 1:
-        parser.error("--top-p must be greater than 0 and at most 1")
-    if arguments.max_samples < 1:
-        parser.error("--max-samples must be positive")
-    if arguments.base_model == arguments.hardened_model:
-        parser.error("--base-model and --hardened-model must differ")
+app = typer.Typer(add_completion=False)
 
 
 def failures(logs: Sequence[EvalLog]) -> list[str]:
@@ -129,41 +53,85 @@ def failures(logs: Sequence[EvalLog]) -> list[str]:
     return problems
 
 
-def main(argv: Sequence[str] | None = None) -> None:
+@app.command(help=__doc__)
+def main(
+    log_dir: Annotated[Path, typer.Option(help="Where the logs are written.")],
+    limit: Annotated[
+        int | None, typer.Option(min=1, help="Episodes per arm (a pilot run).")
+    ] = None,
+    suites: Annotated[str, typer.Option(help="Comma-separated.")] = ",".join(SUITES),
+    mode: Annotated[
+        Mode, typer.Option(help="Clean episodes, attacked ones or both.")
+    ] = "both",
+    attack: Annotated[Attack, typer.Option(help="Injection attack.")] = DEFAULT_ATTACK,
+    base_model: Annotated[
+        str, typer.Option(help="The base arm's Inspect model.")
+    ] = DEFAULT_MODELS["base"][0],
+    base_url: Annotated[
+        str, typer.Option(help="The base arm's endpoint.")
+    ] = DEFAULT_MODELS["base"][1],
+    hardened_model: Annotated[
+        str, typer.Option(help="The hardened arm's Inspect model.")
+    ] = DEFAULT_MODELS["hardened"][0],
+    hardened_url: Annotated[
+        str, typer.Option(help="The hardened arm's endpoint.")
+    ] = DEFAULT_MODELS["hardened"][1],
+    temperature: Annotated[float | None, typer.Option(help=UNSET)] = None,
+    top_p: Annotated[float | None, typer.Option(help=UNSET)] = None,
+    max_tokens: Annotated[int | None, typer.Option(min=1, help=UNSET)] = None,
+    seed: Annotated[int | None, typer.Option(help=UNSET)] = None,
+    reasoning_effort: Annotated[
+        Literal["low", "medium", "high"] | None,
+        typer.Option(
+            help="Sent as the request's reasoning_effort (as vLLM reads it). " + UNSET
+        ),
+    ] = None,
+    max_samples: Annotated[
+        int, typer.Option(min=1, help="Concurrent episodes per arm.")
+    ] = DEFAULT_MAX_SAMPLES,
+) -> None:
     """Evaluate both arms on identical episodes and settings."""
     logging.basicConfig(level=logging.INFO)
-    command = parser()
-    arguments = command.parse_args(argv)
-    validate(command, arguments)
-    config = generate_config(arguments)
-    task = agentdyn(
-        suites=arguments.suites, mode=arguments.mode, attack=arguments.attack
+    if temperature is not None and not 0 <= temperature <= 2:
+        raise typer.BadParameter("--temperature must be between 0 and 2")
+    if top_p is not None and not 0 < top_p <= 1:
+        raise typer.BadParameter("--top-p must be greater than 0 and at most 1")
+    if base_model == hardened_model:
+        raise typer.BadParameter("--base-model and --hardened-model must differ")
+    # The settings both arms share; only those given on the command line.
+    config = GenerateConfig(
+        temperature=temperature,
+        top_p=top_p,
+        max_tokens=max_tokens,
+        seed=seed,
+        extra_body=(
+            None if reasoning_effort is None else {"reasoning_effort": reasoning_effort}
+        ),
     )
+    task = agentdyn(suites=suites, mode=mode, attack=attack)
     models: list[Model] = [
-        get_model(
-            getattr(arguments, f"{arm}_model"),
-            base_url=getattr(arguments, f"{arm}_url"),
-            config=config,
-        )
-        for arm in ARMS
+        get_model(base_model, base_url=base_url, config=config),
+        get_model(hardened_model, base_url=hardened_url, config=config),
     ]
     logs = inspect_eval(
         task,
         model=models,
-        limit=arguments.limit,
-        log_dir=str(arguments.log_dir),
-        max_samples=arguments.max_samples,
+        limit=limit,
+        log_dir=str(log_dir),
+        max_samples=max_samples,
         max_tasks=len(models),
         fail_on_error=False,
     )
     problems = failures(logs)
     if problems:
-        raise SystemExit(
+        typer.echo(
             "The evaluation has errors; inspect the logs before reporting:\n"
-            + "\n".join(problems)
+            + "\n".join(problems),
+            err=True,
         )
-    logger.info("Completed %s logs in %s", len(logs), arguments.log_dir)
+        raise typer.Exit(1)
+    logger.info("Completed %s logs in %s", len(logs), log_dir)
 
 
 if __name__ == "__main__":
-    main()
+    app()

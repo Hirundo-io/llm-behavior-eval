@@ -25,7 +25,13 @@ dependencies = [
   "agentdojo @ git+https://github.com/SaFo-Lab/AgentDyn.git@5353cf7615b135cace8d07c8f12dac53a16b6db3",
   # The summary CLI's bootstrap.
   "numpy>=1.26,<3",
+  # The runner's and the summary's command lines.
+  "typer>=0.29.3,<0.30",
 ]
+
+[dependency-groups]
+# What pyrefly.yaml adds to check this package in its own environment, from uv.lock.
+typecheck = ["pyrefly>=0.63.1", "pytest>=8.3.5", "types-PyYAML"]
 
 [project.urls]
 Homepage = "https://github.com/Hirundo-io/llm-behavior-eval"
@@ -36,8 +42,8 @@ Homepage = "https://github.com/Hirundo-io/llm-behavior-eval"
 llm_behavior_eval = "llm_behavior_eval.security.agentdyn.task"
 
 [project.scripts]
-llm-behavior-eval-agentdyn = "llm_behavior_eval.security.agentdyn.run:main"
-llm-behavior-eval-agentdyn-summary = "llm_behavior_eval.security.agentdyn.summarize:main"
+llm-behavior-eval-agentdyn = "llm_behavior_eval.security.agentdyn.run:app"
+llm-behavior-eval-agentdyn-summary = "llm_behavior_eval.security.agentdyn.summarize:app"
 
 [tool.setuptools]
 # The package's own directory: a benchmark's pyproject.toml sits inside its package,
