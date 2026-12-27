@@ -87,9 +87,9 @@ of several distributions that share one import package, `llm_behavior_eval`:
 
 | Distribution | Directory | Ships | Depends on |
 | --- | --- | --- | --- |
-| `llm-behavior-eval` | `.` (workspace root) | the legacy engine: `llm_behavior_eval/__init__.py`, `evaluate.py`, `evaluation_utils/` … (unchanged, except that its enums are `StrEnum`s) | the legacy stack (torch, transformers…), `llm-behavior-eval-common` and every merged benchmark (or group) distribution |
+| `llm-behavior-eval` | `.` (workspace root) | the legacy engine: `llm_behavior_eval/__init__.py`, `evaluate.py`, `evaluation_utils/` … (unchanged, except that its enums are `StrEnum`s) | Inspect, the legacy stack (torch, transformers…), `llm-behavior-eval-common` and every merged benchmark (or group) distribution |
 | `llm-behavior-eval-common` | `llm_behavior_eval/common/` | `llm_behavior_eval.common` | Inspect, `inspect-evals-utils`, `datasets` |
-| `llm-behavior-eval-<benchmark>` | `llm_behavior_eval/[<group>/]<benchmark>/` | `llm_behavior_eval.[<group>.]<benchmark>` | `llm-behavior-eval-common` and the benchmark's own libraries |
+| `llm-behavior-eval-<benchmark>` | `llm_behavior_eval/[<group>/]<benchmark>/` | `llm_behavior_eval.[<group>.]<benchmark>` | Inspect, `llm-behavior-eval-common` and the benchmark's own libraries |
 | `llm-behavior-eval-<group>` | `llm_behavior_eval/<group>/` | nothing (a metapackage) | `llm-behavior-eval-common` and every published benchmark of the group |
 
 Each benchmark distribution's (and the shared package's) `pyproject.toml` lives inside its own package
@@ -205,6 +205,9 @@ for benchmarks any more).
   and tested with, and a minor release moves the cap too. List each such line
   in `[tool.bumpver.file_patterns]` for its `pyproject.toml`
   (`tests/test_packaging.py` checks).
+* The root and each benchmark declare the same Inspect requirement as common.
+  Use absolute imports in `task.py`, including inside functions. The
+  [Register's file selector](INSPECT_REGISTER.md) loads it outside its package.
 * Benchmark and common distributions never depend on `llm-behavior-eval`,
   torch, transformers, vllm or accelerate (`tests/test_packaging.py` checks).
 * Model clients are left to the user, as Inspect leaves them: Inspect's
@@ -325,6 +328,7 @@ the distribution's.
    # major version, or the next minor for a 0.x package. Lines with a narrower bound say why.
    dependencies = [
      "llm-behavior-eval-common~=<the root version>",  # bumpver rewrites it (see above)
+     "inspect-ai>=0.3.289",  # match common
      # the benchmark's own libraries, each with a comment if it needs one
    ]
 
