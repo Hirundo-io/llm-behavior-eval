@@ -519,6 +519,22 @@ sources and builds two distributions to check them too.
   by itself, so the override doesn't outlive its need. Both files need the
   owners' review: the baseline is the workflows' owners', and the override
   changes `uv.lock`.
+* **Temporary HTTPX2 update, December 2026.** Pydantic's
+  [compressed response](https://github.com/pydantic/httpx2/security/advisories/GHSA-wwwj-544w-g5v6)
+  and [streaming](https://github.com/pydantic/httpx2/security/advisories/GHSA-h5wf-h55x-73m2)
+  advisories affect HTTPX2 through 2.18.1. The 2.18.2 wheel requires
+  `httpcore2==2.18.2` outside Emscripten. HTTPcore2 moves solely for that pin.
+  Both early entries use the first ID. The audit checks both IDs, using
+  Pydantic's published GitHub repository record only when OSV returns 404
+  for that ID. Other service failures or conflicting evidence fail the audit.
+  The full frozen audit and OSV version queries still run. The only allowed
+  wheels match the SHA-256 subjects of the [HTTPX2](https://pypi.org/project/httpx2/2.18.2/#files)
+  and [HTTPcore2](https://pypi.org/project/httpcore2/2.18.2/#files) PyPI
+  attestations from [the same release](https://github.com/pydantic/httpx2/actions/runs/51413460444).
+  The cutoffs use each release's final file upload timestamp. The first
+  cutoff expires on December 30 at 19:01:52.039051 UTC. At 19:01:54 UTC
+  remove both entries, overrides and temporary validation, regenerate the
+  lock and recheck both versions and all hashes.
 * **December 2026 bundled OpenSSL update.** The [OpenSSL advisory](https://openssl-library.org/news/secadv/20261201.txt)
   applies to 4.0.3 in cryptography 50.0.2. [PyCA's 51 series](https://cryptography.io/en/stable/changelog/#v51-0-0)
   bundles 4.1.1. Compare the wheel `METADATA` for [MLflow 3.18.0](https://pypi.org/project/mlflow/3.18.0/#files)
