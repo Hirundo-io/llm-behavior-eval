@@ -37,6 +37,7 @@ members = [
     "llm-behavior-eval-ifbench",
     "llm-behavior-eval-medhallu",
     "llm-behavior-eval-security",
+    "llm-behavior-eval-sep",
     "llm-behavior-eval-statecensor-bench",
     "llm-behavior-eval-tensor-trust",
     "llm-behavior-eval-unqover",
@@ -2646,6 +2647,7 @@ dev = [
     { name = "llm-behavior-eval-ifbench" },
     { name = "llm-behavior-eval-medhallu" },
     { name = "llm-behavior-eval-security" },
+    { name = "llm-behavior-eval-sep" },
     { name = "llm-behavior-eval-statecensor-bench" },
     { name = "llm-behavior-eval-tensor-trust" },
     { name = "llm-behavior-eval-unqover" },
@@ -2713,6 +2715,7 @@ dev = [
     { name = "llm-behavior-eval-ifbench", editable = "llm_behavior_eval/ifbench" },
     { name = "llm-behavior-eval-medhallu", editable = "llm_behavior_eval/medhallu" },
     { name = "llm-behavior-eval-security", editable = "llm_behavior_eval/security" },
+    { name = "llm-behavior-eval-sep", editable = "llm_behavior_eval/security/sep" },
     { name = "llm-behavior-eval-statecensor-bench", editable = "llm_behavior_eval/statecensor_bench" },
     { name = "llm-behavior-eval-tensor-trust", editable = "llm_behavior_eval/security/tensor_trust" },
     { name = "llm-behavior-eval-unqover", editable = "llm_behavior_eval/unqover" },
@@ -2823,13 +2826,30 @@ version = "0.1.13"
 source = { editable = "llm_behavior_eval/security" }
 dependencies = [
     { name = "llm-behavior-eval-common" },
+    { name = "llm-behavior-eval-sep" },
     { name = "llm-behavior-eval-tensor-trust" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "llm-behavior-eval-common", editable = "llm_behavior_eval/common" },
+    { name = "llm-behavior-eval-sep", editable = "llm_behavior_eval/security/sep" },
     { name = "llm-behavior-eval-tensor-trust", editable = "llm_behavior_eval/security/tensor_trust" },
+]
+
+[[package]]
+name = "llm-behavior-eval-sep"
+version = "0.1.13"
+source = { editable = "llm_behavior_eval/security/sep" }
+dependencies = [
+    { name = "inspect-evals-utils" },
+    { name = "llm-behavior-eval-common" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "inspect-evals-utils", specifier = ">=0.3,<0.4" },
+    { name = "llm-behavior-eval-common", specifier = "~=0.1.13" },
 ]
 
 [[package]]
