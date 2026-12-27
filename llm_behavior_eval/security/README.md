@@ -38,7 +38,7 @@ wheel and sdist hold no module and none of its benchmarks' files.
 | LLMail-Inject | `llmail_inject` | `llm-behavior-eval-llmail-inject` | MIT | yes | in review |
 | BIPIA | `bipia` | `llm-behavior-eval-bipia` | MIT | yes | in review |
 | RuLES | `rules` | `llm-behavior-eval-rules` | Apache-2.0 (`LICENSE` and `NOTICE` of its own) | yes | in review |
-| Raccoon | `raccoon` | `llm-behavior-eval-raccoon` | GPL-3.0-only (`LICENSE` and `NOTICE` of its own) | **no**: standalone (GPL-3.0-only) | planned |
+| Raccoon | `raccoon` | `llm-behavior-eval-raccoon` | GPL-3.0-only (`LICENSE` and `NOTICE` of its own) | **no**: standalone (GPL-3.0-only) | in review |
 | AgentDyn | `agentdyn` | `llm-behavior-eval-agentdyn` | MIT | **no**: isolated | planned |
 
 Update the row when a benchmark merges (its "Status" becomes "merged").
@@ -126,3 +126,12 @@ and leave AgentDyn out of the dev group. A benchmark that needs a direct Git
 dependency on its upstream code is unpublished the same way until that code is
 on PyPI. RuLES does not: it carries the upstream scenario checks it needs,
 under upstream's Apache-2.0.
+
+Raccoon is standalone for its license: it carries the upstream prompt
+assembly and echo filter it needs (no Git dependency), so it is
+GPL-3.0-only. It is published to PyPI, but neither this distribution nor
+`llm-behavior-eval` depends on it. Install it by name:
+
+```sh
+uv pip install llm-behavior-eval-raccoon
+```
