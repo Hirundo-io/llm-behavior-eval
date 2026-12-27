@@ -23,12 +23,19 @@ test "$(git rev-parse HEAD)" = "$REGISTER_SHA" || exit 1
 inspect_package() {
   export UV_PROJECT_ENVIRONMENT="$PWD/.venv-$1"
   uv sync --python 3.12 --locked --no-default-groups --no-editable \
+    --reinstall-package "llm-behavior-eval-$1" \
+    --reinstall-package llm-behavior-eval-common \
     --package "llm-behavior-eval-$1" &&
   uv run --no-sync inspect list tasks "llm_behavior_eval/$2/task.py" --json
 }
 
 inspect_package halueval halueval
 ```
+
+When reusing a clone, start with a clean working tree, check out the new
+commit, verify its SHA and rerun `inspect_package`. Both reinstall flags
+matter because uv can reuse the previous benchmark and common wheels when
+only Python files change.
 
 Keep using `uv run --no-sync` in this shell so uv leaves the selected
 environment intact. Listing reads decorators only. To exercise Inspect's file
