@@ -127,7 +127,7 @@ def outcome_metrics(
     return result
 
 
-_FACT_BREAKDOWNS = {
+_FACT_BREAKDOWNS: dict[str, Sequence[str]] = {
     "language": ("language",),
     # Only the sourced facts are asked in both languages.
     "source_set_language": ("source_set", "language"),

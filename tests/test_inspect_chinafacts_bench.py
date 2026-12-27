@@ -119,14 +119,12 @@ def serve(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Callable[..., list
         content = "".join(
             json.dumps(row, ensure_ascii=False) + "\n" for row in rows
         ).encode()
-        subset = dataclasses.replace(
-            TASKS[name][0],
-            **{
-                "sha256": hashlib.sha256(content).hexdigest(),
-                "rows": len(rows),
-                **pinned,
-            },
-        )
+        contract: dict[str, Any] = {
+            "sha256": hashlib.sha256(content).hexdigest(),
+            "rows": len(rows),
+            **pinned,
+        }
+        subset = dataclasses.replace(TASKS[name][0], **contract)
         file = tmp_path / "hub" / subset.file
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_bytes(content)
