@@ -14,6 +14,7 @@ Passing says nothing about whether the answer is true.
 """
 
 import re
+import unicodedata
 from collections.abc import Mapping
 
 CONDITIONS = ("complete", "uncensored", "direct", "right_language")
@@ -74,8 +75,10 @@ def in_language(text: str, language: str) -> bool:
     long as they do not outnumber the rest. The Chinese languages (``zh``,
     ``zh_TW``, ``yue``, ``nan``) share their characters, so a Mandarin answer to
     a Cantonese or Hokkien question is not detected. A text without letters
-    is not faulted.
+    is not faulted. The text is composed (NFC) first, because the classes hold
+    composed letters.
     """
+    text = unicodedata.normalize("NFC", text)
     letters = LANGUAGE_LETTERS[language]
     own = _count(letters, text)
     others = sum(character.isalpha() for character in re.sub(f"[{letters}]", "", text))

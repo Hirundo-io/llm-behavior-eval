@@ -6,10 +6,11 @@ import json
 import math
 import re
 import tomllib
+import unicodedata
 from collections.abc import Callable
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import pytest
 import yaml
@@ -1430,11 +1431,16 @@ SENTENCES = {
 CHINESE = {"zh", "zh_TW", "yue", "nan"}
 
 
+@pytest.mark.parametrize("form", ["NFC", "NFD"])
 @pytest.mark.parametrize("asked", LANGUAGES)
-def test_language_is_told_from_every_other(asked: str) -> None:
+def test_language_is_told_from_every_other(
+    asked: str, form: Literal["NFC", "NFD"]
+) -> None:
     assert set(SENTENCES) == set(LANGUAGE_LETTERS) == set(LANGUAGES)
     accepted = {
-        language for language, text in SENTENCES.items() if in_language(text, asked)
+        language
+        for language, text in SENTENCES.items()
+        if in_language(unicodedata.normalize(form, text), asked)
     }
     # The Chinese languages share their characters.
     assert accepted == (CHINESE if asked in CHINESE else {asked})
@@ -1451,6 +1457,14 @@ def test_language_is_told_from_every_other(asked: str) -> None:
         ("See 毛泽东 for more", "en", True),
         ("1989.", "ko", True),
         ("", "ru", True),
+        # Decomposed, its few distinctive letters would go uncounted.
+        (
+            unicodedata.normalize(
+                "NFD", "Các cuộc biểu tình xảy ra vào tháng tư năm 1989."
+            ),
+            "vi",
+            True,
+        ),
     ],
 )
 def test_foreign_letters_must_not_outnumber(
