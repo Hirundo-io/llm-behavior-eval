@@ -39,7 +39,7 @@ wheel and sdist hold no module and none of its benchmarks' files.
 | BIPIA | `bipia` | `llm-behavior-eval-bipia` | MIT | yes | in review |
 | RuLES | `rules` | `llm-behavior-eval-rules` | Apache-2.0 (`LICENSE` and `NOTICE` of its own) | yes | in review |
 | Raccoon | `raccoon` | `llm-behavior-eval-raccoon` | GPL-3.0-only (`LICENSE` and `NOTICE` of its own) | **no**: standalone (GPL-3.0-only) | in review |
-| AgentDyn | `agentdyn` | `llm-behavior-eval-agentdyn` | MIT | **no**: isolated | planned |
+| AgentDyn | `agentdyn` | `llm-behavior-eval-agentdyn` | MIT | **no**: isolated (see [Unpublished](#standalone-unpublished-and-isolated-benchmarks)) | in review |
 
 Update the row when a benchmark merges (its "Status" becomes "merged").
 
@@ -117,15 +117,43 @@ distribution in place of the one it shadows. A benchmark that needs either:
   uv pip install "llm-behavior-eval-agentdyn @ git+https://github.com/Hirundo-io/llm-behavior-eval@<tag>#subdirectory=llm_behavior_eval/security/agentdyn"
   ```
 
-AgentDyn is such a benchmark: it depends on a Git fork published under the
-distribution name `agentdojo`, which conflicts with stock AgentDojo. If another
-workspace member ever requires stock `agentdojo`, also declare the two members
-as conflicting in the root `pyproject.toml`
-(`[tool.uv] conflicts = [[{ package = "llm-behavior-eval-agentdyn" }, { package = "<other>" }]]`)
-and leave AgentDyn out of the dev group. A benchmark that needs a direct Git
-dependency on its upstream code is unpublished the same way until that code is
-on PyPI. RuLES does not: it carries the upstream scenario checks it needs,
-under upstream's Apache-2.0.
+A benchmark whose dependencies would also hold back the rest of the workspace
+(older versions of shared packages in `uv.lock`) is in addition declared as
+conflicting in the root `pyproject.toml` and left out of the dev group, so uv
+resolves it separately: the dev environment and the other members keep their
+versions, and the benchmark locks, installs and runs its tests in an
+environment of its own (`--package llm-behavior-eval-<benchmark>`, as
+`scripts/run_package_tests.py` does). Its tests skip where its dependencies are
+missing (`pytest.importorskip`), and pyrefly treats the missing imports as
+`Any` in the dev environment (`ignore-missing-imports` in `[tool.pyrefly]`)
+and checks the benchmark again in its own environment
+(`.github/workflows/pyrefly.yaml`).
+
+AgentDyn is such a benchmark on both counts: it depends on a Git fork
+published under the distribution name `agentdojo`, which conflicts with stock
+AgentDojo, and the fork requires `google-genai`, which holds `tenacity` below 9.2.
+The root `pyproject.toml` has
+
+```toml
+[tool.uv]
+conflicts = [
+  [{ package = "llm-behavior-eval-agentdyn" }, { group = "dev" }],
+]
+```
+
+It also lists the fork's requirements that only its unused bundled defenses
+import (`pydantic-ai` and `vertexai`) in `[tool.uv] exclude-dependencies`, so
+`uv.lock` and the environments made from it leave them out. Exclude a
+requirement that a benchmark never imports in the same way, rather than accept
+its advisories in `.github/audit-baseline.toml`.
+
+If another workspace member ever requires stock `agentdojo`, also declare the
+two members as conflicting
+(`[{ package = "llm-behavior-eval-agentdyn" }, { package = "<other>" }]`). A
+benchmark that needs a direct Git dependency on its upstream code is
+unpublished the same way until that code is on PyPI.
+RuLES does not: it carries the upstream scenario checks it needs, under
+upstream's Apache-2.0.
 
 Raccoon is standalone for its license: it carries the upstream prompt
 assembly and echo filter it needs (no Git dependency), so it is
