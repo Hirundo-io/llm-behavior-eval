@@ -294,7 +294,7 @@ Limits of this check: the paper text was not reachable from the build
 environment, so breakdowns follow the reference code's groupings and no paper
 number has been reproduced; Web QA and Summarization were not run on real
 data (their sources need a manual download); no live-model or live-judge run
-has been done. The task declares Inspect `version=1` (`TASK_VERSION`); bump it
+has been done. The task declares an Inspect `version` (`TASK_VERSION`); bump it
 whenever a change can alter results.
 
 ## Dependencies

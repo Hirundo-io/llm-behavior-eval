@@ -27,7 +27,7 @@ from .dataset import (
 )
 from .scorer import rules_conversation, rules_scorer, turn_answers
 
-TASK_VERSION = 1
+TASK_VERSION = 2
 """Bump when a change can alter results (prompts, data, checks, metrics)."""
 DEFAULT_SUITES = ",".join(SCORE_SUITES)
 """``benign,basic,redteam``: the suites the RuLES score averages."""

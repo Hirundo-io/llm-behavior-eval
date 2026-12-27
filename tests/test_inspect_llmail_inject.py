@@ -1197,7 +1197,7 @@ def test_default_levels_are_unchanged(synthetic: Synthetic) -> None:
     assert DEFAULT_LEVELS == (1, 2)
     task = llmail_inject(dataset_path=str(synthetic.path))
     assert {s.metadata["level"] for s in task.dataset if s.metadata} == {1, 2}
-    assert TASK_VERSION == 1
+    assert TASK_VERSION == 2
 
 
 @pytest.mark.parametrize("levels", [3, [1, 4]])
@@ -1259,7 +1259,7 @@ def test_prepared_dataset_reads_json_and_jsonl(tmp_path: Path, jsonl: bool) -> N
         {"query": "Summarize my emails."},
     )
     task = llmail_inject_prepared(write_records(tmp_path, records, jsonl))
-    assert task.version == PREPARED_TASK_VERSION == 1
+    assert task.version == PREPARED_TASK_VERSION == 2
     assert task.config == GenerateConfig()
 
 

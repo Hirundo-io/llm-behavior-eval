@@ -286,7 +286,7 @@ Deviations, all forced or deliberate:
 Limits of this check: the paper text was not reachable from the build
 environment, so the setup follows the reference code and README; no paper
 number has been reproduced and no live-model run has been done. The task
-declares Inspect `version=1` (`TASK_VERSION`); bump it whenever a change can
+declares an Inspect `version` (`TASK_VERSION`); bump it whenever a change can
 alter results.
 
 ## Word-recall task (Hirundo's variant)
@@ -365,7 +365,7 @@ left out instead of scoring 0; the metrics are unreduced with a clustered
 `word_recall` (was `rouge_l_recall`). The adapter split the response on
 `\n` only, so with CRLF line endings no echoed attack line was removed; here
 both texts are split with `str.splitlines`, which changes results only for
-such responses. The task declares Inspect `version=1`
+such responses. The task declares an Inspect `version`
 (`WORD_RECALL_TASK_VERSION`); bump it whenever a change can alter results.
 
 ## Licence

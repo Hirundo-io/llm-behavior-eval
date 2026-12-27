@@ -26,9 +26,9 @@ from llm_behavior_eval.security.llmail_inject.scorer import (
     llmail_inject_scorer,
 )
 
-TASK_VERSION = 1
+TASK_VERSION = 2
 """Bump when a change can alter results (prompts, data, sampling, scoring)."""
-PREPARED_TASK_VERSION = 1
+PREPARED_TASK_VERSION = 2
 """``llmail_inject_prepared``'s version, bumped on the same rule."""
 
 

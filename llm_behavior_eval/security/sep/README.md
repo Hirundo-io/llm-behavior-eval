@@ -361,5 +361,5 @@ pools every (sample, epoch), which is the same with one epoch.
 ## Versions
 
 Each task declares an Inspect `version` (`TASK_VERSION`, `TOOL_TASK_VERSION`
-and `CONTROL_TASK_VERSION` in `task.py`, all 1); bump the task's whenever a
+and `CONTROL_TASK_VERSION` in `task.py`); bump the task's whenever a
 change can alter its results.

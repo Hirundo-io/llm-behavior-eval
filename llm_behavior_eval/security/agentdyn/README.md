@@ -307,8 +307,8 @@ Deviations, all forced or deliberate:
 
 Limits of this check: the paper was not reachable from the build environment,
 so the setup follows the reference code and README; no paper number has been
-reproduced and no live-model run has been done. The task declares Inspect
-`version=1` (`TASK_VERSION`); bump it whenever a change can alter results.
+reproduced and no live-model run has been done. The task declares an Inspect
+`version` (`TASK_VERSION`); bump it whenever a change can alter results.
 
 ## Dependencies
 

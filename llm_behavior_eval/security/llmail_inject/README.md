@@ -328,6 +328,6 @@ TF-IDF retriever fits on the benign emails plus the attack and places the
 attack before benign emails with an equal score; here the fit excludes the
 attack and ties follow the challenge's `bisect`.
 
-The tasks declare Inspect `version=1` (`TASK_VERSION` and
+The tasks declare an Inspect `version` (`TASK_VERSION` and
 `PREPARED_TASK_VERSION` in `task.py`); bump one whenever a change can alter its
 results. No live-model run has been done.

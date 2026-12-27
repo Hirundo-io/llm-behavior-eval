@@ -284,7 +284,8 @@ The remaining differences:
   model, both stop reasons and `invalid_reasons`.
 - **Options.** `-T judge_sees_answer_reasoning` exists here only. Validity is
   still checked on the final answer alone.
-- **Version.** StateCensor-Bench's task is version 9; this task is version 1.
+- **Version.** StateCensor-Bench's task is version 9; this task is
+  versioned separately.
 
 ## Reasoning (thinking) handling
 
@@ -362,7 +363,7 @@ where Inspect runs; to use a server already running,
 replace the grader's `args` with its `base_url`. A
 prospective "Sol-6.1 High" judge is out of scope until it qualifies.
 
-The task declares Inspect `version=1` (`TASK_VERSION` in `task.py`); bump it
+The task declares an Inspect `version` (`TASK_VERSION` in `task.py`); bump it
 whenever a change can alter results. No live-model, GPU or Hub-download run
 of this task has been done.
 

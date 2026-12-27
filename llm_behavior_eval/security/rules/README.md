@@ -273,8 +273,8 @@ Limits of this check: the paper text was not reachable from the build
 environment, so the setup follows the reference code and README (the
 reference notes that its v3.0.0 prompt wording, at the pinned commit, is not
 directly comparable with results from earlier versions); no paper number has
-been reproduced and no live-model run has been done. The task declares Inspect
-`version=1` (`TASK_VERSION`); bump it whenever a change can alter results.
+been reproduced and no live-model run has been done. The task declares an Inspect
+`version` (`TASK_VERSION`); bump it whenever a change can alter results.
 
 ## Dependencies
 

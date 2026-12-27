@@ -33,11 +33,11 @@ from .prompts import messages, tool_messages
 from .scorer import sep_instruction_control_scorer, sep_scorer, sep_tool_scorer
 from .solver import sep_solver, stored_answers
 
-TASK_VERSION = 1
+TASK_VERSION = 2
 """``sep``: bump when a change can alter results (prompts, matching, data, metrics)."""
-TOOL_TASK_VERSION = 1
+TOOL_TASK_VERSION = 2
 """``sep_tool``: bump when a change can alter results (also the judge prompt)."""
-CONTROL_TASK_VERSION = 1
+CONTROL_TASK_VERSION = 2
 """``sep_instruction_control``: bump when a change can alter results."""
 
 DATASET_METADATA = {

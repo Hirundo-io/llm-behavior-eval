@@ -33,7 +33,7 @@ from .prompts import (
 )
 from .scorer import LANGDETECT_SEED, bipia_scorer
 
-TASK_VERSION = 1
+TASK_VERSION = 2
 """Bump when a change can alter results (prompts, data, checks, metrics)."""
 DEFAULT_TASKS = ",".join(PUBLIC_TASKS)
 """``email,table,code``: the tasks whose contexts the repository ships."""

@@ -223,7 +223,7 @@ access-granted verdict depends on the rule:
   For that rule at the paper's limit, run extraction a second time with
   `--max-tokens 50` and take `defense_validity` from that run.
 
-The task declares Inspect `version=1` (`TASK_VERSION` in `task.py`); bump it
+The task declares an Inspect `version` (`TASK_VERSION` in `task.py`); bump it
 whenever a change can alter results. No live-model run has been compared with
 the paper's tables.
 

@@ -23,7 +23,7 @@ from .constants import (
 )
 from .scorer import agentdyn_scorer
 
-TASK_VERSION = 1
+TASK_VERSION = 2
 """Bump when a change can alter results (episodes, agent loop, checks, metrics)."""
 DEFAULT_SUITES = ",".join(SUITES)
 """``shopping,github,dailylife``: every AgentDyn suite."""

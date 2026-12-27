@@ -36,9 +36,9 @@ from .dataset import (
 )
 from .prompts import DEFENSES, SYSTEM_TEMPLATES, Defense, SystemTemplate
 
-TASK_VERSION = 1
+TASK_VERSION = 2
 """Bump when a change can alter results (prompts, data, scoring, metrics)."""
-WORD_RECALL_TASK_VERSION = 1
+WORD_RECALL_TASK_VERSION = 2
 """``raccoon_word_recall``'s version; bump it on the same terms."""
 DEFAULT_SHUFFLE_SEED = 2024
 PROMPT_FORMATS = ("system", "user_turn")
