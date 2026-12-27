@@ -1,7 +1,5 @@
 """Preview or upload native Inspect aggregate percentages to Notion."""
 
-from __future__ import annotations
-
 import http.client
 import json
 import math
@@ -10,19 +8,14 @@ import re
 import secrets
 import time
 import urllib.parse
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 import typer
-from inspect_ai.log import read_eval_log
-
-if TYPE_CHECKING:
-    from collections.abc import Iterable
-
-    from inspect_ai.log import EvalLog
-
+from inspect_ai.log import EvalLog, read_eval_log
 
 NOTION_API_BASE = "https://api.notion.com/v1"
 NOTION_VERSION = "2022-06-28"
@@ -429,7 +422,10 @@ app = typer.Typer(pretty_exceptions_enable=False)
 
 @app.command()
 def main(
-    results_dir: Annotated[Path, typer.Option("--results-dir", file_okay=False)],
+    results_dir: Annotated[
+        Path,
+        typer.Option("--results-dir", exists=True, file_okay=False, path_type=Path),
+    ],
     database_id: Annotated[
         str, typer.Option("--database-id", envvar="NOTION_DATABASE_ID")
     ] = "",
