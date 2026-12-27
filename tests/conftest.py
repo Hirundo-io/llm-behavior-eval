@@ -5,17 +5,6 @@ from typing import Any
 import pytest
 
 
-def pytest_configure(config: pytest.Config) -> None:
-    config.addinivalue_line(
-        "markers",
-        "vllm_engine_test: marks tests that target the vLLM eval engine stubs",
-    )
-    config.addinivalue_line(
-        "markers",
-        "transformers_engine_test: marks tests that target the transformers eval engine stubs",
-    )
-
-
 @pytest.fixture
 def hf_dataset_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Keep Inspect's ``hf_dataset`` split cache inside ``tmp_path``.

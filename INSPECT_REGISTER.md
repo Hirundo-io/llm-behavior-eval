@@ -3,7 +3,7 @@
 The [Inspect Evals Register](https://ukgovernmentbeis.github.io/inspect_evals/register/)
 [generates](https://github.com/UKGovernmentBEIS/inspect_evals/blob/4a585c76ec67397e99b6331ef4aad1dd2060bb74/tools/generate_readmes.py#L654-L694)
 a clone, checkout, `uv sync` and `uv run inspect eval path/to/task.py@function --model ...`.
-Here plain `uv sync` installs the legacy engine, GPU libraries and development
+Here plain `uv sync` installs the root package, GPU libraries and development
 groups, including Raccoon but excluding AgentDyn. Use the package-specific
 commands below for a CPU-only discovery check. They build the benchmark and
 common from the same checkout and use the workspace lock, even before release.

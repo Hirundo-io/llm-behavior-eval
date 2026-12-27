@@ -81,12 +81,10 @@ def package_directories(root: str) -> list[Path]:
 
     ``llm_behavior_eval`` is shared by several distributions: one directory
     when they are installed together or editable from this repository, and
-    possibly several for a PEP 420 namespace (without the legacy distribution).
+    possibly several for a PEP 420 namespace (without the root distribution).
 
     Args:
-        root: The package's dotted name (imported, which for
-            ``llm_behavior_eval`` with ``llm-behavior-eval`` installed runs the
-            legacy ``__init__`` and so loads the legacy engine).
+        root: The dotted name of the package to import.
 
     Returns:
         Each ``__path__`` entry, resolved, in order.

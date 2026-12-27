@@ -10,7 +10,7 @@ of [llm-behavior-eval](https://github.com/Hirundo-io/llm-behavior-eval):
 share) and `llm_behavior_eval.common.target_metrics` (report metrics).
 
 Every benchmark distribution (`llm-behavior-eval-<benchmark>`) depends on this
-one, never on the `llm-behavior-eval` distribution and its legacy engine, so a
+one, never on the `llm-behavior-eval` distribution, so a
 benchmark installs with Inspect and its own dependencies only. It needs Python
 3.11.5 or later. See `INSPECT_MIGRATION.md` in the repository for the API and
 the benchmark layout.
