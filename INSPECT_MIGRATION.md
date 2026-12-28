@@ -543,17 +543,13 @@ sources and builds two distributions to check them too.
   cutoff expires on December 30 at 19:01:52.039051 UTC. At 19:01:54 UTC
   remove both entries, overrides and temporary validation, regenerate the
   lock and recheck both versions and all hashes.
-* **December 2026 bundled OpenSSL update.** The [OpenSSL advisory](https://openssl-library.org/news/secadv/20261201.txt)
+* **Bundled OpenSSL.** The [OpenSSL advisory](https://openssl-library.org/news/secadv/20261201.txt)
   applies to 4.0.3 in cryptography 50.0.2. [PyCA's 51 series](https://cryptography.io/en/stable/changelog/#v51-0-0)
-  bundles 4.1.1. Compare the wheel `METADATA` for [MLflow 3.18.0](https://pypi.org/project/mlflow/3.18.0/#files)
-  and [3.19.0](https://pypi.org/project/mlflow/3.19.0/#files). The former
-  requires `cryptography>=43.0.0,<51`. The latter permits `<52` and requires
-  both `mlflow-skinny==3.19.0` and `mlflow-tracing==3.19.0`. Only this
-  advisory URL selects the bundled-library check. It verifies the exact
-  releases, artifact hashes, dependency edges, four upstream OSV records
-  and loaded PyCA backend. The ordinary audit, cutoff and expiry checks
-  still run. On December 28, remove the three entries, overrides and
-  temporary proof together, regenerate the lock and retain the runtime check.
+  bundles 4.1.1, hence the `cryptography>=51.0.1` floor in `pyproject.toml`.
+  [MLflow 3.18.0](https://pypi.org/project/mlflow/3.18.0/#files) requires
+  `cryptography>=43.0.0,<51` and [3.19.0](https://pypi.org/project/mlflow/3.19.0/#files)
+  permits `<52`, so the lock needs MLflow 3.19.0 or later. The audit also
+  fails when cryptography loads OpenSSL 4.0.0 through 4.0.3 or 4.1.0.
 * `renovate.yaml` runs Renovate weekly from the default branch with a
   short-lived token of the Renovate GitHub App (contents, issues, pull
   requests, statuses and workflows write, this repository only), so its pull
