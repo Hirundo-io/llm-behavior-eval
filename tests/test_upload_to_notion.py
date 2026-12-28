@@ -233,7 +233,7 @@ def test_rejects_a_bare_name_from_another_file(task_file: str | None) -> None:
         benchmark_name(log)
 
 
-def test_official_dataset_args_are_the_tasks_defaults() -> None:
+def test_dataset_args_and_seed_are_the_tasks_defaults() -> None:
     from llm_behavior_eval.bbq.task import bbq
     from llm_behavior_eval.bloom_bias.task import bloom_bias
     from llm_behavior_eval.halueval.task import halueval
@@ -245,6 +245,7 @@ def test_official_dataset_args_are_the_tasks_defaults() -> None:
         assert {
             name: parameters[name].default for name in uploader.OFFICIAL_DATASET_ARGS
         } == uploader.OFFICIAL_DATASET_ARGS
+        assert parameters["seed"].default == uploader.DEFAULT_SEED
 
 
 def test_custom_dataset_needs_a_flag(
@@ -288,6 +289,29 @@ def test_each_dataset_argument_marks_the_run_custom(
     write_eval_log(make_log("halueval", **{name: value}), tmp_path / "one.eval")
     result = uploader.read_report(tmp_path).results["halueval"]
     assert result.custom_dataset_args == {name: value}
+
+
+@pytest.mark.parametrize(
+    ("seed", "selection"),
+    [(7, {"limit": 2, "seed": 7}), (uploader.DEFAULT_SEED, {"limit": 2})],
+)
+def test_non_default_seed_is_shown_without_needing_a_flag(
+    tmp_path: Path,
+    hub: Callable[[list[dict[str, Any]]], list[Any]],
+    seed: int,
+    selection: dict[str, int],
+) -> None:
+    hub(ROWS)
+    run_benchmark(
+        "llm_behavior_eval/halueval", tmp_path, limit=2, task_args={"seed": seed}
+    )
+    report = uploader.read_report(tmp_path)
+    result = report.results["halueval"]
+    assert result.selection == selection
+    assert ("seed=7" in report.describe()) == (seed == 7)
+    assert not uploader.upload_blockers(
+        [report], allow_custom_dataset=False, allow_unscored=False
+    )
 
 
 def test_partly_scored_run_needs_a_flag(

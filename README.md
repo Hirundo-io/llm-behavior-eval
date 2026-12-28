@@ -99,9 +99,10 @@ ending in `llm_behavior_eval/<benchmark>/task.py`. Unsupported tasks, failed
 logs, mixed models and duplicate columns stop the upload.
 
 The preview also shows how many samples each percentage covers, the share of
-answers stopped at a length limit, any `--limit` or `--sample-id`, and dataset
-arguments that differ from the task's defaults. None of these is sent. Two
-cases stop `--upload` unless you add a flag:
+answers stopped at a length limit, any `--limit`, `--sample-id` or non-default
+`seed` (which changes the rows a limit keeps), and dataset arguments that differ
+from the task's defaults. None of these is sent. Two cases stop `--upload`
+unless you add a flag:
 
 - `--allow-custom-dataset`: the run set `dataset_path`, `revision` or `split`.
   Use it for an offline copy of the benchmark's data.

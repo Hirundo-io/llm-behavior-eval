@@ -24,6 +24,8 @@ _SYSTEM_RANDOM = secrets.SystemRandom()
 TASK_PREFIX = "llm_behavior_eval/"
 OFFICIAL_DATASET_ARGS = {"dataset_path": None, "revision": None, "split": "train"}
 """The supported tasks' defaults, which select their pinned Hub datasets."""
+DEFAULT_SEED = 42
+"""The supported tasks' default shuffle seed, which decides the rows a limit keeps."""
 
 _NAME = r"[\w.+=-]+"
 _REFERENCE = rf"/?{_NAME}(?://?{_NAME})*/?(?:@{_NAME}(?:/{_NAME})*)?"
@@ -129,7 +131,7 @@ class DatasetResult:
     incomplete_rate: float | None
     """Share of answers stopped at a length limit; None when it is unknown."""
     selection: dict[str, Any]
-    """The run's ``--limit`` and ``--sample-id``, when set."""
+    """The run's ``--limit``, ``--sample-id`` and non-default ``seed``, when set."""
     custom_dataset_args: dict[str, Any]
     """The dataset arguments that differ from ``OFFICIAL_DATASET_ARGS``."""
 
@@ -255,6 +257,7 @@ def dataset_result(log: EvalLog, results: EvalResults, metric: str) -> DatasetRe
     )
     config = log.eval.config
     task_args = log.eval.task_args
+    seed = task_args.get("seed", DEFAULT_SEED)
     return DatasetResult(
         percentage=100 * fraction,
         scored_samples=score.scored_samples,
@@ -265,6 +268,7 @@ def dataset_result(log: EvalLog, results: EvalResults, metric: str) -> DatasetRe
             for name, value in (
                 ("limit", config.limit),
                 ("sample_id", config.sample_id),
+                ("seed", seed if seed != DEFAULT_SEED else None),
             )
             if value is not None
         },
