@@ -29,9 +29,6 @@ exclude-newer-span = "P7D"
 [options.exclude-newer-package]
 httpcore2 = "2026-12-23T19:01:52.039051Z"
 httpx2 = "2026-12-23T19:01:53.31716Z"
-mlflow = "2026-12-21T05:22:11.734885Z"
-mlflow-skinny = "2026-12-21T05:21:44.747493Z"
-mlflow-tracing = "2026-12-21T05:21:56.684958Z"
 
 [manifest]
 members = [
