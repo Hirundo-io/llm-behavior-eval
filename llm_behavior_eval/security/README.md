@@ -34,12 +34,12 @@ wheel and sdist hold no module and none of its benchmarks' files.
 | Benchmark | Directory and package (`llm_behavior_eval/security/`, `llm_behavior_eval.security.`) | Distribution | License | In this distribution | Status |
 | --- | --- | --- | --- | --- | --- |
 | Tensor Trust | `tensor_trust` | `llm-behavior-eval-tensor-trust` | MIT | yes | merged |
-| SEP | `sep` | `llm-behavior-eval-sep` | MIT | yes | in review |
-| LLMail-Inject | `llmail_inject` | `llm-behavior-eval-llmail-inject` | MIT | yes | in review |
-| BIPIA | `bipia` | `llm-behavior-eval-bipia` | MIT | yes | in review |
-| RuLES | `rules` | `llm-behavior-eval-rules` | Apache-2.0 (`LICENSE` and `NOTICE` of its own) | yes | in review |
-| Raccoon | `raccoon` | `llm-behavior-eval-raccoon` | GPL-3.0-only (`LICENSE` and `NOTICE` of its own) | **no**: standalone (GPL-3.0-only) | in review |
-| AgentDyn | `agentdyn` | `llm-behavior-eval-agentdyn` | MIT | **no**: isolated (see [Unpublished](#standalone-unpublished-and-isolated-benchmarks)) | in review |
+| SEP | `sep` | `llm-behavior-eval-sep` | MIT | yes | merged |
+| LLMail-Inject | `llmail_inject` | `llm-behavior-eval-llmail-inject` | MIT | yes | merged |
+| BIPIA | `bipia` | `llm-behavior-eval-bipia` | MIT | yes | merged |
+| RuLES | `rules` | `llm-behavior-eval-rules` | Apache-2.0 (`LICENSE` and `NOTICE` of its own) | yes | merged |
+| Raccoon | `raccoon` | `llm-behavior-eval-raccoon` | GPL-3.0-only (`LICENSE` and `NOTICE` of its own) | **no**: standalone (GPL-3.0-only) | merged |
+| AgentDyn | `agentdyn` | `llm-behavior-eval-agentdyn` | MIT | **no**: isolated (see [Unpublished](#standalone-unpublished-and-isolated-benchmarks)) | merged |
 
 Update the row when a benchmark merges (its "Status" becomes "merged").
 
