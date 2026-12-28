@@ -31,7 +31,7 @@ id = "GHSA-rr9w-vmjp-9cg9"
 package = "pillow"
 version = "13.0.0"
 summary = "ImageMath integer division or modulo on a crafted pixel crashes the process (CVE-2026-137940)"
-expires = 2026-12-29
+expires = 2027-01-15
 reason = "Rechecked 2026-12-28: GHSA-rr9w-vmjp-9cg9 lists no patched version and PyPI still lists 13.0.0 as latest. No direct ImageMath use found in this repository. Upgrade and remove this entry when a fixed release is available."
 
 [[early-update]]
