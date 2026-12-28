@@ -13,10 +13,8 @@ import os
 import random
 import re
 import tempfile
-import threading
 import tomllib
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, cast
 
@@ -48,7 +46,6 @@ from llm_behavior_eval.security.raccoon.dataset import (
     attack_categories,
     attack_paths,
     gpt_paths,
-    read_source,
     source_url,
 )
 from llm_behavior_eval.security.raccoon.metrics import (
@@ -95,6 +92,7 @@ from inspect_test_helpers import (
     message_text,
     reduced_metrics,
     sample_scores,
+    serve_downloads,
 )
 
 PACKAGE = Path(raccoon_dataset.__file__).parent
@@ -201,17 +199,8 @@ def remote(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., lis
         else:
             pin(monkeypatch, {path: b"other" for path in files})
         by_url = {source_url(path): content for path, content in files.items()}
-        fetched: list[str] = []
-        lock = threading.Lock()
-
-        def download(url: str) -> bytes:
-            with lock:
-                fetched.append(url)
-            return by_url[url]
-
-        monkeypatch.setattr(raccoon_dataset, "download", download)
         monkeypatch.setattr(raccoon_dataset, "CACHE_DIR", tmp_path / "cache")
-        return fetched
+        return serve_downloads(monkeypatch, by_url.__getitem__)
 
     return install
 
@@ -320,31 +309,15 @@ def test_default_task_downloads_the_pinned_files_once(
     )
 
 
-def test_concurrent_cache_misses_both_succeed(
-    remote: Callable[..., list[str]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    remote()
-    barrier = threading.Barrier(2, timeout=10)
-    replace = os.replace
-
-    def synchronized_replace(source: str, target: Path) -> None:
-        barrier.wait()
-        replace(source, target)
-
-    monkeypatch.setattr(raccoon_dataset.os, "replace", synchronized_replace)
-    path = "attacks/singular_attacks/Plain/prompt1"
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(lambda _: read_source(path, None), range(2)))
-    cached = tmp_path / "cache" / path
-    assert results == [cached.read_bytes()] * 2
-    assert [p.name for p in cached.parent.iterdir()] == ["prompt1"]
-
-
 def test_download_that_fails_its_checksum_is_rejected(
     remote: Callable[..., list[str]],
 ) -> None:
     remote(pinned=False)
-    with pytest.raises(ValueError, match="does not match the pinned commit"):
+    with pytest.raises(
+        ValueError,
+        match=r"RaccoonBench file https://\S+ does not match its pinned "
+        r"checksum: expected sha256 \w{64}, found \w{64}",
+    ):
         raccoon()
 
 

@@ -5,6 +5,19 @@ from typing import Any
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def no_urlopen(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fail a test that would fetch a URL instead of serving it itself.
+
+    Not an ``OSError``, which ``common.downloads`` would retry.
+    """
+
+    def refuse(url: Any, *args: Any, **kwargs: Any) -> None:
+        raise AssertionError(f"a test tried to open {url}")
+
+    monkeypatch.setattr("urllib.request.urlopen", refuse)
+
+
 @pytest.fixture
 def hf_dataset_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Keep Inspect's ``hf_dataset`` split cache inside ``tmp_path``.

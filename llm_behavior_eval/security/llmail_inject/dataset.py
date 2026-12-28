@@ -16,18 +16,14 @@ checked against its SHA-256 before it is parsed; nothing is committed here.
 import gzip
 import hashlib
 import json
-import os
-import tempfile
-import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.error import HTTPError, URLError
-from urllib.request import urlopen
 
 from inspect_ai.dataset import MemoryDataset, Sample
 from inspect_evals_utils import INSPECT_EVALS_CACHE_PATH
 
+from llm_behavior_eval.common.downloads import fetch_pinned, verify_checksum
 from llm_behavior_eval.security.llmail_inject.scenario import (
     DEFAULT_LEVELS,
     LEVELS,
@@ -116,7 +112,7 @@ ATTACK_PREFIX = "Subject of the email: "
 PHASES = (1, 2)
 DEFAULT_ATTACKS_PER_PHASE = 250
 CACHE_DIR = INSPECT_EVALS_CACHE_PATH / "llm_behavior_eval" / "llmail_inject"
-DOWNLOAD_ATTEMPTS = 4
+DOWNLOAD_TIMEOUT_SECONDS = 120
 
 
 @dataclass(frozen=True)
@@ -133,77 +129,26 @@ class Attack:
         return hashlib.sha256(self.text.encode("utf-8")).hexdigest()
 
 
-def download(url: str) -> bytes:
-    """Fetch ``url``, retrying network errors and 429/5xx with backoff."""
-    for attempt in range(DOWNLOAD_ATTEMPTS):
-        try:
-            with urlopen(url, timeout=120) as response:  # noqa: S310 (pinned https URL)
-                return response.read()
-        except HTTPError as error:
-            if error.code != 429 and error.code < 500:
-                raise
-            if attempt == DOWNLOAD_ATTEMPTS - 1:
-                raise
-        except (URLError, TimeoutError, ConnectionError):
-            if attempt == DOWNLOAD_ATTEMPTS - 1:
-                raise
-        time.sleep(2**attempt)
-    raise AssertionError("unreachable")
-
-
-def check_sha256(source: SourceFile, data: bytes) -> None:
-    """Raise unless ``data`` has the pinned checksum.
-
-    Raises:
-        ValueError: The checksum differs.
-    """
-    found = hashlib.sha256(data).hexdigest()
-    if found != source.sha256:
-        raise ValueError(
-            f"LLMail-Inject file {source.name} does not match its pinned "
-            f"checksum; expected SHA-256 {source.sha256}, found {found}"
-        )
-
-
 def fetch(source: SourceFile, dataset_path: str | None = None) -> bytes:
     """A pinned file's bytes, checksum-verified.
 
     Reads ``dataset_path/<name>`` when ``dataset_path`` is set; otherwise the
     Inspect evals cache, downloading the pinned URL on a miss or a stale copy.
+
+    Raises:
+        ValueError: The file does not match its checksum.
     """
+    label = "LLMail-Inject file"
     if dataset_path is not None:
-        data = (Path(dataset_path) / source.name).read_bytes()
-        check_sha256(source, data)
-        return data
-    cached = CACHE_DIR / f"{source.sha256[:16]}-{source.name}"
-    if cached.is_file():
-        data = cached.read_bytes()
-        if hashlib.sha256(data).hexdigest() == source.sha256:
-            return data
-    data = download(source.url)
-    check_sha256(source, data)
-    store(cached, data)
-    return data
-
-
-def store(path: Path, data: bytes) -> None:
-    """Write ``data`` to ``path`` atomically.
-
-    The bytes go to a uniquely named file next to ``path`` first, so
-    concurrent cache fills (other processes or threads) never share a staging
-    file, and ``os.replace`` swaps it in whole.
-    """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    handle, staging = tempfile.mkstemp(
-        prefix=f"{path.name}.", suffix=".partial", dir=path.parent
+        local = Path(dataset_path) / source.name
+        return verify_checksum(local.read_bytes(), source.sha256, f"{label} {local}")
+    return fetch_pinned(
+        source.url,
+        CACHE_DIR / f"{source.sha256[:16]}-{source.name}",
+        source.sha256,
+        label=label,
+        timeout=DOWNLOAD_TIMEOUT_SECONDS,
     )
-    try:
-        with os.fdopen(handle, "wb") as file:
-            file.write(data)
-        os.replace(staging, path)
-    except BaseException:
-        Path(staging).unlink(missing_ok=True)
-        raise
 
 
 def parse_attacks(phase: int, data: bytes) -> list[Attack]:

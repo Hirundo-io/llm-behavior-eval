@@ -278,64 +278,29 @@ def test_the_repository_early_updates_are_consistent() -> None:
     assert problems == []
 
 
-def test_openssl_update_requires_the_reviewed_chain() -> None:
-    entries = [
-        e
-        for e in audit.parse_early_updates(audit.BASELINE.read_text(encoding="utf-8"))
-        if e.advisory == audit.OPENSSL_ADVISORY
-    ]
-    lock = audit.LOCK.read_text(encoding="utf-8")
-    packages = tomllib.loads(lock)["package"]
-    runtime = ("51.0.1", "OpenSSL 4.1.1")
-    versions = ["openssl-4.0.3", "openssl-4.1.0"]
-
-    def osv(path: str) -> dict:
-        return {
-            "id": path.removeprefix("vulns/"),
-            "references": [{"url": audit.OPENSSL_ADVISORY}],
-            "affected": [
-                {
-                    "versions": versions,
-                    "ranges": [{"repo": "https://github.com/openssl/openssl"}],
-                }
-            ],
-        }
-
-    assert audit.check_openssl_update(entries, packages, runtime, osv) == []
-    without_crypto = [p for p in packages if p["name"] != "cryptography"]
-    assert audit.check_openssl_update(entries, without_crypto, runtime, osv)
-    msal = {
-        "name": "msal",
-        "version": "1.40.0",
-        "source": {"registry": "https://pypi.org/simple"},
-        "wheels": [],
-        "sdist": {"url": "https://example.org/msal", "hash": "sha256:unreviewed"},
-    }
-    [problem] = audit.check_openssl_update(entries, [*packages, msal], runtime, osv)
-    assert "unverified msal release" in problem
-    unrelated = audit.parse_early_updates(early(advisory=audit.OPENSSL_ADVISORY))
-    assert audit.check_openssl_update(entries + unrelated, packages, runtime, osv)
-    assert audit.check_openssl_update(
-        entries, packages, ("51.0.1", "OpenSSL 4.0.3"), osv
-    )
-    assert audit.check_openssl_update(entries, packages, runtime, lambda path: {})
-    versions.append("openssl-4.1.1")
-    assert audit.check_openssl_update(entries, packages, runtime, osv)
-    versions.pop()
-    mlflow = next(p for p in packages if p["name"] == "mlflow")
-    mlflow["version"] = "3.18.0"
-    assert audit.check_openssl_update(entries, packages, runtime, osv)
-    mlflow["version"] = "3.19.0"
-    mlflow["wheels"][0]["hash"] = "sha256:unreviewed"
-    assert audit.check_openssl_update(entries, packages, runtime, osv)
-    [expired] = audit.check_early_updates(
-        entries,
-        {e.package: e.cutoff.isoformat() for e in entries},
-        audit.locked_versions(lock),
-        WEEK,
-        min(e.cutoff for e in entries) + WEEK,
-    )
-    assert "now admits" in expired and "mlflow-skinny" in expired
+@pytest.mark.parametrize(
+    ("version", "affected"),
+    [
+        ("4.0.0", True),
+        ("4.0.3", True),
+        ("4.0.4", False),
+        ("4.1.0", True),
+        ("4.1.1", False),
+        ("4.0.30", False),
+    ],
+)
+def test_loaded_openssl(
+    monkeypatch: pytest.MonkeyPatch, version: str, affected: bool
+) -> None:
+    openssl = f"OpenSSL {version} 1 Dec 2026"
+    monkeypatch.setattr(audit.backend, "openssl_version_text", lambda: openssl)
+    problems = audit.check_openssl()
+    if affected:
+        assert problems == [
+            f"cryptography loads {openssl}, affected by {audit.OPENSSL_ADVISORY}"
+        ]
+    else:
+        assert problems == []
 
 
 def test_http_update_needs_the_exact_pair_and_both_published_fixes() -> None:

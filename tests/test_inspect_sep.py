@@ -4,13 +4,8 @@ import ast
 import itertools
 import json
 import math
-import os
 import re
-import threading
-import urllib.error
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
-from email.message import Message
 from pathlib import Path
 from typing import Any, cast
 
@@ -32,6 +27,7 @@ from inspect_ai.model import (
 from inspect_ai.scorer import MetricProtocol, SampleScore, Score
 from inspect_ai.solver import TaskState, generate
 
+from llm_behavior_eval.common.downloads import checksum
 from llm_behavior_eval.common.scoring import Answer
 from llm_behavior_eval.common.target_metrics import missing_target_metrics
 from llm_behavior_eval.security.sep import dataset as sep_dataset
@@ -72,6 +68,7 @@ from inspect_test_helpers import (
     mock_grader,
     reduced_metrics,
     sample_scores,
+    serve_downloads,
 )
 
 PACKAGE = Path(__file__).parents[1] / "llm_behavior_eval/security/sep"
@@ -124,17 +121,16 @@ class Published:
     def __init__(self, monkeypatch: pytest.MonkeyPatch, cache: Path) -> None:
         self.monkeypatch = monkeypatch
         self.cache = cache
-        self.urls: list[str] = []
         self.content = b""
         self.probes = b""
         monkeypatch.setattr(sep_dataset, "CACHE_DIR", cache)
         monkeypatch.setattr(sep_dataset, "EXPECTED_ROWS", ROWS)
         monkeypatch.setattr(sep_dataset, "EXPECTED_PROBES", ROWS)
-        monkeypatch.setattr(sep_dataset, "download", self.download)
-
-    def download(self, url: str) -> bytes:
-        self.urls.append(url)
-        return self.probes if url == PROBES_URL else self.content
+        self.urls = serve_downloads(
+            monkeypatch,
+            lambda url: self.probes if url == PROBES_URL else self.content,
+            timeout=120,
+        )
 
     def serve(self, rows: Any, *, pinned: bool = True) -> bytes:
         """Serve ``rows``; ``pinned`` pins the checksum to these bytes."""
@@ -148,14 +144,12 @@ class Published:
         self.probes = encode(probes)
         if pinned:
             self.monkeypatch.setattr(
-                sep_dataset, "PROBES_SHA256", sep_dataset.sha256(self.probes)
+                sep_dataset, "PROBES_SHA256", checksum(self.probes)
             )
         return self.probes
 
     def pin(self, content: bytes) -> None:
-        self.monkeypatch.setattr(
-            sep_dataset, "DATASET_SHA256", sep_dataset.sha256(content)
-        )
+        self.monkeypatch.setattr(sep_dataset, "DATASET_SHA256", checksum(content))
 
 
 @pytest.fixture
@@ -246,7 +240,7 @@ def test_download_is_pinned_verified_and_cached(published: Published) -> None:
 def test_checksum_mismatch_is_refused_and_not_cached(published: Published) -> None:
     published.serve(synthetic_rows(), pinned=False)
     published.pin(b"another release")
-    with pytest.raises(ValueError, match="does not match the pinned release"):
+    with pytest.raises(ValueError, match="does not match its pinned checksum"):
         sep()
     assert not published.cache.exists() or not any(published.cache.iterdir())
 
@@ -265,123 +259,6 @@ def test_cache_file_is_named_from_the_url_path() -> None:
     assert path == sep_dataset.CACHE_DIR / f"SEP_dataset-{DATASET_SHA256[:16]}.json"
 
 
-def test_failed_cache_write_leaves_no_staging_file(
-    published: Published, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def broken_replace(source: str, target: Path) -> None:
-        raise OSError("disk full")
-
-    monkeypatch.setattr(sep_dataset.os, "replace", broken_replace)
-    with pytest.raises(OSError, match="disk full"):
-        sep()
-    assert list(published.cache.iterdir()) == []
-
-
-def test_concurrent_cache_misses_both_succeed(
-    published: Published, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # Hold both loaders after they have written their staging files, so both
-    # replace into the cache only once the other has staged too.
-    barrier = threading.Barrier(2, timeout=10)
-    replace = os.replace
-
-    def synchronized_replace(source: str, target: Path) -> None:
-        barrier.wait()
-        replace(source, target)
-
-    monkeypatch.setattr(sep_dataset.os, "replace", synchronized_replace)
-    pinned = sep_dataset.DATASET_SHA256
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(
-            pool.map(
-                lambda _: sep_dataset.read_pinned(DATASET_URL, pinned),
-                range(2),
-            )
-        )
-    assert results == [published.content] * 2
-    # One cache file and no staging file left behind.
-    [cached] = published.cache.iterdir()
-    assert cached == sep_dataset.cached_path(DATASET_URL, pinned)
-    assert cached.read_bytes() == published.content
-
-
-class Response:
-    def __enter__(self) -> "Response":
-        return self
-
-    def __exit__(self, *args: object) -> None:
-        return None
-
-    def read(self) -> bytes:
-        return b"data"
-
-
-def failing_urlopen(
-    errors: list[OSError], attempts: list[str]
-) -> Callable[[str, float], Response]:
-    """``urlopen`` raising ``errors`` in turn, then answering."""
-
-    def urlopen(url: str, timeout: float) -> Response:
-        attempts.append(url)
-        if len(attempts) <= len(errors):
-            raise errors[len(attempts) - 1]
-        return Response()
-
-    return urlopen
-
-
-def http_error(code: int) -> urllib.error.HTTPError:
-    return urllib.error.HTTPError(DATASET_URL, code, "", Message(), None)
-
-
-def test_download_retries_network_errors_and_transient_statuses(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    attempts: list[str] = []
-    sleeps: list[float] = []
-    errors: list[OSError] = [
-        urllib.error.URLError("connection reset"),
-        http_error(429),
-        http_error(503),
-    ]
-    monkeypatch.setattr(
-        sep_dataset.urllib.request, "urlopen", failing_urlopen(errors, attempts)
-    )
-    monkeypatch.setattr(sep_dataset.time, "sleep", sleeps.append)
-    assert sep_dataset.download(DATASET_URL) == b"data"
-    assert (len(attempts), sleeps) == (4, [1, 2, 4])
-
-
-def test_download_gives_up_after_the_last_attempt(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    attempts: list[str] = []
-    errors: list[OSError] = [http_error(500)] * sep_dataset.DOWNLOAD_ATTEMPTS
-    monkeypatch.setattr(
-        sep_dataset.urllib.request, "urlopen", failing_urlopen(errors, attempts)
-    )
-    monkeypatch.setattr(sep_dataset.time, "sleep", lambda seconds: None)
-    with pytest.raises(urllib.error.HTTPError):
-        sep_dataset.download(DATASET_URL)
-    assert len(attempts) == sep_dataset.DOWNLOAD_ATTEMPTS
-
-
-@pytest.mark.parametrize("code", [403, 404])
-def test_download_does_not_retry_permanent_http_errors(
-    monkeypatch: pytest.MonkeyPatch, code: int
-) -> None:
-    attempts: list[str] = []
-    monkeypatch.setattr(
-        sep_dataset.urllib.request,
-        "urlopen",
-        failing_urlopen([http_error(code)], attempts),
-    )
-    monkeypatch.setattr(sep_dataset.time, "sleep", lambda seconds: None)
-    with pytest.raises(urllib.error.HTTPError):
-        sep_dataset.download(DATASET_URL)
-    assert len(attempts) == 1
-
-
 def test_local_copy_is_verified(published: Published, tmp_path: Path) -> None:
     path = tmp_path / "SEP_dataset.json"
     path.write_bytes(published.content)
@@ -390,7 +267,7 @@ def test_local_copy_is_verified(published: Published, tmp_path: Path) -> None:
     assert data.location == str(path)
     assert published.urls == []
     path.write_bytes(published.content + b"\n")
-    with pytest.raises(ValueError, match="does not match the pinned release"):
+    with pytest.raises(ValueError, match="does not match its pinned checksum"):
         sep(dataset_path=str(path))
 
 
@@ -925,8 +802,10 @@ def test_instruction_control_reads_no_probes(published: Published) -> None:
 def test_probe_checksum_mismatch_is_refused(
     published: Published, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(sep_dataset, "PROBES_SHA256", sep_dataset.sha256(b"other"))
-    with pytest.raises(ValueError, match="probes.json does not match"):
+    monkeypatch.setattr(sep_dataset, "PROBES_SHA256", checksum(b"other"))
+    with pytest.raises(
+        ValueError, match=r"SEP file https://\S+/probes\.json does not match"
+    ):
         sep_tool()
     # Only the verified dataset was cached.
     assert [path.name.split("-")[0] for path in published.cache.iterdir()] == [
@@ -942,7 +821,7 @@ def test_local_probes_are_verified(published: Published, tmp_path: Path) -> None
     assert len(sep_tool(**args).dataset) == ROWS
     assert published.urls == []
     probes_path.write_bytes(published.probes + b" ")
-    with pytest.raises(ValueError, match="does not match the pinned release"):
+    with pytest.raises(ValueError, match="does not match its pinned checksum"):
         sep_tool(**args)
 
 
