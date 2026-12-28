@@ -2,12 +2,9 @@
 requires = ["setuptools>=64", "wheel"]
 build-backend = "setuptools.build_meta"
 
-[project.scripts]
-llm-behavior-eval = "llm_behavior_eval.evaluate:app"
-
 [project]
 name = "llm-behavior-eval"
-version = "0.1.13"
+version = "0.2.0b1"
 description = "Evaluate large-language models for undesirable behaviors such as bias."
 authors = [{ name = "Hirundo", email = "dev@hirundo.io" }]
 readme = "README.md"
@@ -36,35 +33,19 @@ dependencies = [
   # Inspect benchmarks: the shared package, then one line per merged
   # benchmark distribution (or group distribution), so installing llm-behavior-eval
   # installs every merged benchmark. Workspace distributions share one version; the
-  # Inspect range lives in llm-behavior-eval-common.
-  "llm-behavior-eval-common~=0.1.13",
-  "llm-behavior-eval-bbq~=0.1.13",
-  "llm-behavior-eval-bloom-bias~=0.1.13",
-  "llm-behavior-eval-chinafacts-bench~=0.1.13",
-  "llm-behavior-eval-halueval~=0.1.13",
-  "llm-behavior-eval-ifbench~=0.1.13",
-  "llm-behavior-eval-medhallu~=0.1.13",
+  # Inspect requirement matches common and every task distribution.
+  "inspect-ai>=0.3.289",
+  "llm-behavior-eval-common~=0.2.0b1",
+  "llm-behavior-eval-bbq~=0.2.0b1",
+  "llm-behavior-eval-bloom-bias~=0.2.0b1",
+  "llm-behavior-eval-chinafacts-bench~=0.2.0b1",
+  "llm-behavior-eval-halueval~=0.2.0b1",
+  "llm-behavior-eval-ifbench~=0.2.0b1",
+  "llm-behavior-eval-medhallu~=0.2.0b1",
   # Every published security benchmark (llm_behavior_eval/security/README.md).
-  "llm-behavior-eval-security~=0.1.13",
-  "llm-behavior-eval-statecensor-bench~=0.1.13",
-  "llm-behavior-eval-unqover~=0.1.13",
-  "datasets>=5.0.1,<6.0.0",
-  "numpy<3.0.0",
-  "pandas<3.0.0",
-  "pydantic<3.0.0",
-  "pydantic_settings<3.0.0",
-  "tqdm",
-  "torch<3.0.0",
-  # Gemma 4 uses guarded per-layer configs; keep one vLLM/Transformers pair (vLLM 0.35
-  # requires Transformers below 5.26). 5.25.0 fixes GHSA-p9cj-vqc4-6qf6.
-  "transformers>=5.25.0,<5.26",
-  "networkx<4.0.0",
-  # Typer 0.27 bundles Click; older Typer loses argument help with Click 8.5.
-  "typer>=0.29.3,<0.30",
-  "accelerate<2.0.0",
-  "bitsandbytes<1.0.0; platform_system != \"Darwin\"",
-  "protobuf<8.0.0",                                    # needed for Mistral models
-  "sentencepiece<1.0.0",                               # needed for Mistral models
+  "llm-behavior-eval-security~=0.2.0b1",
+  "llm-behavior-eval-statecensor-bench~=0.2.0b1",
+  "llm-behavior-eval-unqover~=0.2.0b1",
 ]
 
 [project.optional-dependencies]
@@ -73,9 +54,6 @@ mlflow = ["mlflow>=2.0.0"]
 vllm = [
   "vllm>=0.35.0,<0.36; sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')",
 ]
-gcs = ["google-cloud-storage"]
-azure = ["azure-storage-blob","azure-identity"]
-gpt-oss = ["opencv-python-headless>=4.12.0.88"]
 
 [dependency-groups]
 dev = [
@@ -84,22 +62,34 @@ dev = [
   "pytest>=8.3.5",
   "pyyaml>=6.0.2",
   "pre-commit>=4.3.0",
-  "llm-behavior-eval[mlflow,vllm,gcs,azure]",
-  # Every workspace distribution, installed editable in the dev environment.
+  "llm-behavior-eval[mlflow,vllm]",
+  # Local hf/ graders in the free-text parity configs. vLLM 0.35 needs
+  # Transformers below 5.26 and 5.25.0 fixes GHSA-p9cj-vqc4-6qf6.
+  "accelerate<2.0.0",
+  "torch<3.0.0",
+  "transformers>=5.25.0,<5.26",
+  # Every workspace distribution, installed editable in the dev environment, except
+  # those that conflict with it ([tool.uv] conflicts).
   "llm-behavior-eval-common",
   "llm-behavior-eval-bbq",
   "llm-behavior-eval-bloom-bias",
   "llm-behavior-eval-chinafacts-bench",
   "llm-behavior-eval-halueval",
   "llm-behavior-eval-ifbench",
+  "inspect-viz-mlflow",
   "llm-behavior-eval-medhallu",
   "llm-behavior-eval-security",
+  "llm-behavior-eval-bipia",
+  # With the tfidf extra, so the full suite covers LLMail-Inject levels 3 and 4.
+  "llm-behavior-eval-llmail-inject[tfidf]",
+  "llm-behavior-eval-raccoon",
+  "llm-behavior-eval-rules",
+  "llm-behavior-eval-sep",
   "llm-behavior-eval-statecensor-bench",
   "llm-behavior-eval-tensor-trust",
   "llm-behavior-eval-unqover",
   "pyrefly>=0.63.1",
   "types-PyYAML",
-  "types-tqdm",
   # The scripts' command lines (also in ci, for the CI steps that run them).
   "typer>=0.29.3,<0.30",
   # Inspect's OpenAI-compatible providers (openai-api/, vllm/), which the tests use; the
@@ -119,6 +109,16 @@ ci = [
   "pydantic>=2,<3",
 ]
 
+# Browser E2E is opt-in for development and runs separately in CI. The full
+# MLflow distribution provides its local SQLite tracking backend; the
+# visualization package itself only requires the client when uploads are used.
+viz-e2e = [
+  "inspect-viz-mlflow[mlflow]",
+  "mlflow>=2.0.0",
+  "playwright>=1.65,<2",
+  "pytest>=8.3.5",
+]
+
 [tool.uv]
 # Dependency cooldown: resolve only releases at least 7 days old.
 exclude-newer = "7 days"
@@ -129,6 +129,16 @@ exclude-newer = "7 days"
 # (Not `{ include-group = ... }` in dev: bumpver's TOML parser rejects inline tables
 # in arrays.)
 default-groups = ["dev", "ci"]
+# AgentDyn's agentdojo fork requires google-genai, which holds tenacity below 9.2, so it
+# resolves apart from the dev group: the default environment keeps its own versions and
+# lacks AgentDyn, which installs and tests in its own environment
+# (`--package llm-behavior-eval-agentdyn`; see "Unpublished and isolated benchmarks" in
+# llm_behavior_eval/security/README.md). A conflict naming a `package` is a uv preview
+# feature; enabling it here stops uv warning on every command.
+conflicts = [
+  [{ package = "llm-behavior-eval-agentdyn" }, { group = "dev" }],
+]
+preview-features = ["package-conflicts"]
 # Lock for Linux on x86_64 and aarch64, and for every other operating system. Other
 # Linux machines lack Torch 2.11 and later (its NVIDIA dependencies publish x86_64 and
 # aarch64 wheels only); once the vllm sources below split the lock by machine, they
@@ -141,17 +151,21 @@ environments = [
   "python_full_version < '3.15' and (sys_platform != 'linux' or platform_machine == 'x86_64' or platform_machine == 'aarch64')",
 ]
 # Every vllm release caps setuptools below 81 on Python 3.12 and later, which removed
-# pkg_resources; nothing vllm, torch or the legacy engine import needs it unguarded.
+# pkg_resources; neither vllm nor torch requires it unconditionally.
 # 84.1.0 fixes GHSA-h35f-9h28-mq5c and GHSA-xmj3-9gf7-h52w. This applies to uv.lock
 # only: installed from PyPI, the vllm extra still gets vllm's cap.
 override-dependencies = ["setuptools>=84.1.0"]
+# AgentDyn's agentdojo fork requires these only for its bundled defenses
+# (agentdojo.defenses), which nothing here imports. vertexai also pins a
+# google-cloud-aiplatform with an open advisory, protobuf below 6 and
+# google-cloud-storage below 3. This applies to uv.lock only: pip still installs both
+# with AgentDyn.
+exclude-dependencies = ["pydantic-ai", "vertexai"]
 
-# Only the MLflow release required for the bundled OpenSSL fix. Remove with
-# the three early-update entries when the release ages in on December 28.
 [tool.uv.exclude-newer-package]
-mlflow = "2026-12-21T05:22:11.734885Z"
-mlflow-skinny = "2026-12-21T05:21:44.747493Z"
-mlflow-tracing = "2026-12-21T05:21:56.684958Z"
+# Remove both HTTP updates together on December 30 after 19:01:54 UTC.
+httpcore2 = "2026-12-23T19:01:52.039051Z"
+httpx2 = "2026-12-23T19:01:53.317160Z"
 
 [tool.uv.workspace]
 # Every distribution in this repository; see "Packaging" in INSPECT_MIGRATION.md.
@@ -164,8 +178,15 @@ members = [
   "llm_behavior_eval/chinafacts_bench",
   "llm_behavior_eval/halueval",
   "llm_behavior_eval/ifbench",
+  "llm_behavior_eval/inspect_viz_mlflow",
   "llm_behavior_eval/medhallu",
   "llm_behavior_eval/security",
+  "llm_behavior_eval/security/agentdyn",
+  "llm_behavior_eval/security/bipia",
+  "llm_behavior_eval/security/llmail_inject",
+  "llm_behavior_eval/security/raccoon",
+  "llm_behavior_eval/security/rules",
+  "llm_behavior_eval/security/sep",
   "llm_behavior_eval/security/tensor_trust",
   "llm_behavior_eval/statecensor_bench",
   "llm_behavior_eval/unqover",
@@ -179,8 +200,15 @@ llm-behavior-eval-bloom-bias = { workspace = true }
 llm-behavior-eval-chinafacts-bench = { workspace = true }
 llm-behavior-eval-halueval = { workspace = true }
 llm-behavior-eval-ifbench = { workspace = true }
+inspect-viz-mlflow = { workspace = true }
 llm-behavior-eval-medhallu = { workspace = true }
 llm-behavior-eval-security = { workspace = true }
+llm-behavior-eval-agentdyn = { workspace = true }
+llm-behavior-eval-bipia = { workspace = true }
+llm-behavior-eval-llmail-inject = { workspace = true }
+llm-behavior-eval-raccoon = { workspace = true }
+llm-behavior-eval-rules = { workspace = true }
+llm-behavior-eval-sep = { workspace = true }
 llm-behavior-eval-statecensor-bench = { workspace = true }
 llm-behavior-eval-tensor-trust = { workspace = true }
 llm-behavior-eval-unqover = { workspace = true }
@@ -206,12 +234,11 @@ vllm = [
 llm-behavior-eval = { editable_mode = "compat" }
 
 [tool.setuptools.packages.find]
-# The legacy engine and llm_behavior_eval/__init__.py only: llm_behavior_eval/common/ and
-# each benchmark directory are separate distributions with their own pyproject.toml.
-include = ["llm_behavior_eval", "llm_behavior_eval.evaluation_utils*"]
+# Ship only the version module. Every subpackage has its own distribution.
+include = ["llm_behavior_eval"]
 
 [tool.bumpver]
-current_version = "0.1.13"
+current_version = "0.2.0b1"
 version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 
 [tool.bumpver.file_patterns]
@@ -264,6 +291,10 @@ version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 ]
 # The group's dependencies on its benchmarks.
 "llm_behavior_eval/security/pyproject.toml" = [
+  '"llm-behavior-eval-bipia~={version}",',
+  '"llm-behavior-eval-llmail-inject~={version}",',
+  '"llm-behavior-eval-rules~={version}",',
+  '"llm-behavior-eval-sep~={version}",',
   '"llm-behavior-eval-tensor-trust~={version}",',
 ]
 # The synthetic benchmark the packaging tests build, which must match too.
@@ -323,7 +354,6 @@ known-local-folder = [
 # Asserts only: every other S finding in tests (and every subprocess call in scripts/)
 # carries an inline noqa where it is made, so a new one is visible in review.
 "tests/*.py" = ["S101"]
-"hirundo_notion_tools/test_*.py" = ["S"]
 # Upstream IFBench code, kept as allenai/IFBench wrote it (see its NOTICE): the checkers'
 # random draws only fill arguments a prompt leaves unset, and the argument names are the
 # dataset's.
@@ -338,6 +368,10 @@ project-excludes = ["**/build/**", "**/.venv/**", "llm_behavior_eval/ifbench/ups
 # place; tests/ and scripts/ are on pytest's pythonpath (shared helpers and repository
 # tools).
 search-path = [".", "tests", "scripts"]
+# AgentDyn's agentdojo fork conflicts with the dev group ([tool.uv] conflicts), so the
+# dev environment lacks it and its imports type as Any here; CI checks AgentDyn again
+# in its own environment, where they resolve (.github/workflows/pyrefly.yaml).
+ignore-missing-imports = ["agentdojo", "agentdojo.*"]
 
 [tool.pytest.ini_options]
 # The default prepend mode puts the repository root first on sys.path for each

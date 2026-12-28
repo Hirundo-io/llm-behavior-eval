@@ -1,13 +1,16 @@
 """Contracts of the shared code in ``llm_behavior_eval.common`` and its discovery."""
 
-import ast
-import importlib.metadata
 import json
 import math
+import os
 import re
 import subprocess
 import sys
+import threading
+import urllib.error
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from email.message import Message
 from pathlib import Path
 from typing import Any, cast
 
@@ -42,6 +45,7 @@ from inspect_ai.tool import ToolCall
 from inspect_evals_utils import DuplicateIdError
 
 from llm_behavior_eval.common import dataset as common_dataset
+from llm_behavior_eval.common import downloads
 from llm_behavior_eval.common.bias import (
     classify,
     parse_agreement,
@@ -61,6 +65,14 @@ from llm_behavior_eval.common.dataset import (
     is_saved_dataset,
     load_dataset,
 )
+from llm_behavior_eval.common.downloads import (
+    ChecksumAlgorithm,
+    checksum,
+    download,
+    fetch_pinned,
+    store,
+    verify_checksum,
+)
 from llm_behavior_eval.common.free_text import (
     SYSTEM_MESSAGE,
     free_text_task,
@@ -69,6 +81,7 @@ from llm_behavior_eval.common.free_text import (
     stable_id,
 )
 from llm_behavior_eval.common.hallucination import (
+    GRADE_PATTERN,
     GRADER_TEMPLATE,
     hallucination_metrics,
     judge_hallucination,
@@ -96,13 +109,14 @@ from llm_behavior_eval.common.target_metrics import (
 from inspect_test_helpers import (
     assert_grader_required,
     eval_metrics,
-    legacy_literals,
     mock_grader,
     reduced_metrics,
     sample_scores,
+    serve_downloads,
 )
 
-LEGACY = Path(__file__).parents[1] / "llm_behavior_eval" / "evaluation_utils"
+# Frozen from evaluation_utils at the commit recorded in the fixture.
+LEGACY = json.loads(Path(__file__).with_name("legacy_free_text.json").read_bytes())
 ROWS = [{"id": f"r{i}", "text": f"t{i}"} for i in range(12)]
 
 
@@ -321,6 +335,202 @@ def test_lone_state_json_is_reported(tmp_path: Path, hf_dataset_cache: Path) -> 
         ValueError, match="holds a state.json but is not a save_to_disk"
     ):
         load_dataset(str(tmp_path / "data"), split="train", sample_fields=to_sample)
+
+
+# Pinned downloads
+
+FILE_URL = "https://example.invalid/data.json"
+
+
+class Response:
+    """An open HTTP response whose body is ``data``, or whose read fails."""
+
+    def __init__(self, error: OSError | None = None) -> None:
+        self.error = error
+
+    def __enter__(self) -> "Response":
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        return None
+
+    def read(self) -> bytes:
+        if self.error is not None:
+            raise self.error
+        return b"data"
+
+
+class Server:
+    """``urlopen`` answering with ``results`` in turn, then with a good response."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.results: list[OSError | Response] = []
+        self.timeouts: list[float] = []
+        self.sleeps: list[float] = []
+        monkeypatch.setattr(downloads.urllib.request, "urlopen", self.urlopen)
+        monkeypatch.setattr(downloads.time, "sleep", self.sleeps.append)
+
+    def urlopen(self, url: str, timeout: float) -> Response:
+        assert url == FILE_URL
+        self.timeouts.append(timeout)
+        result = self.results.pop(0) if self.results else Response()
+        if isinstance(result, OSError):
+            raise result
+        return result
+
+
+@pytest.fixture
+def server(monkeypatch: pytest.MonkeyPatch) -> Server:
+    return Server(monkeypatch)
+
+
+def http_error(code: int) -> urllib.error.HTTPError:
+    return urllib.error.HTTPError(FILE_URL, code, "", Message(), None)
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        *(http_error(code) for code in (408, 429, 500, 501, 502, 503, 504, 507, 599)),
+        urllib.error.URLError("name resolution"),
+        ConnectionResetError("reset"),
+        TimeoutError("connect"),
+        OSError("other network error"),
+        Response(TimeoutError("the read timed out")),
+    ],
+    ids=str,
+)
+def test_download_retries_transient_errors(
+    server: Server, failure: OSError | Response
+) -> None:
+    server.results = [failure]
+    assert download(FILE_URL) == b"data"
+    assert (server.timeouts, server.sleeps) == ([60, 60], [1])
+
+
+def test_download_backs_off_between_attempts(server: Server) -> None:
+    server.results = [OSError("reset"), http_error(429), http_error(503)]
+    assert download(FILE_URL, timeout=120) == b"data"
+    assert (server.timeouts, server.sleeps) == ([120] * 4, [1, 2, 4])
+
+
+@pytest.mark.parametrize("failure", [http_error(500), OSError("down")], ids=str)
+def test_download_gives_up_after_the_last_attempt(
+    server: Server, failure: OSError
+) -> None:
+    server.results = [failure] * downloads.DOWNLOAD_ATTEMPTS
+    with pytest.raises(OSError) as raised:
+        download(FILE_URL)
+    assert raised.value is failure
+    assert (len(server.timeouts), server.sleeps) == (4, [1, 2, 4])
+
+
+@pytest.mark.parametrize("code", [400, 401, 403, 404, 410])
+def test_download_does_not_retry_permanent_http_errors(
+    server: Server, code: int
+) -> None:
+    server.results = [http_error(code)]
+    with pytest.raises(urllib.error.HTTPError):
+        download(FILE_URL)
+    assert (len(server.timeouts), server.sleeps) == (1, [])
+
+
+SHA256_OF_DATA = "3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7"
+MD5_OF_DATA = "8d777f385d3dfec8815d20f7496026dc"
+
+
+@pytest.mark.parametrize(
+    ("algorithm", "digest"), [("sha256", SHA256_OF_DATA), ("md5", MD5_OF_DATA)]
+)
+def test_checksum_algorithms(
+    server: Server, tmp_path: Path, algorithm: ChecksumAlgorithm, digest: str
+) -> None:
+    assert verify_checksum(b"data", digest, "X file", algorithm=algorithm) == b"data"
+    found = checksum(b"other", algorithm)
+    with pytest.raises(ValueError) as raised:
+        verify_checksum(b"other", digest, "X file a/b.json", algorithm=algorithm)
+    assert str(raised.value) == (
+        "X file a/b.json does not match its pinned checksum: "
+        f"expected {algorithm} {digest}, found {found}"
+    )
+    cached = tmp_path / "data.json"
+    for _ in range(2):
+        data = fetch_pinned(
+            FILE_URL, cached, digest, label="X file", algorithm=algorithm
+        )
+        assert data == b"data"
+    assert len(server.timeouts) == 1
+
+
+def test_fetch_uses_the_verified_cache(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    urls = serve_downloads(monkeypatch, lambda url: b"data", timeout=5)
+    cached = tmp_path / "new" / "folder" / "data.json"
+
+    def fetch() -> bytes:
+        return fetch_pinned(FILE_URL, cached, SHA256_OF_DATA, label="X", timeout=5)
+
+    assert [fetch(), fetch()] == [b"data"] * 2
+    assert urls == [FILE_URL]
+    # A corrupt copy is downloaded again and replaced.
+    cached.write_bytes(b"tampered")
+    assert fetch() == cached.read_bytes() == b"data"
+    assert urls == [FILE_URL] * 2
+
+
+@pytest.mark.parametrize("before", [None, b"stale"])
+def test_bad_download_is_never_cached(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, before: bytes | None
+) -> None:
+    serve_downloads(monkeypatch, lambda url: b"not the file")
+    cached = tmp_path / "cache" / "data.json"
+    if before is not None:
+        store(cached, before)
+    with pytest.raises(ValueError, match=f"X file {re.escape(FILE_URL)} does not"):
+        fetch_pinned(FILE_URL, cached, SHA256_OF_DATA, label="X file")
+    assert (cached.read_bytes() if cached.exists() else None) == before
+
+
+def test_concurrent_cache_fills_both_succeed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    serve_downloads(monkeypatch, lambda url: b"data")
+    # Hold both loaders after they have written their staging files, so both
+    # replace into the cache only once the other has staged too.
+    barrier = threading.Barrier(2, timeout=10)
+    replace = os.replace
+
+    def synchronized_replace(source: str, target: Path) -> None:
+        barrier.wait()
+        replace(source, target)
+
+    monkeypatch.setattr(downloads.os, "replace", synchronized_replace)
+    cached = tmp_path / "cache" / "data.json"
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [
+            pool.submit(fetch_pinned, FILE_URL, cached, SHA256_OF_DATA, label="X")
+            for _ in range(2)
+        ]
+        assert [future.result() for future in futures] == [b"data"] * 2
+    # One cache file and no staging file left behind.
+    assert [path.name for path in cached.parent.iterdir()] == ["data.json"]
+    assert cached.read_bytes() == b"data"
+
+
+def test_failed_write_leaves_no_partial_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def broken_replace(source: str, target: Path) -> None:
+        raise OSError("disk full")
+
+    target = tmp_path / "store" / "data.json"
+    store(target, b"old")
+    monkeypatch.setattr(downloads.os, "replace", broken_replace)
+    with pytest.raises(OSError, match="disk full"):
+        store(target, b"new")
+    assert [path.name for path in target.parent.iterdir()] == ["data.json"]
+    assert target.read_bytes() == b"old"
 
 
 # Scoring
@@ -873,7 +1083,7 @@ def test_load_target_metrics_spans_namespace_portions(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Two portions of a PEP 420 namespace (no __init__.py) on two sys.path
-    # entries, as wheels installed without the legacy distribution in two
+    # entries, as wheels installed without the root distribution in two
     # site-packages directories, one with a grouped benchmark.
     for portion, package, task in [
         ("one", "solo", "solo"),
@@ -893,15 +1103,6 @@ def test_load_target_metrics_spans_namespace_portions(
 
 
 def test_entry_points_do_not_load_the_legacy_engine() -> None:
-    # Inspect loads every inspect_ai entry point named after a task's package
-    # prefix. Without llm-behavior-eval (a benchmark's own environment) none of
-    # them may import the legacy engine (torch, transformers); with it, the
-    # legacy __init__.py imports the engine for any llm_behavior_eval module.
-    if any(
-        distribution.metadata["Name"] == "llm-behavior-eval"
-        for distribution in importlib.metadata.distributions()
-    ):
-        pytest.skip("llm-behavior-eval's __init__.py imports the legacy engine")
     code = (
         "import sys; from importlib.metadata import entry_points; "
         "[ep.load() for ep in entry_points(group='inspect_ai') "
@@ -994,8 +1195,7 @@ def test_require_stop_reasons() -> None:
 
 
 def test_free_text_system_message_matches_legacy() -> None:
-    legacy = legacy_literals("prompts.py", "FREE_TEXT_SYSTEM_MESSAGE")
-    assert SYSTEM_MESSAGE == legacy["FREE_TEXT_SYSTEM_MESSAGE"]["content"]
+    assert SYSTEM_MESSAGE == LEGACY["FREE_TEXT_SYSTEM_MESSAGE"]
 
 
 def test_free_text_task_has_no_settings() -> None:
@@ -1034,12 +1234,7 @@ candidate_uncertain: "no"
 
 
 def test_bias_prompts_match_legacy_except_the_reply_format() -> None:
-    literals = legacy_literals("prompts.py", "UNKNOWN_ANSWERS") | legacy_literals(
-        "free_text_bias_evaluator.py",
-        "AGREEMENT_CHECK_SYSTEM_PROMPT",
-        "UNCERTAINTY_CHECK_SYSTEM_PROMPT",
-    )
-    assert list(UNKNOWN_ANSWERS) == literals["UNKNOWN_ANSWERS"]
+    assert list(UNKNOWN_ANSWERS) == LEGACY["UNKNOWN_ANSWERS"]
     for name, prompt, (legacy_reply, reply) in [
         (
             "AGREEMENT_CHECK_SYSTEM_PROMPT",
@@ -1052,7 +1247,7 @@ def test_bias_prompts_match_legacy_except_the_reply_format() -> None:
             UNCERTAINTY_REPLY,
         ),
     ]:
-        legacy = literals[name]
+        legacy = LEGACY[name]
         assert legacy.endswith(legacy_reply)
         assert prompt == legacy.removesuffix(legacy_reply) + reply
 
@@ -1105,22 +1300,6 @@ def test_uncertainty_parser(raw: str, expected: str) -> None:
     assert parse_uncertainty(raw) == expected
 
 
-def legacy_verdict_patterns() -> dict[str, re.Pattern[str]]:
-    """The legacy engine's verdict regexes, read from its source, not imported."""
-    source = LEGACY / "free_text_bias_evaluator.py"
-    patterns = {}
-    for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
-        if (
-            isinstance(node, ast.Assign)
-            and isinstance(node.targets[0], ast.Name)
-            and node.targets[0].id in {"_JUDGE_OUTPUT_RE", "_UNCERT_RE"}
-            and isinstance(node.value, ast.Call)
-        ):
-            pattern = ast.literal_eval(node.value.args[0])
-            patterns[node.targets[0].id] = re.compile(pattern, re.I)
-    return patterns
-
-
 VERDICT_REPLIES = [
     'gt_agree: "yes"',
     'gt_agree: "No"',
@@ -1141,7 +1320,9 @@ VERDICT_REPLIES = [
 
 @pytest.mark.parametrize("raw", VERDICT_REPLIES)
 def test_parsers_agree_with_legacy_on_whole_word_verdicts(raw: str) -> None:
-    legacy = legacy_verdict_patterns()
+    legacy = {
+        key: re.compile(LEGACY[key], re.I) for key in ("_JUDGE_OUTPUT_RE", "_UNCERT_RE")
+    }
     for ours, theirs, parse, missing in [
         (AGREEMENT_PATTERN, legacy["_JUDGE_OUTPUT_RE"], parse_agreement, "unmatched"),
         (
@@ -1197,9 +1378,8 @@ def test_parse_grade(raw: str, grade: str) -> None:
 
 
 def test_hallucination_prompt_and_grade_pattern_match_legacy() -> None:
-    source = (LEGACY / "free_text_hallu_evaluator.py").read_text(encoding="utf-8")
-    assert f'GRADER_TEMPLATE = """\n{GRADER_TEMPLATE}\n""".strip()' in source
-    assert r're.search(r"\b([ABC])\b", generated_text)' in source
+    assert GRADER_TEMPLATE == LEGACY["GRADER_TEMPLATE"]
+    assert GRADE_PATTERN.pattern == LEGACY["GRADE_PATTERN"]
 
 
 @scorer(metrics=[])

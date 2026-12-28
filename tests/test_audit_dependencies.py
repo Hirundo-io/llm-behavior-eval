@@ -4,6 +4,9 @@ import datetime
 import json
 import re
 import tomllib
+import urllib.error
+from dataclasses import replace
+from email.message import Message
 
 import pytest
 
@@ -275,45 +278,115 @@ def test_the_repository_early_updates_are_consistent() -> None:
     assert problems == []
 
 
-def test_openssl_update_requires_the_reviewed_chain() -> None:
+@pytest.mark.parametrize(
+    ("version", "affected"),
+    [
+        ("4.0.0", True),
+        ("4.0.3", True),
+        ("4.0.4", False),
+        ("4.1.0", True),
+        ("4.1.1", False),
+        ("4.0.30", False),
+    ],
+)
+def test_loaded_openssl(
+    monkeypatch: pytest.MonkeyPatch, version: str, affected: bool
+) -> None:
+    openssl = f"OpenSSL {version} 1 Dec 2026"
+    monkeypatch.setattr(audit.backend, "openssl_version_text", lambda: openssl)
+    problems = audit.check_openssl()
+    if affected:
+        assert problems == [
+            f"cryptography loads {openssl}, affected by {audit.OPENSSL_ADVISORY}"
+        ]
+    else:
+        assert problems == []
+
+
+def test_http_update_needs_the_exact_pair_and_both_published_fixes() -> None:
     entries = [
         e
-        for e in audit.parse_early_updates(audit.BASELINE.read_text(encoding="utf-8"))
-        if e.advisory == audit.OPENSSL_ADVISORY
+        for e in audit.parse_early_updates(audit.BASELINE.read_text())
+        if e.advisory == audit.HTTP_ADVISORIES[0]
     ]
-    lock = audit.LOCK.read_text(encoding="utf-8")
+    lock = audit.LOCK.read_text()
     packages = tomllib.loads(lock)["package"]
-    runtime = ("51.0.1", "OpenSSL 4.1.1")
-    versions = ["openssl-4.0.3", "openssl-4.1.0"]
+    seen = []
+    status = 404
+    affected = False
 
-    def osv(path: str) -> dict:
+    def osv(path: str, payload: dict | None = None) -> dict:
+        if path == "query":
+            return {"vulns": [{"id": "other"}]} if affected else {}
+        if status == 200:
+            return {"id": path.split("/")[-1], "affected": []}
+        raise urllib.error.HTTPError(
+            f"{audit.OSV}/{path}", status, "OSV", Message(), None
+        )
+
+    def github(ghsa: str) -> dict:
+        seen.append(ghsa)
         return {
-            "id": path.removeprefix("vulns/"),
-            "references": [{"url": audit.OPENSSL_ADVISORY}],
-            "affected": [
+            "ghsa_id": ghsa,
+            "html_url": f"https://github.com/pydantic/httpx2/security/advisories/{ghsa}",
+            "state": "published",
+            "published_at": "2026-12-24T15:32:02Z",
+            "withdrawn_at": None,
+            "vulnerabilities": [
                 {
-                    "versions": versions,
-                    "ranges": [{"repo": "https://github.com/openssl/openssl"}],
+                    "package": {"ecosystem": "pip", "name": "httpx2"},
+                    "vulnerable_version_range": "<= 2.18.1",
+                    "patched_versions": "2.18.2",
                 }
             ],
         }
 
-    assert audit.check_openssl_update(entries, packages, runtime, osv) == []
-    unrelated = audit.parse_early_updates(early(advisory=audit.OPENSSL_ADVISORY))
-    assert audit.check_openssl_update(entries + unrelated, packages, runtime, osv)
-    assert audit.check_openssl_update(
-        entries, packages, ("51.0.1", "OpenSSL 4.0.3"), osv
-    )
-    assert audit.check_openssl_update(entries, packages, runtime, lambda path: {})
-    versions.append("openssl-4.1.1")
-    assert audit.check_openssl_update(entries, packages, runtime, osv)
-    versions.pop()
-    mlflow = next(p for p in packages if p["name"] == "mlflow")
-    mlflow["version"] = "3.18.0"
-    assert audit.check_openssl_update(entries, packages, runtime, osv)
-    mlflow["version"] = "3.19.0"
-    mlflow["wheels"][0]["hash"] = "sha256:unreviewed"
-    assert audit.check_openssl_update(entries, packages, runtime, osv)
+    assert audit.check_http_update(entries, packages, osv, github) == []
+    assert seen == ["GHSA-wwwj-544w-g5v6", "GHSA-h5wf-h55x-73m2"]
+    for bad in (
+        {"withdrawn_at": "2026-12-25"},
+        {"ghsa_id": "other"},
+        {"vulnerabilities": []},
+    ):
+
+        def invalid(ghsa: str, changes: dict = bad) -> dict:
+            return github(ghsa) | changes
+
+        assert audit.check_http_update(entries, packages, osv, invalid)
+
+    def wrong_fix(ghsa: str) -> dict:
+        record = github(ghsa)
+        record["vulnerabilities"][0]["patched_versions"] = "2.18.3"
+        return record
+
+    assert audit.check_http_update(entries, packages, osv, wrong_fix)
+    seen.clear()
+    status = 200
+    assert audit.check_http_update(entries, packages, osv, github)
+    status = 503
+    with pytest.raises(urllib.error.HTTPError):
+        audit.check_http_update(entries, packages, osv, github)
+    status = 404
+    affected = True
+    assert audit.check_http_update(entries, packages, osv, github)
+    affected = False
+    for wrong in (
+        replace(entries[0], package="other"),
+        replace(entries[0], cutoff=NOW),
+    ):
+        assert audit.check_http_update([wrong, entries[1]], packages, osv, github)
+    assert audit.check_http_update(entries[:1], packages, osv, github)
+    for name in ("httpcore2", "httpx2"):
+        p = next(p for p in packages if p["name"] == name)
+        for change in (
+            {"version": "2.18.1"},
+            {"wheels": [{"hash": "untrusted"}]},
+            {"sdist": {}},
+            {"source": {}},
+        ):
+            altered = [x | change if x is p else x for x in packages]
+            assert audit.check_http_update(entries, altered, osv, github)
+    assert not seen
     [expired] = audit.check_early_updates(
         entries,
         {e.package: e.cutoff.isoformat() for e in entries},
@@ -321,4 +394,4 @@ def test_openssl_update_requires_the_reviewed_chain() -> None:
         WEEK,
         min(e.cutoff for e in entries) + WEEK,
     )
-    assert "now admits" in expired and "mlflow-skinny" in expired
+    assert "now admits" in expired and "httpcore2" in expired

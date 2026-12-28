@@ -26,7 +26,12 @@ from llm_behavior_eval.ifbench.upstream.instructions_registry import (
     INSTRUCTION_DICT,
 )
 
-from inspect_test_helpers import eval_metrics, reduced_metrics, sample_scores
+from inspect_test_helpers import (
+    eval_metrics,
+    reduced_metrics,
+    sample_scores,
+    serve_downloads,
+)
 
 if TYPE_CHECKING:
     from inspect_ai.scorer._metric import MetricProtocol
@@ -74,19 +79,13 @@ def pinned(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, list[st
     Returns the URLs downloaded, under ``"urls"``.
     """
     data = jsonl(ROWS)
-    downloads: list[str] = []
     monkeypatch.setattr(sources, "CACHE_DIR", tmp_path / "cache")
     monkeypatch.setattr(sources, "NLTK_DATA_DIR", tmp_path / "nltk_data")
     monkeypatch.setattr(sources, "DATA_DIGEST", digest(data))
     monkeypatch.setattr(sources, "DATA_ROWS", len(ROWS))
     monkeypatch.setattr(sources, "NLTK_PACKAGES", {})
 
-    def download(url: str) -> bytes:
-        downloads.append(url)
-        return data
-
-    monkeypatch.setattr(sources, "download", download)
-    return {"urls": downloads}
+    return {"urls": serve_downloads(monkeypatch, lambda url: data)}
 
 
 # Sources
@@ -107,7 +106,12 @@ def test_pinned_file_is_downloaded_once_and_verified(
 
 def test_corrupt_cache_is_downloaded_again(pinned: dict[str, list[str]]) -> None:
     ifbench_dataset.dataset()
-    [cached] = sources.CACHE_DIR.rglob("IFBench_test.jsonl")
+    cached = (
+        sources.CACHE_DIR
+        / "data"
+        / sources.REPOSITORY_COMMIT
+        / "data/IFBench_test.jsonl"
+    )
     cached.write_bytes(b"tampered")
     ifbench_dataset.dataset()
     assert len(pinned["urls"]) == 2
@@ -118,7 +122,11 @@ def test_download_that_does_not_match_fails(
     pinned: dict[str, list[str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(sources, "DATA_DIGEST", "0" * 64)
-    with pytest.raises(ValueError, match="does not match the pinned revision"):
+    with pytest.raises(
+        ValueError,
+        match=r"IFBench source https://\S+/IFBench_test\.jsonl does not match its "
+        r"pinned checksum: expected sha256 0{64}, found \w{64}",
+    ):
         ifbench_dataset.dataset()
 
 
@@ -128,7 +136,7 @@ def test_local_copy_is_verified(pinned: dict[str, list[str]], tmp_path: Path) ->
     assert len(ifbench_dataset.dataset(str(local))) == 2
     assert pinned["urls"] == []
     local.write_bytes(jsonl(ROWS[:1]))
-    with pytest.raises(ValueError, match="does not match the pinned revision"):
+    with pytest.raises(ValueError, match="does not match its pinned checksum"):
         ifbench_dataset.dataset(str(local))
     with pytest.raises(ValueError, match="not a file"):
         ifbench_dataset.dataset(str(tmp_path / "missing.jsonl"))
@@ -138,14 +146,8 @@ def test_nltk_packages_are_unpacked_once(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     archive = zipped({"stopwords/english": b"the\na\n"})
-    downloads: list[str] = []
-
-    def download(url: str) -> bytes:
-        downloads.append(url)
-        return archive
-
     monkeypatch.setattr(sources, "CACHE_DIR", tmp_path / "cache")
-    monkeypatch.setattr(sources, "download", download)
+    downloads = serve_downloads(monkeypatch, lambda url: archive)
     monkeypatch.setattr(
         sources, "NLTK_PACKAGES", {"corpora/stopwords": digest(archive)}
     )
@@ -163,6 +165,8 @@ def test_nltk_packages_are_unpacked_once(
     sources.ensure_nltk_data(root)
     assert (root / "corpora/stopwords/english").read_bytes() == b"the\na\n"
     assert len(downloads) == 1  # the verified zip comes from the cache
+    zipped_package = tmp_path / "cache/nltk_zips/corpora/stopwords.zip"
+    assert zipped_package.read_bytes() == archive
     # No staging folder is left behind.
     assert {p.name for p in (root / "corpora").iterdir()} == {
         "stopwords",
@@ -177,7 +181,7 @@ def test_concurrent_runs_install_each_package_once(
     # so no run replaces a package another run has installed and may be reading.
     archive = zipped({"stopwords/english": b"the\n"})
     monkeypatch.setattr(sources, "CACHE_DIR", tmp_path / "cache")
-    monkeypatch.setattr(sources, "download", lambda url: archive)
+    serve_downloads(monkeypatch, lambda url: archive)
     monkeypatch.setattr(
         sources, "NLTK_PACKAGES", {"corpora/stopwords": digest(archive)}
     )
@@ -234,7 +238,7 @@ def test_bad_nltk_package_is_refused(
 ) -> None:
     archive = zipped(files)
     monkeypatch.setattr(sources, "CACHE_DIR", tmp_path / "cache")
-    monkeypatch.setattr(sources, "download", lambda url: archive)
+    serve_downloads(monkeypatch, lambda url: archive)
     monkeypatch.setattr(
         sources, "NLTK_PACKAGES", {"corpora/stopwords": digest(archive)}
     )
@@ -267,7 +271,7 @@ def stopwords_package(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     archive = zipped({"stopwords/english": b"the\na\n"})
     monkeypatch.setattr(sources, "CACHE_DIR", tmp_path / "cache")
     monkeypatch.setattr(sources, "NLTK_DATA_DIR", tmp_path / "nltk_data")
-    monkeypatch.setattr(sources, "download", lambda url: archive)
+    serve_downloads(monkeypatch, lambda url: archive)
     monkeypatch.setattr(
         sources, "NLTK_PACKAGES", {"corpora/stopwords": digest(archive)}
     )

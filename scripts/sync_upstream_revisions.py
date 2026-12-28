@@ -184,7 +184,7 @@ def owning_directory(file: Path) -> Path:
 
     A group distribution's directory contains its benchmarks' directories, so
     the deepest match is the benchmark that owns the file. The root
-    distribution is not a member, so the legacy engine owns no pin.
+    distribution is not a member, so it owns no pin.
 
     Args:
         file: A pin's source file.

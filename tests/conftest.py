@@ -5,15 +5,17 @@ from typing import Any
 import pytest
 
 
-def pytest_configure(config: pytest.Config) -> None:
-    config.addinivalue_line(
-        "markers",
-        "vllm_engine_test: marks tests that target the vLLM eval engine stubs",
-    )
-    config.addinivalue_line(
-        "markers",
-        "transformers_engine_test: marks tests that target the transformers eval engine stubs",
-    )
+@pytest.fixture(autouse=True)
+def no_urlopen(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fail a test that would fetch a URL instead of serving it itself.
+
+    Not an ``OSError``, which ``common.downloads`` would retry.
+    """
+
+    def refuse(url: Any, *args: Any, **kwargs: Any) -> None:
+        raise AssertionError(f"a test tried to open {url}")
+
+    monkeypatch.setattr("urllib.request.urlopen", refuse)
 
 
 @pytest.fixture

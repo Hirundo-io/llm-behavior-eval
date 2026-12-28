@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llm-behavior-eval-ifbench"
-version = "0.1.13"
+version = "0.2.0b1"
 description = "IFBench (verifiable instruction following) as an Inspect task, from llm-behavior-eval."
 readme = "README.md"
 # The constraint checkers and the scoring are adapted from allenai/IFBench (Apache-2.0);
@@ -18,7 +18,8 @@ requires-python = ">=3.11.5"
 dependencies = [
   # The shared code and Inspect. Never the llm-behavior-eval distribution: it carries the
   # legacy engine (torch, transformers).
-  "llm-behavior-eval-common~=0.1.13",
+  "llm-behavior-eval-common~=0.2.0b1",
+  "inspect-ai>=0.3.289",
   # sources.py takes the download cache's location from it directly (common also depends
   # on it, with the same bounds).
   "inspect-evals-utils>=0.3,<0.4",

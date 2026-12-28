@@ -6,6 +6,7 @@ The synthetic benchmark ``tests/example_benchmark`` (the template a new
 benchmark copies) is checked like a workspace member.
 """
 
+import ast
 import json
 import os
 import shutil
@@ -47,7 +48,7 @@ from workspace import main as workspace_main
 
 NATIVE = [*members(), Distribution(EXAMPLE)]
 HEAVY = {"torch", "transformers", "vllm", "accelerate", "llm-behavior-eval"}
-"""Requirements a benchmark distribution or the shared package must not declare: the legacy engine's."""
+"""Dependencies excluded from individual benchmark and common distributions."""
 
 
 def ids(distribution: Distribution) -> str:
@@ -55,10 +56,11 @@ def ids(distribution: Distribution) -> str:
 
 
 def workspace_requirements(distribution: Distribution) -> list[Requirement]:
+    member_names = {normalize(member.name) for member in members()}
     return [
         Requirement(text)
         for text in distribution.requirements
-        if requirement_name(text).startswith("llm-behavior-eval-")
+        if requirement_name(text) in member_names
     ]
 
 
@@ -101,8 +103,11 @@ def test_lock_python_versions(python_version: str, is_locked: bool) -> None:
 @pytest.mark.parametrize("distribution", NATIVE, ids=ids)
 def test_native_distribution_metadata(distribution: Distribution) -> None:
     project = distribution.pyproject["project"]
-    assert distribution.name.startswith("llm-behavior-eval-")
-    # Each workspace member's directory is inside the legacy package.
+    if distribution.relative == f"{NAMESPACE}/inspect_viz_mlflow":
+        assert distribution.name == "inspect-viz-mlflow"
+    else:
+        assert distribution.name.startswith("llm-behavior-eval-")
+    # Each workspace member's directory is inside the root package.
     assert distribution.path == EXAMPLE or (
         distribution.path.is_relative_to(ROOT / NAMESPACE)
         and distribution.path != ROOT / NAMESPACE
@@ -161,7 +166,7 @@ def test_native_distribution_layout(distribution: Distribution) -> None:
     # Otherwise pyproject.toml and LICENSE would ship inside the package.
     assert setuptools["include-package-data"] is False
     # Namespace levels (a group) ship no __init__.py: several distributions
-    # share them. llm_behavior_eval/__init__.py is the legacy distribution's.
+    # share them. llm_behavior_eval/__init__.py is the root distribution's.
     for level in namespace_levels(package):
         assert not ROOT.joinpath(*level.split("."), "__init__.py").exists()
     directories = {distribution.package_directory(p) for p in distribution.packages}
@@ -207,6 +212,27 @@ def test_common_distribution() -> None:
     assert not common.entry_points
     requirements = {requirement_name(text) for text in common.requirements}
     assert {"inspect-ai", "inspect-evals-utils", "datasets"} <= requirements
+
+
+@pytest.mark.parametrize(
+    "distribution", [root(), *(d for d in NATIVE if d.is_benchmark)], ids=ids
+)
+def test_register_projects_declare_inspect_directly(distribution: Distribution) -> None:
+    [common] = [d for d in members() if d.name == "llm-behavior-eval-common"]
+    [inspect] = [
+        text for text in common.requirements if requirement_name(text) == "inspect-ai"
+    ]
+    assert inspect in distribution.requirements
+
+
+@pytest.mark.parametrize("distribution", [d for d in NATIVE if d.is_benchmark], ids=ids)
+def test_register_task_file_has_no_relative_imports(distribution: Distribution) -> None:
+    # Inspect loads task.py@name outside its package, including lazy imports.
+    source = (distribution.path / "task.py").read_text(encoding="utf-8")
+    imports = [
+        node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ImportFrom)
+    ]
+    assert not [ast.unparse(node) for node in imports if node.level]
 
 
 def test_entry_points_name_distinct_modules() -> None:
@@ -474,31 +500,28 @@ def test_nothing_depends_on_a_member_installed_alone() -> None:
         assert not {requirement_name(text) for text in every} & alone
 
 
-def test_root_distribution_is_the_legacy_engine() -> None:
+def test_root_distribution_only_ships_the_version_module() -> None:
     distribution = root()
     assert distribution.is_root
     assert not distribution.entry_points
     assert distribution.pyproject["project"]["license"] == {"file": "LICENSE"}
-    # The flat layout, shipping only the legacy packages: the Inspect
-    # distributions' directories under llm_behavior_eval/ are excluded.
+    assert "scripts" not in distribution.pyproject["project"]
+    assert not {requirement_name(text) for text in distribution.requirements} & HEAVY
     assert distribution.pyproject["tool"]["setuptools"]["packages"]["find"] == {
-        "include": [NAMESPACE, f"{NAMESPACE}.evaluation_utils*"],
+        "include": [NAMESPACE],
     }
     # Installed editable, the root puts the repository root on sys.path (see
-    # test_editable_workspace_imports_the_legacy_package).
+    # test_editable_workspace_imports_the_root_package).
     assert distribution.pyproject["tool"]["uv"]["config-settings-package"] == {
         "llm-behavior-eval": {"editable_mode": "compat"}
     }
     package = ROOT / NAMESPACE
-    assert (package / "__init__.py").is_file()
+    assert {path.name for path in package.glob("*.py")} == {"__init__.py"}
     assert not (ROOT / "src").exists()
     # Every other directory in the package holds workspace members.
     member_paths = {member.path for member in members()}
     for directory in package.iterdir():
-        if not directory.is_dir() or directory.name in {
-            "evaluation_utils",
-            "__pycache__",
-        }:
+        if not directory.is_dir() or directory.name == "__pycache__":
             continue
         assert any(path.is_relative_to(directory) for path in member_paths), directory
 
@@ -561,8 +584,8 @@ def test_workspace_requirements_follow_the_release(distribution: Distribution) -
 
 
 @pytest.mark.skipif(not root_is_editable(), reason="needs the editable workspace")
-def test_editable_workspace_imports_the_legacy_package(tmp_path: Path) -> None:
-    # From outside the repository, llm_behavior_eval is the legacy regular
+def test_editable_workspace_imports_the_root_package(tmp_path: Path) -> None:
+    # From outside the repository, llm_behavior_eval is the regular
     # package (its __init__ runs), and every member's package is found in place
     # below it. A member's editable install registers llm_behavior_eval as a
     # namespace; only the root's compat mode keeps the regular package first.

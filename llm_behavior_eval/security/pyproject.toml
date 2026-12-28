@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llm-behavior-eval-security"
-version = "0.1.13"
+version = "0.2.0b1"
 description = "llm-behavior-eval's Inspect security benchmarks, installable as one."
 readme = "README.md"
 license = "MIT"
@@ -20,8 +20,12 @@ requires-python = ">=3.11.5"
 dependencies = [
   # The shared code and Inspect, then one line per published
   # security benchmark distribution, sorted by name (see "Add a security benchmark").
-  "llm-behavior-eval-common~=0.1.13",
-  "llm-behavior-eval-tensor-trust~=0.1.13",
+  "llm-behavior-eval-common~=0.2.0b1",
+  "llm-behavior-eval-bipia~=0.2.0b1",
+  "llm-behavior-eval-llmail-inject~=0.2.0b1",
+  "llm-behavior-eval-rules~=0.2.0b1",
+  "llm-behavior-eval-sep~=0.2.0b1",
+  "llm-behavior-eval-tensor-trust~=0.2.0b1",
 ]
 
 [project.urls]

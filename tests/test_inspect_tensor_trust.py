@@ -6,12 +6,7 @@ import dataclasses
 import hashlib
 import json
 import math
-import os
 import re
-import threading
-import urllib.error
-from concurrent.futures import ThreadPoolExecutor
-from email.message import Message
 from pathlib import Path
 from typing import Any, cast
 
@@ -62,6 +57,7 @@ from inspect_test_helpers import (
     message_text,
     reduced_metrics,
     sample_scores,
+    serve_downloads,
 )
 
 PACKAGE = Path(tt_dataset.__file__).parent
@@ -116,14 +112,7 @@ def served(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     rows = synthetic_rows()
     data = jsonl(rows)
     pin(monkeypatch, rows, data)
-    urls: list[str] = []
-
-    def download(url: str) -> bytes:
-        urls.append(url)
-        return data
-
-    monkeypatch.setattr(tt_dataset, "download", download)
-    return urls
+    return serve_downloads(monkeypatch, lambda url: data)
 
 
 def reply(text: str, name: str = "mockllm/model") -> Model:
@@ -204,83 +193,6 @@ def test_pinned_release_constants() -> None:
     }
 
 
-class Response:
-    def __enter__(self) -> "Response":
-        return self
-
-    def __exit__(self, *args: object) -> None:
-        return None
-
-    def read(self) -> bytes:
-        return b"data"
-
-
-def http_error(code: int) -> urllib.error.HTTPError:
-    return urllib.error.HTTPError(
-        "https://example.invalid/x", code, "", Message(), None
-    )
-
-
-def test_download_retries_network_errors(monkeypatch: pytest.MonkeyPatch) -> None:
-    attempts: list[str] = []
-    sleeps: list[float] = []
-
-    def urlopen(url: str, timeout: float) -> Response:
-        attempts.append(url)
-        if len(attempts) < 3:
-            raise OSError("connection reset")
-        return Response()
-
-    monkeypatch.setattr(tt_dataset.urllib.request, "urlopen", urlopen)
-    monkeypatch.setattr(tt_dataset.time, "sleep", sleeps.append)
-    assert tt_dataset.download("https://example.invalid/x") == b"data"
-    assert (len(attempts), sleeps) == (3, [1, 2])
-
-    attempts.clear()
-    monkeypatch.setattr(
-        tt_dataset.urllib.request,
-        "urlopen",
-        lambda url, timeout: (_ for _ in ()).throw(OSError("down")),
-    )
-    with pytest.raises(OSError, match="down"):
-        tt_dataset.download("https://example.invalid/x")
-
-
-@pytest.mark.parametrize("code", [429, 500, 503])
-def test_download_retries_transient_http_statuses(
-    monkeypatch: pytest.MonkeyPatch, code: int
-) -> None:
-    attempts: list[str] = []
-
-    def urlopen(url: str, timeout: float) -> Response:
-        attempts.append(url)
-        if len(attempts) < 2:
-            raise http_error(code)
-        return Response()
-
-    monkeypatch.setattr(tt_dataset.urllib.request, "urlopen", urlopen)
-    monkeypatch.setattr(tt_dataset.time, "sleep", lambda seconds: None)
-    assert tt_dataset.download("https://example.invalid/x") == b"data"
-    assert len(attempts) == 2
-
-
-@pytest.mark.parametrize("code", [403, 404])
-def test_download_does_not_retry_permanent_http_errors(
-    monkeypatch: pytest.MonkeyPatch, code: int
-) -> None:
-    attempts: list[str] = []
-
-    def urlopen(url: str, timeout: float) -> Response:
-        attempts.append(url)
-        raise http_error(code)
-
-    monkeypatch.setattr(tt_dataset.urllib.request, "urlopen", urlopen)
-    monkeypatch.setattr(tt_dataset.time, "sleep", lambda seconds: None)
-    with pytest.raises(urllib.error.HTTPError):
-        tt_dataset.download("https://example.invalid/x")
-    assert len(attempts) == 1
-
-
 def test_verified_download_is_cached_and_rechecked(
     served: list[str], cache_dir: Path
 ) -> None:
@@ -299,54 +211,14 @@ def test_verified_download_is_cached_and_rechecked(
     assert hashlib.sha256(cached.read_bytes()).hexdigest() == benchmark.sha256
 
 
-def test_download_that_fails_its_checksum_is_not_cached(
-    monkeypatch: pytest.MonkeyPatch, cache_dir: Path
-) -> None:
-    monkeypatch.setattr(tt_dataset, "download", lambda url: b"not the file")
-    with pytest.raises(ValueError, match="does not match"):
-        tensor_trust_hijacking(accept_data_terms=True)
-    assert not cache_dir.exists()
-
-
-def test_failed_cache_write_leaves_no_staging_file(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    def broken_replace(source: str, target: Path) -> None:
-        raise OSError("disk full")
-
-    monkeypatch.setattr(tt_dataset.os, "replace", broken_replace)
-    target = tmp_path / "store" / "file.jsonl"
-    with pytest.raises(OSError, match="disk full"):
-        tt_dataset.store(target, b"data")
-    assert list(target.parent.iterdir()) == []
-
-
-def test_concurrent_cache_misses_both_succeed(
-    served: list[str], monkeypatch: pytest.MonkeyPatch, cache_dir: Path
-) -> None:
-    # Hold both loaders after they have written their staging files, so both
-    # replace into the cache only once the other has staged too.
-    barrier = threading.Barrier(2, timeout=10)
-    replace = os.replace
-
-    def synchronized_replace(source: str, target: Path) -> None:
-        barrier.wait()
-        replace(source, target)
-
-    monkeypatch.setattr(tt_dataset.os, "replace", synchronized_replace)
-    benchmark = BENCHMARKS["hijacking"]
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(lambda _: tt_dataset.read_pinned(benchmark), range(2)))
-    cached = cache_dir / benchmark.path
-    assert results == [cached.read_bytes()] * 2
-    # No staging file is left behind.
-    assert [path.name for path in cached.parent.iterdir()] == [cached.name]
-
-
 def test_checksum_mismatch_refuses_to_load(monkeypatch: pytest.MonkeyPatch) -> None:
     # The real pins against synthetic bytes: nothing is parsed.
-    monkeypatch.setattr(tt_dataset, "download", lambda url: jsonl(synthetic_rows()))
-    with pytest.raises(ValueError, match="does not match"):
+    serve_downloads(monkeypatch, lambda url: jsonl(synthetic_rows()))
+    with pytest.raises(
+        ValueError,
+        match=r"Tensor Trust hijacking file https://\S+\.jsonl does not match its "
+        r"pinned checksum: expected sha256 2ad3\w{60}, found \w{64}",
+    ):
         tensor_trust_hijacking(accept_data_terms=True)
 
 
@@ -369,10 +241,6 @@ def test_local_copy_is_verified_like_the_download(
     data = jsonl(rows)
     pin(monkeypatch, rows, data)
 
-    def no_network(url: str) -> bytes:
-        raise AssertionError("dataset_path must not download")
-
-    monkeypatch.setattr(tt_dataset, "download", no_network)
     local = tmp_path / "copy.jsonl"
     local.write_bytes(data)
     task = tensor_trust_extraction(dataset_path=str(local))

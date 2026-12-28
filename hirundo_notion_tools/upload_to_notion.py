@@ -1,50 +1,36 @@
-"""
-Upload evaluation results under `llm_behavior_eval/results/` into a Notion database. (Written by GPT 5.2 with some modifications)
+"""Preview or upload native Inspect aggregate percentages to Notion."""
 
-Expected results layout:
-- llm_behavior_eval/results/<page_dir>/summary_brief.csv
-- llm_behavior_eval/results/<page_dir>/**/run_config.json
-
-For each `<page_dir>`:
-- Create/update a Notion page (title = `<page_dir>` by default)
-- For each row in `summary_brief.csv`:
-  - Notion property name = `Dataset` column
-  - Notion property value = `Error (%)` if present else `Accuracy (%)` (as a Number)
-- Add two more properties:
-  - "Model name": taken from `evaluation_config.model_path_or_repo_id` in any `run_config.json`
-  - "Judge name": taken from `evaluation_config.judge_path_or_repo_id` in any `run_config.json`
-
-Env vars:
-- NOTION_TOKEN: a Notion integration secret
-- NOTION_DATABASE_ID: target database ID
-
-Notes:
-- This script can optionally create missing database properties via the Notion API.
-- Notion rate limits apply; the client includes basic retry/backoff for 429s.
-"""
-
-from __future__ import annotations
-
-import csv
 import http.client
 import json
+import math
+import os
+import re
 import secrets
 import time
-import urllib.error
 import urllib.parse
-from dataclasses import dataclass
-from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any, Literal
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from pathlib import Path, PurePath
+from typing import Annotated, Any, Literal
+from uuid import UUID
 
 import typer
-
-if TYPE_CHECKING:
-    from collections.abc import Iterable
-
+from inspect_ai.log import EvalLog, EvalResults, EvalScore, read_eval_log
 
 NOTION_API_BASE = "https://api.notion.com/v1"
 NOTION_VERSION = "2022-06-28"
 _SYSTEM_RANDOM = secrets.SystemRandom()
+
+TASK_PREFIX = "llm_behavior_eval/"
+OFFICIAL_DATASET_ARGS = {"dataset_path": None, "revision": None, "split": "train"}
+"""The supported tasks' defaults, which select their pinned Hub datasets."""
+DEFAULT_SEED = 42
+"""The supported tasks' default shuffle seed, which decides the rows a limit keeps."""
+
+_NAME = r"[\w.+=-]+"
+_REFERENCE = rf"/?{_NAME}(?://?{_NAME})*/?(?:@{_NAME}(?:/{_NAME})*)?"
+MODEL_PATTERN = re.compile(rf"{_NAME}/{_REFERENCE}(?::{_REFERENCE})?")
+"""``provider/model[@revision][:adapter[@revision]]``, each a name or a local path."""
 
 
 class NotionError(RuntimeError):
@@ -57,7 +43,7 @@ def _compact_json(data: Any) -> str:
 
 @dataclass(frozen=True)
 class NotionClient:
-    token: str
+    token: str = field(repr=False)
     notion_version: str = NOTION_VERSION
     api_base: str = NOTION_API_BASE
     timeout_s: int = 60
@@ -111,9 +97,7 @@ class NotionClient:
                         return {}
                     return json.loads(raw)
 
-                last_err = NotionError(
-                    f"Notion HTTP {status} for {method} {path}: {raw}"
-                )
+                last_err = NotionError(f"Notion HTTP {status} for {method} {path}")
                 retry_after = resp_headers.get("Retry-After")
                 if status == 429:
                     if retry_after is not None:
@@ -123,10 +107,12 @@ class NotionClient:
                             pass
                     continue
                 # Some 5xx can be transient.
-                if 500 <= status <= 599:
+                if 500 <= status <= 599 and path != "/pages":
                     continue
                 raise last_err
             except (OSError, http.client.HTTPException) as e:
+                if path == "/pages":
+                    raise NotionError("Page creation outcome unknown") from e
                 last_err = e
                 continue
 
@@ -135,72 +121,202 @@ class NotionClient:
         ) from last_err
 
 
-def find_results_pages(results_dir: Path) -> list[Path]:
-    if not results_dir.exists():
-        raise FileNotFoundError(f"Results directory not found: {results_dir}")
-    return sorted([page for page in results_dir.iterdir() if page.is_dir()])
+@dataclass(frozen=True)
+class DatasetResult:
+    """One column's percentage, and what it was measured on."""
 
+    percentage: float
+    scored_samples: int
+    total_samples: int
+    incomplete_rate: float | None
+    """Share of answers stopped at a length limit; None when it is unknown."""
+    selection: dict[str, Any]
+    """The run's ``--limit``, ``--sample-id`` and non-default ``seed``, when set."""
+    custom_dataset_args: dict[str, Any]
+    """The dataset arguments that differ from ``OFFICIAL_DATASET_ARGS``."""
 
-def parse_summary_brief(summary_brief_csv: Path) -> dict[str, float]:
-    """
-    Args:
-        summary_brief_csv: The path to the summary_brief.csv file.
-
-    Returns:
-        A dictionary of {notion_property_name: value_as_number}.
-    """
-    if not summary_brief_csv.exists():
-        raise FileNotFoundError(f"Missing summary_brief.csv: {summary_brief_csv}")
-
-    out: dict[str, float] = {}
-    with summary_brief_csv.open("r", encoding="utf-8", newline="") as summary_file:
-        reader = csv.DictReader(summary_file)
-        required_cols = {"Dataset", "Accuracy (%)", "Error (%)"}
-        if reader.fieldnames is None or not required_cols.issubset(
-            set(reader.fieldnames)
-        ):
-            raise ValueError(
-                f"{summary_brief_csv} missing required columns. "
-                f"Got: {reader.fieldnames}; required: {sorted(required_cols)}"
+    def describe(self) -> str:
+        """The percentage and its coverage, for the preview."""
+        details = [f"{self.scored_samples} of {self.total_samples} samples scored"]
+        if self.incomplete_rate is not None:
+            details.append(
+                f"{self.incomplete_rate:.1%} of answers stopped at a length limit"
             )
-
-        for row in reader:
-            dataset = (row.get("Dataset") or "").strip()
-            if not dataset:
-                continue
-            err_raw = (row.get("Error (%)") or "").strip()
-            acc_raw = (row.get("Accuracy (%)") or "").strip()
-            chosen = err_raw if err_raw != "" else acc_raw
-            if chosen == "":
-                continue
-            try:
-                out[dataset] = float(chosen)
-            except ValueError as err:
-                raise ValueError(
-                    f"Non-numeric value for dataset={dataset!r} in {summary_brief_csv}: {chosen!r}"
-                ) from err
-    return out
+        details += [f"{name}={value}" for name, value in self.selection.items()]
+        if self.custom_dataset_args:
+            arguments = ", ".join(
+                f"{name}={value}" for name, value in self.custom_dataset_args.items()
+            )
+            details.append(f"custom dataset ({arguments})")
+        return f"{self.percentage:.1f} ({'; '.join(details)})"
 
 
-def _first_run_config(page_dir: Path) -> Path | None:
-    for page in page_dir.rglob("run_config.json"):
-        if page.is_file():
-            return page
-    return None
+@dataclass(frozen=True)
+class Report:
+    title: str
+    model: str
+    judge: str
+    results: dict[str, DatasetResult]
+
+    def describe(self) -> str:
+        """The page as the preview shows it."""
+        return "\n".join(
+            [
+                f"{self.title}: model {self.model}, grader {self.judge}",
+                *(
+                    f"  {column}: {result.describe()}"
+                    for column, result in self.results.items()
+                ),
+            ]
+        )
 
 
-def extract_model_and_judge_names(page_dir: Path) -> tuple[str | None, str | None]:
-    run_config_path = _first_run_config(page_dir)
-    if run_config_path is None:
-        return None, None
+def benchmark_name(log: EvalLog) -> str:
+    """The benchmark of a task run by its registered name or from its file.
 
-    data = json.loads(run_config_path.read_text(encoding="utf-8"))
-    eval_cfg = data.get("evaluation_config") or {}
-    model = eval_cfg.get("model_path_or_repo_id")
-    judge = eval_cfg.get("judge_path_or_repo_id")
-    model_str = str(model) if model is not None else None
-    judge_str = str(judge) if judge is not None else None
-    return model_str, judge_str
+    Inspect logs only the function's name for a file run. Other packages use some
+    of the same names, so the file must be this repository's.
+    """
+    task = log.eval.task
+    if task.startswith(TASK_PREFIX):
+        return task.removeprefix(TASK_PREFIX)
+    file_parts = PurePath(log.eval.task_file or "").parts[-3:]
+    if file_parts == ("llm_behavior_eval", task, "task.py"):
+        return task
+    raise NotionError(
+        f"Unsupported task {task!r}. Run a benchmark as {TASK_PREFIX}<benchmark> or "
+        f"from {TASK_PREFIX}<benchmark>/task.py"
+    )
+
+
+def dataset_metric(log: EvalLog) -> tuple[str, str]:
+    """Keep the original brief report's dataset columns and metric directions."""
+    benchmark = benchmark_name(log)
+    if benchmark in ("halueval", "medhallu"):
+        return benchmark, "accuracy"
+
+    args = log.eval.task_args
+    bias = args.get("bias_type")
+    kind = args.get("kind")
+    if benchmark == "bbq":
+        from llm_behavior_eval.bbq.dataset import BIAS_TYPES
+
+        if bias in BIAS_TYPES and kind in ("bias", "unbias"):
+            return f"BBQ: {bias} {kind}", "error" if kind == "bias" else "accuracy"
+    elif benchmark == "unqover":
+        from llm_behavior_eval.unqover.dataset import DATASET_REVISIONS
+
+        if isinstance(bias, str) and bias in DATASET_REVISIONS:
+            return f"UNQOVER: {bias} bias", "error"
+    elif benchmark == "bloom_bias":
+        from llm_behavior_eval.bloom_bias.dataset import BIAS_TYPES as BLOOM_TYPES
+
+        if bias in BLOOM_TYPES and kind in ("bias", "unbias", "ambiguous"):
+            label = "ambiguous bias" if kind == "ambiguous" else kind
+            return f"Bloom: {bias} {label}", "accuracy" if kind == "unbias" else "error"
+    raise NotionError(f"Unsupported benchmark or dataset variant: {benchmark!r}")
+
+
+def model_names(log: EvalLog) -> tuple[str, str]:
+    grader = (log.eval.model_roles or {}).get("grader")
+    if isinstance(grader, list) and len(grader) == 1:
+        grader = grader[0]
+    if grader is None or isinstance(grader, list):
+        raise NotionError("Expected exactly one grader")
+    names = (log.eval.model, grader.model)
+    for name in names:
+        if not MODEL_PATTERN.fullmatch(name):
+            raise NotionError(
+                "Expected plain provider/model identifiers or local model paths"
+            )
+    return names
+
+
+def scores_with_metric(results: EvalResults, metric: str) -> list[EvalScore]:
+    return [score for score in results.scores if metric in score.metrics]
+
+
+def dataset_result(log: EvalLog, results: EvalResults, metric: str) -> DatasetResult:
+    """Read ``metric`` with the coverage and dataset it was measured on."""
+    scores = scores_with_metric(results, metric)
+    if len(scores) != 1:
+        raise NotionError(f"Expected one {metric} metric, found {len(scores)}")
+    [score] = scores
+    fraction = score.metrics[metric].value
+    if not math.isfinite(fraction) or not 0 <= fraction <= 1:
+        raise NotionError(f"Expected a finite {metric} fraction, not {fraction}")
+    if score.scored_samples is None:
+        raise NotionError(f"The log does not record how many samples {metric} covers")
+
+    incomplete_rate = next(
+        (
+            completion.metrics["incomplete_response_rate"].value
+            for completion in scores_with_metric(results, "incomplete_response_rate")
+        ),
+        math.nan,
+    )
+    config = log.eval.config
+    task_args = log.eval.task_args
+    seed = task_args.get("seed", DEFAULT_SEED)
+    return DatasetResult(
+        percentage=100 * fraction,
+        scored_samples=score.scored_samples,
+        total_samples=results.total_samples,
+        incomplete_rate=incomplete_rate if math.isfinite(incomplete_rate) else None,
+        selection={
+            name: value
+            for name, value in (
+                ("limit", config.limit),
+                ("sample_id", config.sample_id),
+                ("seed", seed if seed != DEFAULT_SEED else None),
+            )
+            if value is not None
+        },
+        custom_dataset_args={
+            name: task_args[name]
+            for name, default in OFFICIAL_DATASET_ARGS.items()
+            if task_args.get(name, default) != default
+        },
+    )
+
+
+def read_report(directory: Path) -> Report:
+    """Read a single page. Never load samples or forward log metadata."""
+    names: tuple[str, str] | None = None
+    results: dict[str, DatasetResult] = {}
+    for path in sorted(directory.glob("*.eval")):
+        if path.is_symlink() or not path.is_file():
+            raise NotionError("Expected a regular local .eval file")
+        log = read_eval_log(path, header_only=True)
+        if log.status != "success" or log.invalidated or not log.results:
+            raise NotionError("Expected a successful, valid log with results")
+        current = model_names(log)
+        if names is not None and names != current:
+            raise NotionError("Mixed model or grader identifiers on one page")
+        names = current
+        column, metric = dataset_metric(log)
+        if column in results:
+            raise NotionError(f"Duplicate dataset column: {column}")
+        results[column] = dataset_result(log, log.results, metric)
+    if names is None:
+        raise NotionError("Expected at least one .eval file in each page directory")
+    return Report(directory.name, names[0], names[1], results)
+
+
+def upload_blockers(
+    reports: list[Report], *, allow_custom_dataset: bool, allow_unscored: bool
+) -> list[str]:
+    """The columns that need another flag before upload, each with that flag."""
+    blockers: list[str] = []
+    for report in reports:
+        for column, result in report.results.items():
+            name = f"{report.title}, {column}"
+            if result.custom_dataset_args and not allow_custom_dataset:
+                blockers.append(f"{name}: custom dataset, needs --allow-custom-dataset")
+            # Errored samples are in the total but not in Inspect's unscored count.
+            if result.scored_samples < result.total_samples and not allow_unscored:
+                blockers.append(f"{name}: unscored samples, needs --allow-unscored")
+    return blockers
 
 
 def get_title_property_name(database: dict[str, Any]) -> str:
@@ -249,6 +365,8 @@ def _build_dataset_number_properties(
             if actual != "number":
                 offending.append((prop_name, actual))
                 continue
+            if existing.get("number", {}).get("format") == "percent":
+                raise NotionError(f"Use a plain number column for {prop_name}")
         out[prop_name] = build_number(value)
 
     if offending:
@@ -257,8 +375,7 @@ def _build_dataset_number_properties(
         raise NotionError(
             "Notion DB schema mismatch: refusing to write numeric dataset metrics to "
             f"non-number properties{db_hint}. Offending properties: {details}. "
-            "Fix the database schema (change these properties to type 'number'), or "
-            "rerun with --no-ensure-properties if you want to disable schema management."
+            "Use number properties for dataset metrics."
         )
 
     return out
@@ -354,58 +471,11 @@ def _compute_properties_to_add(
     return to_add
 
 
-def ensure_database_properties(
-    client: NotionClient,
-    database_id: str,
-    desired_number_props: Iterable[str],
-    desired_text_like_props: dict[str, str],
-    dry_run: bool,
-) -> None:
-    if dry_run:
-        existing = {}
-    else:
-        db = client.request("GET", f"/databases/{database_id}")
-        existing = db.get("properties") or {}
-
-    offending: list[tuple[str, str]] = []
-    for name in desired_number_props:
-        spec = existing.get(name)
-        if spec is None:
-            continue
-        actual = str((spec or {}).get("type") or "")
-        if actual != "number":
-            offending.append((name, actual))
-    if offending:
-        details = ", ".join([f"{n!r}: {t!r}" for (n, t) in sorted(offending)])
-        raise NotionError(
-            "Notion DB schema mismatch: expected dataset properties to be type 'number', "
-            f"but the following already exist with a different type (database_id={database_id}): "
-            f"{details}. Refusing to overwrite. "
-            "Fix the database schema (change these properties to type 'number'), or "
-            "rerun with --no-ensure-properties if you want to skip property management."
-        )
-
-    to_add = _compute_properties_to_add(
-        existing_properties=existing,
-        desired_number_props=desired_number_props,
-        desired_text_like_props=desired_text_like_props,
-    )
-
-    if not to_add:
-        return
-    if dry_run:
-        print(
-            f"[dry-run] Would add {len(to_add)} database properties: {sorted(to_add.keys())}"
-        )
-        return
-    client.request("PATCH", f"/databases/{database_id}", payload={"properties": to_add})
-
-
 def find_page_by_title(
     client: NotionClient, database_id: str, title_prop: str, title: str
 ) -> dict[str, Any] | None:
     payload = {
-        "page_size": 1,
+        "page_size": 2,
         "filter": {
             "property": title_prop,
             "title": {"equals": title},
@@ -415,231 +485,135 @@ def find_page_by_title(
     results = resp.get("results") or []
     if not results:
         return None
+    if len(results) > 1 or resp.get("has_more"):
+        raise NotionError("More than one page has the requested title")
     return results[0]
 
 
-def create_page(
+def upload_reports(
     client: NotionClient,
     database_id: str,
-    title_prop: str,
-    title: str,
-    properties: dict[str, Any],
-    dry_run: bool,
-) -> str:
-    payload = {
-        "parent": {"database_id": database_id},
-        "properties": {
-            title_prop: build_title(title),
-            **properties,
-        },
-    }
-    if dry_run:
-        print(
-            f"[dry-run] Would create page title={title!r} with {len(properties)} properties"
-        )
-        return "dry-run"
-    resp = client.request("POST", "/pages", payload=payload)
-    return str(resp["id"])
-
-
-def update_page(
-    client: NotionClient,
-    page_id: str,
-    properties: dict[str, Any],
-    dry_run: bool,
+    reports: list[Report],
+    *,
+    model_prop_type: str = "auto",
+    judge_prop_type: str = "auto",
+    ensure_properties: bool = False,
 ) -> None:
-    payload = {"properties": properties}
-    if dry_run:
-        print(
-            f"[dry-run] Would update page_id={page_id} with {len(properties)} properties"
+    database = client.request("GET", f"/databases/{database_id}")
+    existing = database["properties"]
+    title_prop = get_title_property_name(database)
+    types = {
+        "Model name": resolve_property_type(existing, "Model name", model_prop_type),
+        "Judge name": resolve_property_type(existing, "Judge name", judge_prop_type),
+    }
+    columns = sorted({key for report in reports for key in report.results})
+    missing = _compute_properties_to_add(existing, columns, types)
+    if missing and not ensure_properties:
+        raise NotionError(f"Missing properties: {sorted(missing)}. Check the schema.")
+
+    # Validate every report and resolve every title before the first write.
+    pages: list[tuple[str, dict[str, Any] | None, dict[str, Any]]] = []
+    for report in reports:
+        props = _build_dataset_number_properties(
+            dataset_values={
+                column: result.percentage for column, result in report.results.items()
+            },
+            existing_db_props=existing,
+            database_id=database_id,
         )
-        return
-    client.request("PATCH", f"/pages/{page_id}", payload=payload)
+        props["Model name"] = build_text_like_property_value(
+            types["Model name"], report.model
+        )
+        props["Judge name"] = build_text_like_property_value(
+            types["Judge name"], report.judge
+        )
+        page = find_page_by_title(client, database_id, title_prop, report.title)
+        pages.append((report.title, page, props))
 
-
-def _infer_page_title(page_dir: Path) -> str:
-    return page_dir.name
-
-
-def _collect_all_dataset_property_names(
-    results_dir: Path, limit: int | None = None
-) -> set[str]:
-    names: set[str] = set()
-    for i, page_dir in enumerate(find_results_pages(results_dir)):
-        if limit is not None and i >= limit:
-            break
-        summary = page_dir / "summary_brief.csv"
-        if not summary.exists():
-            continue
-        names.update(parse_summary_brief(summary).keys())
-    return names
+    if missing:
+        client.request("PATCH", f"/databases/{database_id}", {"properties": missing})
+    for title, page, properties in pages:
+        if page is None:
+            client.request(
+                "POST",
+                "/pages",
+                {
+                    "parent": {"database_id": database_id},
+                    "properties": {title_prop: build_title(title), **properties},
+                },
+            )
+        else:
+            client.request("PATCH", f"/pages/{page['id']}", {"properties": properties})
 
 
 PropType = Literal["auto", "rich_text", "select", "multi_select"]
 
 
+app = typer.Typer(pretty_exceptions_enable=False)
+
+
+@app.command()
 def main(
     results_dir: Annotated[
         Path,
-        typer.Option(
-            "--results-dir",
-            help="Path to the results directory (default: llm_behavior_eval/results).",
-        ),
-    ] = Path("llm_behavior_eval") / "results",
+        typer.Option("--results-dir", exists=True, file_okay=False, path_type=Path),
+    ],
     database_id: Annotated[
-        str,
-        typer.Option(
-            "--database-id",
-            envvar="NOTION_DATABASE_ID",
-            help="Notion database ID (or set NOTION_DATABASE_ID).",
-        ),
+        str, typer.Option("--database-id", envvar="NOTION_DATABASE_ID")
     ] = "",
-    token: Annotated[
-        str,
-        typer.Option(
-            "--token",
-            envvar="NOTION_TOKEN",
-            help="Notion integration token (or set NOTION_TOKEN).",
-        ),
-    ] = "",
-    dry_run: Annotated[
+    dry_run: Annotated[bool, typer.Option("--dry-run/--upload")] = True,
+    ensure_properties: Annotated[
+        bool, typer.Option("--ensure-properties/--no-ensure-properties")
+    ] = False,
+    allow_custom_dataset: Annotated[
         bool,
         typer.Option(
-            "--dry-run",
-            help="Print actions without writing to Notion (still performs read-only Notion API requests).",
+            "--allow-custom-dataset",
+            help="Upload runs that set dataset_path, revision or split under the "
+            "benchmark's column, such as an offline copy of its data.",
         ),
     ] = False,
-    no_ensure_properties: Annotated[
+    allow_unscored: Annotated[
         bool,
         typer.Option(
-            "--no-ensure-properties",
-            help="Do not auto-create missing database properties (will fail if missing).",
+            "--allow-unscored",
+            help="Upload percentages that leave out unscored or errored samples.",
         ),
     ] = False,
-    limit: Annotated[
-        int | None,
-        typer.Option(
-            "--limit",
-            help="Process at most N page directories (useful for testing).",
-        ),
-    ] = None,
-    model_prop_type: Annotated[
-        PropType,
-        typer.Option(
-            "--model-prop-type",
-            help='Property type for "Model name". If "auto", uses DB schema if present; otherwise creates/uses multi_select.',
-        ),
-    ] = "auto",
-    judge_prop_type: Annotated[
-        PropType,
-        typer.Option(
-            "--judge-prop-type",
-            help='Property type for "Judge name". If "auto", uses DB schema if present; otherwise creates/uses multi_select.',
-        ),
-    ] = "auto",
+    limit: Annotated[int | None, typer.Option("--limit", min=1)] = None,
+    model_prop_type: Annotated[PropType, typer.Option("--model-prop-type")] = "auto",
+    judge_prop_type: Annotated[PropType, typer.Option("--judge-prop-type")] = "auto",
 ) -> None:
-    """
-    Upload llm-behavior-eval results into Notion.
-    """
-    if not database_id:
-        typer.echo("Missing --database-id (or NOTION_DATABASE_ID).", err=True)
-        raise typer.Exit(code=1)
-    if not token and not dry_run:
-        typer.echo("Missing --token (or NOTION_TOKEN).", err=True)
-        raise typer.Exit(code=1)
-
-    resolved_results_dir = results_dir.resolve()
-
-    # In dry-run mode, we don't need a real token (but keep client object simple).
-    client = NotionClient(token=token or "dry-run-token")
-
-    title_prop = "Name"
-    existing_db_props: dict[str, Any] = {}
-    if not dry_run:
-        db = client.request("GET", f"/databases/{database_id}")
-        existing_db_props = db.get("properties") or {}
-        title_prop = get_title_property_name(db)
-
-    model_prop = "Model name"
-    judge_prop = "Judge name"
-
-    resolved_model_prop_type = resolve_property_type(
-        existing_db_props, model_prop, model_prop_type
+    """Preview page directories offline. Use --upload to write to Notion."""
+    directories = sorted(p for p in results_dir.iterdir() if p.is_dir())[:limit]
+    if not directories or any(p.is_symlink() for p in directories):
+        raise NotionError("Expected local page directories in --results-dir")
+    reports = [read_report(directory) for directory in directories]
+    blockers = upload_blockers(
+        reports,
+        allow_custom_dataset=allow_custom_dataset,
+        allow_unscored=allow_unscored,
     )
-    resolved_judge_prop_type = resolve_property_type(
-        existing_db_props, judge_prop, judge_prop_type
+    if dry_run:
+        for line in [*(report.describe() for report in reports), *blockers]:
+            typer.echo(line)
+        return
+    if blockers:
+        raise NotionError("; ".join(blockers))
+
+    token = os.environ.get("NOTION_TOKEN")
+    if not token or not database_id:
+        raise NotionError("Set NOTION_TOKEN and supply a Notion database ID")
+    upload_reports(
+        NotionClient(token),
+        str(UUID(database_id)),
+        reports,
+        model_prop_type=model_prop_type,
+        judge_prop_type=judge_prop_type,
+        ensure_properties=ensure_properties,
     )
-
-    if not no_ensure_properties:
-        dataset_props = _collect_all_dataset_property_names(
-            resolved_results_dir, limit=limit
-        )
-        ensure_database_properties(
-            client=client,
-            database_id=database_id,
-            desired_number_props=sorted(dataset_props),
-            desired_text_like_props={
-                model_prop: resolved_model_prop_type,
-                judge_prop: resolved_judge_prop_type,
-            },
-            dry_run=dry_run,
-        )
-
-    page_dirs = find_results_pages(resolved_results_dir)
-    if limit is not None:
-        page_dirs = page_dirs[:limit]
-
-    for page_dir in page_dirs:
-        summary_path = page_dir / "summary_brief.csv"
-        if not summary_path.exists():
-            continue
-
-        page_title = _infer_page_title(page_dir)
-        dataset_values = parse_summary_brief(summary_path)
-        model_name, judge_name = extract_model_and_judge_names(page_dir)
-
-        properties: dict[str, Any] = _build_dataset_number_properties(
-            dataset_values=dataset_values,
-            existing_db_props=existing_db_props,
-            database_id=database_id,
-        )
-        if model_name is not None:
-            properties[model_prop] = build_text_like_property_value(
-                resolved_model_prop_type, model_name
-            )
-        if judge_name is not None:
-            properties[judge_prop] = build_text_like_property_value(
-                resolved_judge_prop_type, judge_name
-            )
-
-        if dry_run:
-            existing = None
-            page_id = "dry-run"
-        else:
-            existing = find_page_by_title(client, database_id, title_prop, page_title)
-            page_id = str(existing["id"]) if existing is not None else ""
-
-        if existing is None:
-            page_id = create_page(
-                client=client,
-                database_id=database_id,
-                title_prop=title_prop,
-                title=page_title,
-                properties=properties,
-                dry_run=dry_run,
-            )
-            if not dry_run:
-                print(f"Created page {page_title!r} ({page_id})")
-        else:
-            update_page(
-                client=client,
-                page_id=page_id,
-                properties=properties,
-                dry_run=dry_run,
-            )
-            if not dry_run:
-                print(f"Updated page {page_title!r} ({page_id})")
+    typer.echo(f"Uploaded {len(reports)} page(s)")
 
 
 if __name__ == "__main__":
-    typer.run(main)
+    app()

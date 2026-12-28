@@ -24,7 +24,7 @@ inspect eval llm_behavior_eval/chinafacts_bench_direct \
 ```
 
 The distribution installs with Inspect, `huggingface-hub` and
-`llm-behavior-eval-common` only, without the legacy engine or torch. The grader
+`llm-behavior-eval-common` only, without torch. The grader
 role is required, and a missing one fails before the model under test answers.
 The tasks set no inference options for either role: give the model under test
 its recommended sampling settings, and run the grader at temperature 0.
@@ -118,7 +118,7 @@ are also reported per group, as `<breakdown>/<group>/<metric>`:
   reasoning models with a reasoning parser. Inspect's `hf/` provider reports no
   stop reasons, so none of its answers are judged.
 
-This benchmark has no legacy counterpart, so it ships no `parity.yaml`.
+This benchmark was never part of the former engine, so it ships no `parity.yaml`.
 
 The software is MIT-licensed; the license does not cover the dataset. Do not
 copy its rows into this repository.

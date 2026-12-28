@@ -8,19 +8,16 @@ package), then, in a fresh virtual environment each:
 
 * ``light``: ``llm-behavior-eval-common`` and the benchmark as wheels, without
   ``llm-behavior-eval`` (``llm_behavior_eval`` is a PEP 420 namespace);
-* ``together``: the same plus the ``llm-behavior-eval`` wheel and the legacy
-  engine's dependencies (torch, transformers…), all in one ``site-packages``
-  directory;
+* ``together``: the same plus the ``llm-behavior-eval`` wheel, all in one
+  ``site-packages`` directory;
 * ``editable``: the copy's ``llm-behavior-eval`` (``editable_mode=compat``, as
-  ``[tool.uv.config-settings-package]`` makes ``uv sync`` install it) with the
-  legacy engine's dependencies, and ``llm-behavior-eval-common`` and the
-  benchmark installed editable.
+  ``[tool.uv.config-settings-package]`` makes ``uv sync`` install it) with
+  ``llm-behavior-eval-common`` and the benchmark installed editable.
 
 In each it runs ``inspect eval llm_behavior_eval/example`` on mock models from
 outside the copy and checks the log's ``eval.task``, the target metrics, which
-``llm_behavior_eval/__init__.py`` Python imports (none in ``light``) and whether
-the legacy engine was loaded: the legacy ``__init__.py`` imports it, so it is
-loaded exactly when ``llm-behavior-eval`` is installed. Dependency versions
+``llm_behavior_eval/__init__.py`` Python imports (none in ``light``) and that
+neither the retired engine nor torch was imported. Dependency versions
 come from ``uv.lock`` (exported for the installed distributions only).
 
 Two more fresh environments each request one distribution by name, so its own
@@ -236,7 +233,7 @@ def check(scenario: str, python: Path, work: Path, expected_file: str | None) ->
         "package_file": expected_file,
         "version": None if scenario == "light" else root().version,
         "root_distribution": scenario != "light",
-        "legacy_loaded": scenario != "light",
+        "legacy_loaded": False,
     }
     if found != expected:
         raise SystemExit(f"{scenario}: expected {expected}, found {found}")
@@ -396,14 +393,12 @@ def check_all(group: str | None, work: Path) -> None:
         "--no-hashes", "--no-header", "--no-annotate", "--output-file", constraints,
         cwd=repository,
     )  # fmt: skip
-    # The legacy engine's third-party requirements (torch, transformers…), which
-    # the legacy __init__.py imports; the workspace distributions are installed
-    # from the wheels or editable instead.
-    legacy = work / "legacy-requirements.txt"
+    # Constrain all third-party dependencies for the root install separately.
+    root_constraints = work / "root-requirements.txt"
     run(
         "uv", "export", "--frozen", "--package", "llm-behavior-eval",
         "--no-default-groups", "--no-emit-workspace", "--no-hashes", "--no-header",
-        "--no-annotate", "--output-file", legacy,
+        "--no-annotate", "--output-file", root_constraints,
         cwd=repository,
     )  # fmt: skip
 
@@ -427,7 +422,7 @@ def check_all(group: str | None, work: Path) -> None:
                 *install, "--no-deps", "-C", "editable_mode=compat", "-e", repository,
                 cwd=work,
             )  # fmt: skip
-            run(*install, "-r", legacy, cwd=work)
+            run(*install, "-r", root_constraints, cwd=work)
             run(
                 *install,
                 "-c",
@@ -440,7 +435,7 @@ def check_all(group: str | None, work: Path) -> None:
             run(*install, "-c", constraints, *native, cwd=work)
             if scenario == "together":
                 run(*install, "--no-deps", wheel("llm-behavior-eval"), cwd=work)
-                run(*install, "-r", legacy, cwd=work)
+                run(*install, "-r", root_constraints, cwd=work)
                 purelib = run(
                     python,
                     "-c",
@@ -454,7 +449,9 @@ def check_all(group: str | None, work: Path) -> None:
             "group", group_distribution, work, repository, wheel, constraints
         )
         print(f"group: {len(tasks)} tasks", flush=True)
-    tasks = check_requested_alone("root", root(), work, repository, wheel, legacy)
+    tasks = check_requested_alone(
+        "root", root(), work, repository, wheel, root_constraints
+    )
     print(f"root: {len(tasks)} tasks", flush=True)
 
 

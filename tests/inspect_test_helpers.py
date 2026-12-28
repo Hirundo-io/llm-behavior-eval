@@ -5,7 +5,6 @@ so import them as ``from inspect_test_helpers import ...``. Fixtures live in
 ``conftest.py``. Only Inspect test modules import this file.
 """
 
-import ast
 import json
 import threading
 import zipfile
@@ -16,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 from inspect_ai import Task
 from inspect_ai import eval as inspect_eval
@@ -32,6 +32,37 @@ from inspect_ai.model import (
 )
 from inspect_ai.scorer import Metric, Score
 from inspect_ai.util import registry_info
+
+from llm_behavior_eval.common import downloads
+
+
+def serve_downloads(
+    monkeypatch: pytest.MonkeyPatch,
+    respond: Callable[[str], bytes],
+    *,
+    timeout: float = 60,
+) -> list[str]:
+    """Answer ``common.downloads``' requests with ``respond(url)``, offline.
+
+    Only the transport is replaced: checksums and the cache run for real.
+
+    Args:
+        monkeypatch: The test's fixture.
+        respond: The bytes to serve for a URL.
+        timeout: The timeout every request must ask for.
+
+    Returns:
+        The requested URLs, appended as they are requested.
+    """
+    urls: list[str] = []
+
+    def download(url: str, **options: float) -> bytes:
+        assert options == {"timeout": timeout}
+        urls.append(url)
+        return respond(url)
+
+    monkeypatch.setattr(downloads, "download", download)
+    return urls
 
 
 def reduced_metrics(target: Task | Callable[..., Any]) -> list[str]:
@@ -187,27 +218,6 @@ def assert_no_credentials_logged(log: EvalLog, secret: str) -> None:
                 assert secret.encode() not in archive.read(name), name
     else:
         assert secret.encode() not in location.read_bytes()
-
-
-def legacy_literals(file: str, *names: str) -> dict[str, Any]:
-    """Constants of a legacy ``evaluation_utils`` module, read from its source.
-
-    The module is parsed, not imported, so the legacy engine (torch) stays out
-    of a benchmark's light environment.
-
-    Args:
-        file: The module's file name, such as ``prompts.py``.
-        names: Literal constants to read, at module, class or function level.
-    """
-    path = Path(__file__).parents[1] / "llm_behavior_eval" / "evaluation_utils" / file
-    literals: dict[str, Any] = {}
-    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-        if isinstance(node, ast.Assign):
-            for target in node.targets:
-                if isinstance(target, ast.Name) and target.id in names:
-                    literals[target.id] = ast.literal_eval(node.value)
-    assert set(literals) == set(names)
-    return literals
 
 
 def assert_free_text_parity(package: Path) -> None:

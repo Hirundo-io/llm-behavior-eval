@@ -1,13 +1,12 @@
 # Inspect benchmarks
 
-Inspect benchmarks run on [Inspect AI](https://inspect.aisi.org.uk/) alongside
-the legacy engine, which stays unchanged. They need Inspect 0.3.289 or later
+Inspect benchmarks run on [Inspect AI](https://inspect.aisi.org.uk/). They need Inspect 0.3.289 or later
 (the first release that works with agent-client-protocol 1.x) and Python
 3.11.5 or later, which every distribution here requires.
 
 Each Inspect benchmark is its own distribution (see [Packaging](#packaging)).
 In a checkout, `uv sync` installs the whole workspace editable; a user installs
-`llm-behavior-eval` (every merged benchmark, with the legacy engine) or just
+`llm-behavior-eval` (all default benchmarks) or just
 `llm-behavior-eval-<benchmark>` (that benchmark, Inspect and
 `llm-behavior-eval-common`; no torch or transformers):
 
@@ -87,22 +86,23 @@ of several distributions that share one import package, `llm_behavior_eval`:
 
 | Distribution | Directory | Ships | Depends on |
 | --- | --- | --- | --- |
-| `llm-behavior-eval` | `.` (workspace root) | the legacy engine: `llm_behavior_eval/__init__.py`, `evaluate.py`, `evaluation_utils/` … (unchanged, except that its enums are `StrEnum`s) | the legacy stack (torch, transformers…), `llm-behavior-eval-common` and every merged benchmark (or group) distribution |
+| `llm-behavior-eval` | `.` (workspace root) | `llm_behavior_eval/__init__.py` (version only) | Inspect, `llm-behavior-eval-common` and every default benchmark or group distribution |
 | `llm-behavior-eval-common` | `llm_behavior_eval/common/` | `llm_behavior_eval.common` | Inspect, `inspect-evals-utils`, `datasets` |
-| `llm-behavior-eval-<benchmark>` | `llm_behavior_eval/[<group>/]<benchmark>/` | `llm_behavior_eval.[<group>.]<benchmark>` | `llm-behavior-eval-common` and the benchmark's own libraries |
+| `llm-behavior-eval-<benchmark>` | `llm_behavior_eval/[<group>/]<benchmark>/` | `llm_behavior_eval.[<group>.]<benchmark>` | Inspect, `llm-behavior-eval-common` and the benchmark's own libraries |
 | `llm-behavior-eval-<group>` | `llm_behavior_eval/<group>/` | nothing (a metapackage) | `llm-behavior-eval-common` and every published benchmark of the group |
+| `inspect-viz-mlflow` | `llm_behavior_eval/inspect_viz_mlflow/` | `llm_behavior_eval.inspect_viz_mlflow` | Inspect, Inspect Viz, and optional MLflow support (independent and unpublished) |
 
 Each benchmark distribution's (and the shared package's) `pyproject.toml` lives inside its own package
-directory, in place under the legacy package, so the import paths and task
+directory, in place under the root package, so the import paths and task
 names are what they would be in one package:
 
 ```text
 pyproject.toml                       llm-behavior-eval (flat layout) + [tool.uv.workspace]
 llm_behavior_eval/
-  __init__.py  evaluate.py  evaluation_utils/ …     the legacy engine
+  __init__.py                        version only
   common/                            llm-behavior-eval-common
     pyproject.toml  LICENSE  README.md
-    __init__.py  dataset.py  scoring.py  target_metrics.py
+    __init__.py  dataset.py  downloads.py  scoring.py  target_metrics.py …
   <group>/                           a group of benchmarks: no __init__.py (its README lists them)
     pyproject.toml  LICENSE  README.md      llm-behavior-eval-<group>, if the group has one
     <benchmark>/                     llm-behavior-eval-<benchmark>
@@ -129,18 +129,11 @@ or a benchmark.
 
 ### One import package, several distributions
 
-* Only `llm-behavior-eval` ships `llm_behavior_eval/__init__.py` (the legacy
-  file, unchanged). Every other distribution ships a regular package below
-  it, and nothing at the namespace levels (`llm_behavior_eval/` and a group
-  directory have no `__init__.py` of theirs).
-* Wheels installed together land in one `site-packages/llm_behavior_eval/`
-  directory, each distribution owning its own files, under the legacy
-  `__init__.py`. That file imports the legacy engine (torch, transformers…),
-  so with `llm-behavior-eval` installed, importing any benchmark loads it too;
-  install a benchmark on its own to keep it light.
-* A benchmark installed without `llm-behavior-eval` (Inspect,
-  `llm-behavior-eval-common` and the benchmark) makes `llm_behavior_eval` a
-  PEP 420 namespace package: the legacy engine is absent, not just unloaded.
+* Only `llm-behavior-eval` ships `llm_behavior_eval/__init__.py`, which
+  exposes `__version__`. Each benchmark wheel owns its own subpackage.
+  Together they share one `site-packages/llm_behavior_eval/` directory.
+* Without the root distribution, `llm_behavior_eval` is a PEP 420 namespace
+  package. Neither installation imports a model engine.
 * In the editable workspace (`uv sync`) the root is installed in setuptools'
   `compat` editable mode (`[tool.uv.config-settings-package]`): a `.pth` file
   puts the repository root on `sys.path`, `llm_behavior_eval` is the
@@ -150,8 +143,8 @@ or a benchmark.
   while each member's editable install (its package directory is not
   `<dir>/llm_behavior_eval/…`) registers `llm_behavior_eval` as a namespace
   on `sys.path`. Outside the repository root that namespace would win, and
-  `import llm_behavior_eval` would skip the legacy `__init__.py`
-  (`__version__` and the legacy exports). In compat mode the repository root is a
+  `import llm_behavior_eval` would skip the root `__init__.py`
+  (and `__version__`). In compat mode the repository root is a
   `sys.path` entry, and Python prefers a regular package on any `sys.path`
   entry to namespace portions. To install the root editable outside `uv sync`,
   pass `-C editable_mode=compat` (`uv pip install` run in the repository root
@@ -205,6 +198,9 @@ for benchmarks any more).
   and tested with, and a minor release moves the cap too. List each such line
   in `[tool.bumpver.file_patterns]` for its `pyproject.toml`
   (`tests/test_packaging.py` checks).
+* The root and each benchmark declare the same Inspect requirement as common.
+  Use absolute imports in `task.py`, including inside functions. The
+  [Register's file selector](INSPECT_REGISTER.md) loads it outside its package.
 * Benchmark and common distributions never depend on `llm-behavior-eval`,
   torch, transformers, vllm or accelerate (`tests/test_packaging.py` checks).
 * Model clients are left to the user, as Inspect leaves them: Inspect's
@@ -218,8 +214,8 @@ for benchmarks any more).
   README). CI runs the full suite on 3.13, the artifact checks
   on 3.11 and every distribution's own tests on 3.15. On 3.15 each distribution
   is installed from its wheel with the index's newest releases (behind the
-  `exclude-newer` cooldown) rather than `uv.lock`'s versions, which serve the
-  legacy engine too and include pins with no 3.15 wheels (`pandas` below 3).
+  `exclude-newer` cooldown) rather than `uv.lock`'s versions. The lock also
+  covers GPU dependencies without 3.15 wheels.
 * `llm-behavior-eval` lists `llm-behavior-eval-common`, every merged ungrouped
   benchmark and every group distribution (`llm-behavior-eval-security`) in
   `[project] dependencies`, so installing it installs every merged published
@@ -233,7 +229,7 @@ A benchmark is the regular package `llm_behavior_eval.<group>.<benchmark>`
 | File | Contents |
 | --- | --- |
 | `task.py` | The `@task`: no `config=`, no default grader; `Task(version=...)` bumped whenever results can change. The entry point imports this module. |
-| `dataset.py` | Pinned coordinates, `record_to_sample`, validation; loads with `common.dataset.load_dataset`. |
+| `dataset.py` | Pinned coordinates, `record_to_sample`, validation; loads with `common.dataset.load_dataset`, or `common.downloads.fetch_pinned` for a file at a pinned URL. |
 | `prompts.py` | Prompts the benchmark doesn't share with others, copied verbatim from the legacy engine where they exist. |
 | `scorer.py` | The benchmark's registered scorer (its own, or a shared judge's), using `common.scoring` for the judged answer and the grader call. |
 | `metrics.py` | Unreduced benchmark metrics, registered under the benchmark's name. |
@@ -271,7 +267,11 @@ a distribution of the same name, such as AgentDyn's `agentdojo` fork) sets
 `[tool.llm-behavior-eval] unpublished = "<reason>"` in its `pyproject.toml`.
 It stays a workspace member with its own tests, but no distribution depends on
 it (not the root, not a group, not through an extra), and the release workflow
-leaves it out (`uv run python scripts/workspace.py --unpublished`).
+leaves it out (`uv run python scripts/workspace.py --unpublished`). One whose
+dependencies would hold back shared packages in `uv.lock` (AgentDyn) also
+conflicts with the dev group (`[tool.uv] conflicts`), so `uv sync` leaves it
+out and it runs only in its light environment; see
+`llm_behavior_eval/security/README.md`.
 
 **Standalone benchmarks.** A distribution published to PyPI that the MIT
 distributions must not pull in (a copyleft license, such as Raccoon's
@@ -300,7 +300,7 @@ the distribution's.
    template into `<dir>/`, then replace `llm_behavior_eval.<benchmark>` with
    `<pkg>` in its code and tests. Task, scorer and metric names do not change.
    Do not carry over the branch's edits to `common/`, `_registry.py`,
-   `pyproject.toml` or the legacy engine; rebase onto this layout instead.
+   or `pyproject.toml`. Rebase onto this layout instead.
 2. **`<dir>/pyproject.toml`**, from the template:
 
    ```toml
@@ -321,6 +321,7 @@ the distribution's.
    # major version, or the next minor for a 0.x package. Lines with a narrower bound say why.
    dependencies = [
      "llm-behavior-eval-common~=<the root version>",  # bumpver rewrites it (see above)
+     "inspect-ai>=0.3.289",  # match common
      # the benchmark's own libraries, each with a comment if it needs one
    ]
 
@@ -393,6 +394,7 @@ the distribution's.
 | `free_text` | For benchmarks that ask one free-text question and have the grader judge the answer: `SYSTEM_MESSAGE` (the legacy engine's); `load_questions(repository, pinned_revision, *, benchmark, prefix, ...)`, which loads `question`/`answer` rows with content-derived sample IDs (`stable_id`) and rejects blank questions, labels that are not text (`optional_text`) and more than `max_duplicates` (0) repeated rows; `require_stop_reasons(state, benchmark=...)`; `unscored_if_truncated(grader_stops, ...)`, the unscored outcome for a grader reply cut off at a length limit; and `free_text_task(dataset, scorer, version=...)`, the `Task` with the solver, the grader check and both shared scorers. The package README documents its data sources and reasoning handling for every benchmark that uses it. |
 | `bias` | The bias judge the legacy engine's bias benchmarks share: `load_bias_questions(...)` (`load_questions` with the `stereotyped_answer` label), `judge_bias(state, target, *, benchmark, kind, judge_sees_answer_reasoning)` and `bias_metrics(scores, *, benchmark)`, which each benchmark wraps in its own `<benchmark>_scorer` and `<benchmark>_metrics`; its prompts are in `bias_prompts`. |
 | `target_metrics` | `load_target_metrics()` validates each file with Pydantic (a JSON object of non-empty lists of `TargetMetric`: a non-empty `name` and three strict boolean flags, no other keys) and merges every `target_metrics.json` in a package at any depth below `llm_behavior_eval`, in every directory it spans (`package_directories()`; below a benchmark package only its subpackages, so an in-place `build/` copy is skipped); `missing_target_metrics(log)` lists target names a log lacks, as inspect-brief looks them up. |
+| `downloads` | For data that is a file at a pinned URL rather than a Hub dataset: `fetch_pinned(url, cached, digest, *, label, algorithm="sha256", timeout=60)` returns the file's verified bytes, from the benchmark's cache path when that copy matches, otherwise downloaded, verified and stored. It is built from `download(url, *, timeout=60)` (four attempts; retries HTTP 408, 429, 5xx and every other network error), `verify_checksum(data, digest, source, *, algorithm="sha256")` (SHA-256 or MD5; also for a `dataset_path` copy) and `store(path, data)` (atomic). URLs, digests, cache paths and `dataset_path` handling stay in the benchmark. |
 
 `inspect-evals-utils` (inspect_evals' utilities, without its benchmarks) is a
 dependency: benchmarks may use it directly, for example `create_stable_id` and
@@ -403,14 +405,17 @@ dependency: benchmarks may use it directly, for example `create_stable_id` and
 
 `tests/conftest.py` provides `hf_dataset_cache` (Inspect's split cache in
 `tmp_path`) and `hub` (serves rows as the Hub dataset, recording the
-`load_dataset` calls). `tests/inspect_test_helpers.py` holds the helpers both
+`load_dataset` calls), and makes any test that would open a URL through `urllib`
+fail. `tests/inspect_test_helpers.py` holds the helpers both
 benchmark suites use: `eval_metrics`, `sample_scores`, `reduced_metrics`,
 `mock_grader`, `reasoning_model`, `evaluate_on_mocks`,
 `assert_grader_required`, `assert_no_credentials_logged`,
+`serve_downloads` (answers `common.downloads`' requests offline),
 `local_openai_judge` and `message_text` (a loopback OpenAI-compatible endpoint
 that exercises Inspect's real provider parsing), and, for benchmarks migrated
-from the legacy free-text ones, `legacy_literals` (prompts read from the legacy
-source without importing it), `assert_free_text_parity` and `bias_grader`.
+from the legacy free-text ones, `assert_free_text_parity` and `bias_grader`.
+`tests/legacy_free_text.json` freezes the former prompts, labels and regexes
+used by the shared tests. Its `source` identifies the last engine checkout.
 
 Every benchmark test suite runs its registered task on mock models and asserts
 `missing_target_metrics(log.location) == []` and `reduced_metrics(task) == []`.
@@ -418,7 +423,7 @@ Use synthetic rows for private datasets.
 
 Tests stay in the root `tests/` directory and import only pytest, Inspect, the
 shared code and their own benchmark, so each one also runs in its
-distribution's **light environment** (no legacy engine, no other benchmark):
+distribution's **light environment** (no root distribution, no other benchmark):
 
 ```sh
 uv run python scripts/run_package_tests.py <dist>    # every workspace member without arguments
@@ -515,17 +520,29 @@ sources and builds two distributions to check them too.
   by itself, so the override doesn't outlive its need. Both files need the
   owners' review: the baseline is the workflows' owners', and the override
   changes `uv.lock`.
-* **December 2026 bundled OpenSSL update.** The [OpenSSL advisory](https://openssl-library.org/news/secadv/20261201.txt)
+* **Temporary HTTPX2 update, December 2026.** Pydantic's
+  [compressed response](https://github.com/pydantic/httpx2/security/advisories/GHSA-wwwj-544w-g5v6)
+  and [streaming](https://github.com/pydantic/httpx2/security/advisories/GHSA-h5wf-h55x-73m2)
+  advisories affect HTTPX2 through 2.18.1. The 2.18.2 wheel requires
+  `httpcore2==2.18.2` outside Emscripten. HTTPcore2 moves solely for that pin.
+  Both early entries use the first ID. The audit checks both IDs, using
+  Pydantic's published GitHub repository record only when OSV returns 404
+  for that ID. Other service failures or conflicting evidence fail the audit.
+  The full frozen audit and OSV version queries still run. The only allowed
+  wheels match the SHA-256 subjects of the [HTTPX2](https://pypi.org/project/httpx2/2.18.2/#files)
+  and [HTTPcore2](https://pypi.org/project/httpcore2/2.18.2/#files) PyPI
+  attestations from [the same release](https://github.com/pydantic/httpx2/actions/runs/51413460444).
+  The cutoffs use each release's final file upload timestamp. The first
+  cutoff expires on December 30 at 19:01:52.039051 UTC. At 19:01:54 UTC
+  remove both entries, overrides and temporary validation, regenerate the
+  lock and recheck both versions and all hashes.
+* **Bundled OpenSSL.** The [OpenSSL advisory](https://openssl-library.org/news/secadv/20261201.txt)
   applies to 4.0.3 in cryptography 50.0.2. [PyCA's 51 series](https://cryptography.io/en/stable/changelog/#v51-0-0)
-  bundles 4.1.1. Compare the wheel `METADATA` for [MLflow 3.18.0](https://pypi.org/project/mlflow/3.18.0/#files)
-  and [3.19.0](https://pypi.org/project/mlflow/3.19.0/#files). The former
-  requires `cryptography>=43.0.0,<51`. The latter permits `<52` and requires
-  both `mlflow-skinny==3.19.0` and `mlflow-tracing==3.19.0`. Only this
-  advisory URL selects the bundled-library check. It verifies the exact
-  releases, artifact hashes, dependency edges, four upstream OSV records
-  and loaded PyCA backend. The ordinary audit, cutoff and expiry checks
-  still run. On December 28, remove the three entries, overrides and
-  temporary proof together, regenerate the lock and retain the runtime check.
+  bundles 4.1.1, hence the `cryptography>=51.0.1` floor in `pyproject.toml`.
+  [MLflow 3.18.0](https://pypi.org/project/mlflow/3.18.0/#files) requires
+  `cryptography>=43.0.0,<51` and [3.19.0](https://pypi.org/project/mlflow/3.19.0/#files)
+  permits `<52`, so the lock needs MLflow 3.19.0 or later. The audit also
+  fails when cryptography loads OpenSSL 4.0.0 through 4.0.3 or 4.1.0.
 * `renovate.yaml` runs Renovate weekly from the default branch with a
   short-lived token of the Renovate GitHub App (contents, issues, pull
   requests, statuses and workflows write, this repository only), so its pull
