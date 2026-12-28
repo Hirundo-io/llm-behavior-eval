@@ -14,7 +14,7 @@ requires-python = ">=3.11.5"
 dependencies = [
   "inspect-ai>=0.3.289",
   "inspect-viz>=0.4.3,<0.5",
-  "pandas>=2.2.2,<3",
+  "pandas>=3.1.2,<4",
   "typer>=0.29.3,<0.30",
 ]
 
