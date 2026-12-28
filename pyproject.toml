@@ -57,7 +57,7 @@ dependencies = [
   "torch<3.0.0",
   # Gemma 4 uses guarded per-layer configs; keep one vLLM/Transformers pair (vLLM 0.35
   # requires Transformers below 5.26). 5.25.0 fixes GHSA-p9cj-vqc4-6qf6.
-  "transformers>=5.25.0,<5.26",
+  "transformers>=5.27.1,<5.28",
   "networkx<4.0.0",
   # Typer 0.27 bundles Click; older Typer loses argument help with Click 8.5.
   "typer>=0.29.3,<0.30",
