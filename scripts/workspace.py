@@ -1,7 +1,7 @@
 """The repository's distributions, read from the uv workspace configuration.
 
-The root ``pyproject.toml`` is the ``llm-behavior-eval`` distribution (the
-legacy engine) and the workspace root; ``[tool.uv.workspace] members`` lists
+The root ``pyproject.toml`` is the ``llm-behavior-eval`` distribution and
+the workspace root. ``[tool.uv.workspace] members`` lists
 the benchmark distributions and the shared package, each a directory inside
 ``llm_behavior_eval/`` that holds its package and its ``pyproject.toml`` (see "Packaging" in
 ``INSPECT_MIGRATION.md``). Tests and the scripts in this directory read the
@@ -348,7 +348,7 @@ class Distribution:
 
 
 def root() -> Distribution:
-    """The ``llm-behavior-eval`` distribution (legacy engine, workspace root).
+    """The ``llm-behavior-eval`` distribution (workspace root).
 
     Returns:
         The distribution at the repository root.

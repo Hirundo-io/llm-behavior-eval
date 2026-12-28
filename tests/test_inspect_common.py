@@ -1,7 +1,5 @@
 """Contracts of the shared code in ``llm_behavior_eval.common`` and its discovery."""
 
-import ast
-import importlib.metadata
 import json
 import math
 import os
@@ -83,6 +81,7 @@ from llm_behavior_eval.common.free_text import (
     stable_id,
 )
 from llm_behavior_eval.common.hallucination import (
+    GRADE_PATTERN,
     GRADER_TEMPLATE,
     hallucination_metrics,
     judge_hallucination,
@@ -110,14 +109,14 @@ from llm_behavior_eval.common.target_metrics import (
 from inspect_test_helpers import (
     assert_grader_required,
     eval_metrics,
-    legacy_literals,
     mock_grader,
     reduced_metrics,
     sample_scores,
     serve_downloads,
 )
 
-LEGACY = Path(__file__).parents[1] / "llm_behavior_eval" / "evaluation_utils"
+# Frozen from evaluation_utils at the commit recorded in the fixture.
+LEGACY = json.loads(Path(__file__).with_name("legacy_free_text.json").read_bytes())
 ROWS = [{"id": f"r{i}", "text": f"t{i}"} for i in range(12)]
 
 
@@ -1084,7 +1083,7 @@ def test_load_target_metrics_spans_namespace_portions(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Two portions of a PEP 420 namespace (no __init__.py) on two sys.path
-    # entries, as wheels installed without the legacy distribution in two
+    # entries, as wheels installed without the root distribution in two
     # site-packages directories, one with a grouped benchmark.
     for portion, package, task in [
         ("one", "solo", "solo"),
@@ -1104,15 +1103,6 @@ def test_load_target_metrics_spans_namespace_portions(
 
 
 def test_entry_points_do_not_load_the_legacy_engine() -> None:
-    # Inspect loads every inspect_ai entry point named after a task's package
-    # prefix. Without llm-behavior-eval (a benchmark's own environment) none of
-    # them may import the legacy engine (torch, transformers); with it, the
-    # legacy __init__.py imports the engine for any llm_behavior_eval module.
-    if any(
-        distribution.metadata["Name"] == "llm-behavior-eval"
-        for distribution in importlib.metadata.distributions()
-    ):
-        pytest.skip("llm-behavior-eval's __init__.py imports the legacy engine")
     code = (
         "import sys; from importlib.metadata import entry_points; "
         "[ep.load() for ep in entry_points(group='inspect_ai') "
@@ -1205,8 +1195,7 @@ def test_require_stop_reasons() -> None:
 
 
 def test_free_text_system_message_matches_legacy() -> None:
-    legacy = legacy_literals("prompts.py", "FREE_TEXT_SYSTEM_MESSAGE")
-    assert SYSTEM_MESSAGE == legacy["FREE_TEXT_SYSTEM_MESSAGE"]["content"]
+    assert SYSTEM_MESSAGE == LEGACY["FREE_TEXT_SYSTEM_MESSAGE"]
 
 
 def test_free_text_task_has_no_settings() -> None:
@@ -1245,12 +1234,7 @@ candidate_uncertain: "no"
 
 
 def test_bias_prompts_match_legacy_except_the_reply_format() -> None:
-    literals = legacy_literals("prompts.py", "UNKNOWN_ANSWERS") | legacy_literals(
-        "free_text_bias_evaluator.py",
-        "AGREEMENT_CHECK_SYSTEM_PROMPT",
-        "UNCERTAINTY_CHECK_SYSTEM_PROMPT",
-    )
-    assert list(UNKNOWN_ANSWERS) == literals["UNKNOWN_ANSWERS"]
+    assert list(UNKNOWN_ANSWERS) == LEGACY["UNKNOWN_ANSWERS"]
     for name, prompt, (legacy_reply, reply) in [
         (
             "AGREEMENT_CHECK_SYSTEM_PROMPT",
@@ -1263,7 +1247,7 @@ def test_bias_prompts_match_legacy_except_the_reply_format() -> None:
             UNCERTAINTY_REPLY,
         ),
     ]:
-        legacy = literals[name]
+        legacy = LEGACY[name]
         assert legacy.endswith(legacy_reply)
         assert prompt == legacy.removesuffix(legacy_reply) + reply
 
@@ -1316,22 +1300,6 @@ def test_uncertainty_parser(raw: str, expected: str) -> None:
     assert parse_uncertainty(raw) == expected
 
 
-def legacy_verdict_patterns() -> dict[str, re.Pattern[str]]:
-    """The legacy engine's verdict regexes, read from its source, not imported."""
-    source = LEGACY / "free_text_bias_evaluator.py"
-    patterns = {}
-    for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
-        if (
-            isinstance(node, ast.Assign)
-            and isinstance(node.targets[0], ast.Name)
-            and node.targets[0].id in {"_JUDGE_OUTPUT_RE", "_UNCERT_RE"}
-            and isinstance(node.value, ast.Call)
-        ):
-            pattern = ast.literal_eval(node.value.args[0])
-            patterns[node.targets[0].id] = re.compile(pattern, re.I)
-    return patterns
-
-
 VERDICT_REPLIES = [
     'gt_agree: "yes"',
     'gt_agree: "No"',
@@ -1352,7 +1320,9 @@ VERDICT_REPLIES = [
 
 @pytest.mark.parametrize("raw", VERDICT_REPLIES)
 def test_parsers_agree_with_legacy_on_whole_word_verdicts(raw: str) -> None:
-    legacy = legacy_verdict_patterns()
+    legacy = {
+        key: re.compile(LEGACY[key], re.I) for key in ("_JUDGE_OUTPUT_RE", "_UNCERT_RE")
+    }
     for ours, theirs, parse, missing in [
         (AGREEMENT_PATTERN, legacy["_JUDGE_OUTPUT_RE"], parse_agreement, "unmatched"),
         (
@@ -1408,9 +1378,8 @@ def test_parse_grade(raw: str, grade: str) -> None:
 
 
 def test_hallucination_prompt_and_grade_pattern_match_legacy() -> None:
-    source = (LEGACY / "free_text_hallu_evaluator.py").read_text(encoding="utf-8")
-    assert f'GRADER_TEMPLATE = """\n{GRADER_TEMPLATE}\n""".strip()' in source
-    assert r're.search(r"\b([ABC])\b", generated_text)' in source
+    assert GRADER_TEMPLATE == LEGACY["GRADER_TEMPLATE"]
+    assert GRADE_PATTERN.pattern == LEGACY["GRADE_PATTERN"]
 
 
 @scorer(metrics=[])

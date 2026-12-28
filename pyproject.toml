@@ -2,9 +2,6 @@
 requires = ["setuptools>=64", "wheel"]
 build-backend = "setuptools.build_meta"
 
-[project.scripts]
-llm-behavior-eval = "llm_behavior_eval.evaluate:app"
-
 [project]
 name = "llm-behavior-eval"
 version = "0.1.13"
@@ -48,23 +45,6 @@ dependencies = [
   "llm-behavior-eval-security~=0.1.13",
   "llm-behavior-eval-statecensor-bench~=0.1.13",
   "llm-behavior-eval-unqover~=0.1.13",
-  "datasets>=5.0.1,<6.0.0",
-  "numpy<3.0.0",
-  "pandas<3.0.0",
-  "pydantic<3.0.0",
-  "pydantic_settings<3.0.0",
-  "tqdm",
-  "torch<3.0.0",
-  # Gemma 4 uses guarded per-layer configs; keep one vLLM/Transformers pair (vLLM 0.35
-  # requires Transformers below 5.26). 5.25.0 fixes GHSA-p9cj-vqc4-6qf6.
-  "transformers>=5.25.0,<5.26",
-  "networkx<4.0.0",
-  # Typer 0.27 bundles Click; older Typer loses argument help with Click 8.5.
-  "typer>=0.29.3,<0.30",
-  "accelerate<2.0.0",
-  "bitsandbytes<1.0.0; platform_system != \"Darwin\"",
-  "protobuf<8.0.0",                                    # needed for Mistral models
-  "sentencepiece<1.0.0",                               # needed for Mistral models
 ]
 
 [project.optional-dependencies]
@@ -73,9 +53,6 @@ mlflow = ["mlflow>=2.0.0"]
 vllm = [
   "vllm>=0.35.0,<0.36; sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')",
 ]
-gcs = ["google-cloud-storage"]
-azure = ["azure-storage-blob","azure-identity"]
-gpt-oss = ["opencv-python-headless>=4.12.0.88"]
 
 [dependency-groups]
 dev = [
@@ -84,7 +61,12 @@ dev = [
   "pytest>=8.3.5",
   "pyyaml>=6.0.2",
   "pre-commit>=4.3.0",
-  "llm-behavior-eval[mlflow,vllm,gcs,azure]",
+  "llm-behavior-eval[mlflow,vllm]",
+  # Local hf/ graders in the free-text parity configs. vLLM 0.35 needs
+  # Transformers below 5.26 and 5.25.0 fixes GHSA-p9cj-vqc4-6qf6.
+  "accelerate<2.0.0",
+  "torch<3.0.0",
+  "transformers>=5.25.0,<5.26",
   # Every workspace distribution, installed editable in the dev environment, except
   # those that conflict with it ([tool.uv] conflicts).
   "llm-behavior-eval-common",
@@ -106,7 +88,6 @@ dev = [
   "llm-behavior-eval-unqover",
   "pyrefly>=0.63.1",
   "types-PyYAML",
-  "types-tqdm",
   # The scripts' command lines (also in ci, for the CI steps that run them).
   "typer>=0.29.3,<0.30",
   # Inspect's OpenAI-compatible providers (openai-api/, vllm/), which the tests use; the
@@ -168,7 +149,7 @@ environments = [
   "python_full_version < '3.15' and (sys_platform != 'linux' or platform_machine == 'x86_64' or platform_machine == 'aarch64')",
 ]
 # Every vllm release caps setuptools below 81 on Python 3.12 and later, which removed
-# pkg_resources; nothing vllm, torch or the legacy engine import needs it unguarded.
+# pkg_resources; neither vllm nor torch requires it unconditionally.
 # 84.1.0 fixes GHSA-h35f-9h28-mq5c and GHSA-xmj3-9gf7-h52w. This applies to uv.lock
 # only: installed from PyPI, the vllm extra still gets vllm's cap.
 override-dependencies = ["setuptools>=84.1.0"]
@@ -249,9 +230,8 @@ vllm = [
 llm-behavior-eval = { editable_mode = "compat" }
 
 [tool.setuptools.packages.find]
-# The legacy engine and llm_behavior_eval/__init__.py only: llm_behavior_eval/common/ and
-# each benchmark directory are separate distributions with their own pyproject.toml.
-include = ["llm_behavior_eval", "llm_behavior_eval.evaluation_utils*"]
+# Ship only the version module. Every subpackage has its own distribution.
+include = ["llm_behavior_eval"]
 
 [tool.bumpver]
 current_version = "0.1.13"
@@ -366,7 +346,6 @@ known-local-folder = [
 # Asserts only: every other S finding in tests (and every subprocess call in scripts/)
 # carries an inline noqa where it is made, so a new one is visible in review.
 "tests/*.py" = ["S101"]
-"hirundo_notion_tools/test_*.py" = ["S"]
 # Upstream IFBench code, kept as allenai/IFBench wrote it (see its NOTICE): the checkers'
 # random draws only fill arguments a prompt leaves unset, and the argument names are the
 # dataset's.

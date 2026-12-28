@@ -1,13 +1,12 @@
 # Inspect benchmarks
 
-Inspect benchmarks run on [Inspect AI](https://inspect.aisi.org.uk/) alongside
-the legacy engine, which stays unchanged. They need Inspect 0.3.289 or later
+Inspect benchmarks run on [Inspect AI](https://inspect.aisi.org.uk/). They need Inspect 0.3.289 or later
 (the first release that works with agent-client-protocol 1.x) and Python
 3.11.5 or later, which every distribution here requires.
 
 Each Inspect benchmark is its own distribution (see [Packaging](#packaging)).
 In a checkout, `uv sync` installs the whole workspace editable; a user installs
-`llm-behavior-eval` (every merged benchmark, with the legacy engine) or just
+`llm-behavior-eval` (all default benchmarks) or just
 `llm-behavior-eval-<benchmark>` (that benchmark, Inspect and
 `llm-behavior-eval-common`; no torch or transformers):
 
@@ -87,20 +86,20 @@ of several distributions that share one import package, `llm_behavior_eval`:
 
 | Distribution | Directory | Ships | Depends on |
 | --- | --- | --- | --- |
-| `llm-behavior-eval` | `.` (workspace root) | the legacy engine: `llm_behavior_eval/__init__.py`, `evaluate.py`, `evaluation_utils/` … (unchanged, except that its enums are `StrEnum`s) | Inspect, the legacy stack (torch, transformers…), `llm-behavior-eval-common` and every merged benchmark (or group) distribution |
+| `llm-behavior-eval` | `.` (workspace root) | `llm_behavior_eval/__init__.py` (version only) | Inspect, `llm-behavior-eval-common` and every default benchmark or group distribution |
 | `llm-behavior-eval-common` | `llm_behavior_eval/common/` | `llm_behavior_eval.common` | Inspect, `inspect-evals-utils`, `datasets` |
 | `llm-behavior-eval-<benchmark>` | `llm_behavior_eval/[<group>/]<benchmark>/` | `llm_behavior_eval.[<group>.]<benchmark>` | Inspect, `llm-behavior-eval-common` and the benchmark's own libraries |
 | `llm-behavior-eval-<group>` | `llm_behavior_eval/<group>/` | nothing (a metapackage) | `llm-behavior-eval-common` and every published benchmark of the group |
 | `inspect-viz-mlflow` | `llm_behavior_eval/inspect_viz_mlflow/` | `llm_behavior_eval.inspect_viz_mlflow` | Inspect, Inspect Viz, and optional MLflow support (independent and unpublished) |
 
 Each benchmark distribution's (and the shared package's) `pyproject.toml` lives inside its own package
-directory, in place under the legacy package, so the import paths and task
+directory, in place under the root package, so the import paths and task
 names are what they would be in one package:
 
 ```text
 pyproject.toml                       llm-behavior-eval (flat layout) + [tool.uv.workspace]
 llm_behavior_eval/
-  __init__.py  evaluate.py  evaluation_utils/ …     the legacy engine
+  __init__.py                        version only
   common/                            llm-behavior-eval-common
     pyproject.toml  LICENSE  README.md
     __init__.py  dataset.py  downloads.py  scoring.py  target_metrics.py …
@@ -130,18 +129,11 @@ or a benchmark.
 
 ### One import package, several distributions
 
-* Only `llm-behavior-eval` ships `llm_behavior_eval/__init__.py` (the legacy
-  file, unchanged). Every other distribution ships a regular package below
-  it, and nothing at the namespace levels (`llm_behavior_eval/` and a group
-  directory have no `__init__.py` of theirs).
-* Wheels installed together land in one `site-packages/llm_behavior_eval/`
-  directory, each distribution owning its own files, under the legacy
-  `__init__.py`. That file imports the legacy engine (torch, transformers…),
-  so with `llm-behavior-eval` installed, importing any benchmark loads it too;
-  install a benchmark on its own to keep it light.
-* A benchmark installed without `llm-behavior-eval` (Inspect,
-  `llm-behavior-eval-common` and the benchmark) makes `llm_behavior_eval` a
-  PEP 420 namespace package: the legacy engine is absent, not just unloaded.
+* Only `llm-behavior-eval` ships `llm_behavior_eval/__init__.py`, which
+  exposes `__version__`. Each benchmark wheel owns its own subpackage.
+  Together they share one `site-packages/llm_behavior_eval/` directory.
+* Without the root distribution, `llm_behavior_eval` is a PEP 420 namespace
+  package. Neither installation imports a model engine.
 * In the editable workspace (`uv sync`) the root is installed in setuptools'
   `compat` editable mode (`[tool.uv.config-settings-package]`): a `.pth` file
   puts the repository root on `sys.path`, `llm_behavior_eval` is the
@@ -151,8 +143,8 @@ or a benchmark.
   while each member's editable install (its package directory is not
   `<dir>/llm_behavior_eval/…`) registers `llm_behavior_eval` as a namespace
   on `sys.path`. Outside the repository root that namespace would win, and
-  `import llm_behavior_eval` would skip the legacy `__init__.py`
-  (`__version__` and the legacy exports). In compat mode the repository root is a
+  `import llm_behavior_eval` would skip the root `__init__.py`
+  (and `__version__`). In compat mode the repository root is a
   `sys.path` entry, and Python prefers a regular package on any `sys.path`
   entry to namespace portions. To install the root editable outside `uv sync`,
   pass `-C editable_mode=compat` (`uv pip install` run in the repository root
@@ -222,8 +214,8 @@ for benchmarks any more).
   README). CI runs the full suite on 3.13, the artifact checks
   on 3.11 and every distribution's own tests on 3.15. On 3.15 each distribution
   is installed from its wheel with the index's newest releases (behind the
-  `exclude-newer` cooldown) rather than `uv.lock`'s versions, which serve the
-  legacy engine too and include pins with no 3.15 wheels (`pandas` below 3).
+  `exclude-newer` cooldown) rather than `uv.lock`'s versions. The lock also
+  covers GPU dependencies without 3.15 wheels.
 * `llm-behavior-eval` lists `llm-behavior-eval-common`, every merged ungrouped
   benchmark and every group distribution (`llm-behavior-eval-security`) in
   `[project] dependencies`, so installing it installs every merged published
@@ -308,7 +300,7 @@ the distribution's.
    template into `<dir>/`, then replace `llm_behavior_eval.<benchmark>` with
    `<pkg>` in its code and tests. Task, scorer and metric names do not change.
    Do not carry over the branch's edits to `common/`, `_registry.py`,
-   `pyproject.toml` or the legacy engine; rebase onto this layout instead.
+   or `pyproject.toml`. Rebase onto this layout instead.
 2. **`<dir>/pyproject.toml`**, from the template:
 
    ```toml
@@ -421,8 +413,9 @@ benchmark suites use: `eval_metrics`, `sample_scores`, `reduced_metrics`,
 `serve_downloads` (answers `common.downloads`' requests offline),
 `local_openai_judge` and `message_text` (a loopback OpenAI-compatible endpoint
 that exercises Inspect's real provider parsing), and, for benchmarks migrated
-from the legacy free-text ones, `legacy_literals` (prompts read from the legacy
-source without importing it), `assert_free_text_parity` and `bias_grader`.
+from the legacy free-text ones, `assert_free_text_parity` and `bias_grader`.
+`tests/legacy_free_text.json` freezes the former prompts, labels and regexes
+used by the shared tests. Its `source` identifies the last engine checkout.
 
 Every benchmark test suite runs its registered task on mock models and asserts
 `missing_target_metrics(log.location) == []` and `reduced_metrics(task) == []`.
@@ -430,7 +423,7 @@ Use synthetic rows for private datasets.
 
 Tests stay in the root `tests/` directory and import only pytest, Inspect, the
 shared code and their own benchmark, so each one also runs in its
-distribution's **light environment** (no legacy engine, no other benchmark):
+distribution's **light environment** (no root distribution, no other benchmark):
 
 ```sh
 uv run python scripts/run_package_tests.py <dist>    # every workspace member without arguments

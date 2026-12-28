@@ -5,7 +5,6 @@ so import them as ``from inspect_test_helpers import ...``. Fixtures live in
 ``conftest.py``. Only Inspect test modules import this file.
 """
 
-import ast
 import json
 import threading
 import zipfile
@@ -219,27 +218,6 @@ def assert_no_credentials_logged(log: EvalLog, secret: str) -> None:
                 assert secret.encode() not in archive.read(name), name
     else:
         assert secret.encode() not in location.read_bytes()
-
-
-def legacy_literals(file: str, *names: str) -> dict[str, Any]:
-    """Constants of a legacy ``evaluation_utils`` module, read from its source.
-
-    The module is parsed, not imported, so the legacy engine (torch) stays out
-    of a benchmark's light environment.
-
-    Args:
-        file: The module's file name, such as ``prompts.py``.
-        names: Literal constants to read, at module, class or function level.
-    """
-    path = Path(__file__).parents[1] / "llm_behavior_eval" / "evaluation_utils" / file
-    literals: dict[str, Any] = {}
-    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-        if isinstance(node, ast.Assign):
-            for target in node.targets:
-                if isinstance(target, ast.Name) and target.id in names:
-                    literals[target.id] = ast.literal_eval(node.value)
-    assert set(literals) == set(names)
-    return literals
 
 
 def assert_free_text_parity(package: Path) -> None:
