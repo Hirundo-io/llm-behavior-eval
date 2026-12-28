@@ -137,16 +137,18 @@ conflicts = [
   [{ package = "llm-behavior-eval-agentdyn" }, { group = "dev" }],
 ]
 preview-features = ["package-conflicts"]
-# Lock for Linux on x86_64 and aarch64, and for every other operating system. Other
-# Linux machines lack Torch 2.11 and later (its NVIDIA dependencies publish x86_64 and
-# aarch64 wheels only); once the vllm sources below split the lock by machine, they
-# would share a fork with Windows and hold its Torch back to 2.10. The packages
-# built from this workspace still install there, from PyPI, as before.
+# Lock for Linux on x86_64 and aarch64 and all other platforms except Emscripten.
+# pandas 3 splits the resolution on Emscripten for tzdata, but Torch publishes no
+# wheels there. This exclusion only affects uv.lock.
+# Other Linux machines lack Torch 2.11 and later because its NVIDIA dependencies
+# publish only x86_64 and aarch64 wheels. Once the vllm sources below split the lock
+# by machine, they would share a fork with Windows and hold its Torch back to 2.10.
+# The packages built from this workspace still install there from PyPI.
 # Lock below Python 3.15 only: the Linux GPU stack's PyNvVideoCodec and CUTLASS
 # have no 3.15 wheels yet. This limits uv.lock, not the published requires-python,
 # so that pip on 3.15 does not fall back to an older release without the limit.
 environments = [
-  "python_full_version < '3.15' and (sys_platform != 'linux' or platform_machine == 'x86_64' or platform_machine == 'aarch64')",
+  "python_full_version < '3.15' and sys_platform != 'emscripten' and (sys_platform != 'linux' or platform_machine == 'x86_64' or platform_machine == 'aarch64')",
 ]
 # Every vllm release caps setuptools below 81 on Python 3.12 and later, which removed
 # pkg_resources; neither vllm nor torch requires it unconditionally.

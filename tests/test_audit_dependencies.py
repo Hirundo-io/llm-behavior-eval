@@ -386,6 +386,17 @@ def test_http_update_needs_the_exact_pair_and_both_published_fixes() -> None:
         ):
             altered = [x | change if x is p else x for x in packages]
             assert audit.check_http_update(entries, altered, osv, github)
+    for dependencies in (
+        [],
+        [{"name": "httpcore2", "marker": "sys_platform != 'emscripten'"}],
+    ):
+        altered = [
+            p | {"dependencies": dependencies} if p["name"] == "httpx2" else p
+            for p in packages
+        ]
+        assert audit.check_http_update(entries, altered, osv, github) == [
+            "missing unconditional HTTPX2 dependency on HTTPcore2"
+        ]
     assert not seen
     [expired] = audit.check_early_updates(
         entries,

@@ -100,6 +100,31 @@ def test_lock_python_versions(python_version: str, is_locked: bool) -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("platform", "machine", "is_locked"),
+    [
+        ("linux", "x86_64", True),
+        ("linux", "aarch64", True),
+        ("linux", "ppc64le", False),
+        ("darwin", "arm64", True),
+        ("win32", "AMD64", True),
+        ("emscripten", "wasm32", False),
+    ],
+)
+def test_lock_platforms(platform: str, machine: str, is_locked: bool) -> None:
+    env = {
+        "python_full_version": "3.14.0",
+        "sys_platform": platform,
+        "platform_machine": machine,
+    }
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    for markers in (
+        root().pyproject["tool"]["uv"]["environments"],
+        lock["supported-markers"],
+    ):
+        assert any(Marker(marker).evaluate(env) for marker in markers) == is_locked
+
+
 @pytest.mark.parametrize("distribution", NATIVE, ids=ids)
 def test_native_distribution_metadata(distribution: Distribution) -> None:
     project = distribution.pyproject["project"]
