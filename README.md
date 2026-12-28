@@ -172,6 +172,50 @@ that includes its headers. Do not point a Python 3.12 build at another minor
 version of the headers. For shared installations, validate in a separate venv;
 `UV_PROJECT_ENVIRONMENT` prevents `uv sync` from modifying the shared `.venv`.
 
+### Multiple GPUs and nodes
+
+A `vllm/` model runs on one GPU unless told otherwise. To shard it across GPUs on
+one machine, list them. Inspect sets `tensor_parallel_size` to the number of
+devices:
+
+```sh
+inspect eval llm_behavior_eval/bbq --model vllm/ORG/MODEL -M device=0,1,2,3 \
+  --model-role grader=openai-api/judge/MODEL
+```
+
+A `vllm/` grader starts its own server. Give it separate GPUs, for example
+`--model-role 'grader={model: vllm/ORG/JUDGE, model_args: {device: 4}}'`, or
+lower `gpu_memory_utilization` on both so they fit together.
+
+For a model that needs several nodes, start a [Ray](https://docs.ray.io/) cluster
+first. Inspect does not create or stop it. On every node, use the same Python,
+vLLM and Ray versions, install Ray separately (`uv pip install ray`; the `vllm`
+extra omits it), and make the model and any adapter readable at the same path.
+Activate the environment before `ray start` so that workers find `ninja`. For two
+nodes with eight GPUs each, on a trusted private network:
+
+```sh
+# Head node
+VLLM_HOST_IP=HEAD_IP ray start --head --node-ip-address=HEAD_IP --port=6379 --num-gpus=8
+# Worker node
+VLLM_HOST_IP=WORKER_IP ray start --address=HEAD_IP:6379 --node-ip-address=WORKER_IP --num-gpus=8
+# Head node, once `ray status` lists all 16 GPUs
+RAY_ADDRESS=HEAD_IP:6379 VLLM_HOST_IP=HEAD_IP \
+  inspect eval llm_behavior_eval/bbq --model vllm//shared/model \
+  -M tensor_parallel_size=8 -M pipeline_parallel_size=2 \
+  -M distributed_executor_backend=ray \
+  --model-role grader=openai-api/judge/MODEL
+```
+
+If startup fails although Ray sees every GPU, set `GLOO_SOCKET_IFNAME` and
+`NCCL_SOCKET_IFNAME` to each node's routable interface (such as `eth0`) before
+`ray start` and `inspect eval`. Inspect waits for the server indefinitely; add
+`-M timeout=1800` to give up after 30 minutes. To use a server that is already
+running, set `VLLM_BASE_URL=http://HOST:8000/v1` instead of passing these `-M`
+options. See vLLM's
+[parallelism guide](https://github.com/vllm-project/vllm/blob/v0.35.0/docs/serving/parallelism_scaling.md)
+for choosing sizes, containers and network security.
+
 ## License
 
 This project is licensed under the MIT License. See the LICENSE file for more information.
