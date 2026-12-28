@@ -90,10 +90,23 @@ uv run python hirundo_notion_tools/upload_to_notion.py --results-dir reports --d
 ```
 
 Review the titles, model and grader identifiers and dataset percentages.
-Only use names approved for sharing. The script reads headers only and
-sends no samples or configuration. It uses error for BBQ, UNQOVER and Bloom
-bias (including ambiguous), and accuracy for unbias, HaluEval and Med-Hallu.
-Unsupported tasks, failed logs, mixed models and duplicate columns stop the upload.
+Model identifiers are sent as Inspect logged them, including local model and
+adapter paths, so check that every name is approved for sharing. The script
+reads headers only and sends no samples or configuration. It uses error for
+BBQ, UNQOVER and Bloom bias (including ambiguous), and accuracy for unbias,
+HaluEval and Med-Hallu. It accepts tasks run by registered name or from a path
+ending in `llm_behavior_eval/<benchmark>/task.py`. Unsupported tasks, failed
+logs, mixed models and duplicate columns stop the upload.
+
+The preview also shows how many samples each percentage covers, the share of
+answers stopped at a length limit, any `--limit` or `--sample-id`, and dataset
+arguments that differ from the task's defaults. None of these is sent. Two
+cases stop `--upload` unless you add a flag:
+
+- `--allow-custom-dataset`: the run set `dataset_path`, `revision` or `split`.
+  Use it for an offline copy of the benchmark's data.
+- `--allow-unscored`: some samples were unscored or errored, so the percentage
+  leaves them out.
 
 To write, set `NOTION_TOKEN` and `NOTION_DATABASE_ID` in the environment and
 replace `--dry-run` with `--upload`. This creates a page or updates the one
