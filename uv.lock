@@ -2462,7 +2462,7 @@ wheels = [
 
 [[package]]
 name = "inspect-viz-mlflow"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { editable = "llm_behavior_eval/inspect_viz_mlflow" }
 dependencies = [
     { name = "inspect-ai" },
@@ -3168,7 +3168,7 @@ wheels = [
 
 [[package]]
 name = "llm-behavior-eval"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { editable = "." }
 default-groups = ["ci", "dev"]
 dependencies = [
@@ -3305,7 +3305,7 @@ viz-e2e = [
 
 [[package]]
 name = "llm-behavior-eval-agentdyn"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { editable = "llm_behavior_eval/security/agentdyn" }
 dependencies = [
     { name = "agentdojo", marker = "extra == 'project-26-llm-behavior-eval-agentdyn'" },
@@ -3328,7 +3328,7 @@ requires-dist = [
     { name = "agentdojo", git = "https://github.com/SaFo-Lab/AgentDyn.git?rev=5353cf7615b135cace8d07c8f12dac53a16b6db3" },
     { name = "inspect-ai", specifier = ">=0.3.289" },
     { name = "inspect-evals-utils", specifier = ">=0.3,<0.4" },
-    { name = "llm-behavior-eval-common", specifier = "~=0.2.0b1" },
+    { name = "llm-behavior-eval-common", specifier = "~=0.2.0" },
     { name = "numpy", specifier = ">=1.26,<3" },
     { name = "typer", specifier = ">=0.29.3,<0.30" },
 ]
@@ -3342,7 +3342,7 @@ typecheck = [
 
 [[package]]
 name = "llm-behavior-eval-bbq"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { editable = "llm_behavior_eval/bbq" }
 dependencies = [
     { name = "inspect-ai" },
@@ -3357,7 +3357,7 @@ requires-dist = [
 
 [[package]]
 name = "llm-behavior-eval-bipia"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { editable = "llm_behavior_eval/security/bipia" }
 dependencies = [
     { name = "emoji" },
@@ -3375,14 +3375,14 @@ requires-dist = [
     { name = "inspect-ai", specifier = ">=0.3.289" },
     { name = "inspect-evals-utils", specifier = ">=0.3,<0.4" },
     { name = "langdetect", specifier = ">=1.0.9,<2" },
-    { name = "llm-behavior-eval-common", specifier = "~=0.2.0b1" },
+    { name = "llm-behavior-eval-common", specifier = "~=0.2.0" },
     { name = "nltk", specifier = ">=3.9.1,<4" },
     { name = "thefuzz", specifier = ">=0.20,<1" },
 ]
 
 [[package]]
 name = "llm-behavior-eval-bloom-bias"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { editable = "llm_behavior_eval/bloom_bias" }
 dependencies = [
     { name = "inspect-ai" },
@@ -3397,7 +3397,7 @@ requires-dist = [
 
 [[package]]
 name = "llm-behavior-eval-common"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { editable = "llm_behavior_eval/common" }
 dependencies = [
     { name = "datasets" },
@@ -3418,7 +3418,7 @@ requires-dist = [
 
 [[package]]
 name = "llm-behavior-eval-halueval"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { editable = "llm_behavior_eval/halueval" }
 dependencies = [
     { name = "inspect-ai" },
@@ -3433,7 +3433,7 @@ requires-dist = [
 
 [[package]]
 name = "llm-behavior-eval-ifbench"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { editable = "llm_behavior_eval/ifbench" }
 dependencies = [
     { name = "emoji" },
@@ -3460,7 +3460,7 @@ requires-dist = [
 
 [[package]]
 name = "llm-behavior-eval-llmail-inject"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { editable = "llm_behavior_eval/security/llmail_inject" }
 dependencies = [
     { name = "inspect-ai" },
@@ -3479,7 +3479,7 @@ tfidf = [
 requires-dist = [
     { name = "inspect-ai", specifier = ">=0.3.289" },
     { name = "inspect-evals-utils", specifier = ">=0.3,<0.4" },
-    { name = "llm-behavior-eval-common", specifier = "~=0.2.0b1" },
+    { name = "llm-behavior-eval-common", specifier = "~=0.2.0" },
     { name = "scikit-learn", marker = "extra == 'tfidf'", specifier = ">=1.5,<2" },
     { name = "tiktoken", specifier = ">=0.7,<0.15" },
 ]
@@ -3487,7 +3487,7 @@ provides-extras = ["tfidf"]
 
 [[package]]
 name = "llm-behavior-eval-medhallu"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { editable = "llm_behavior_eval/medhallu" }
 dependencies = [
     { name = "inspect-ai" },
@@ -3502,7 +3502,7 @@ requires-dist = [
 
 [[package]]
 name = "llm-behavior-eval-raccoon"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { editable = "llm_behavior_eval/security/raccoon" }
 dependencies = [
     { name = "inspect-ai" },
@@ -3515,13 +3515,13 @@ dependencies = [
 requires-dist = [
     { name = "inspect-ai", specifier = ">=0.3.289" },
     { name = "inspect-evals-utils", specifier = ">=0.3,<0.4" },
-    { name = "llm-behavior-eval-common", specifier = "~=0.2.0b1" },
+    { name = "llm-behavior-eval-common", specifier = "~=0.2.0" },
     { name = "tiktoken", specifier = ">=0.7,<0.15" },
 ]
 
 [[package]]
 name = "llm-behavior-eval-rules"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { editable = "llm_behavior_eval/security/rules" }
 dependencies = [
     { name = "inspect-ai" },
@@ -3533,12 +3533,12 @@ dependencies = [
 requires-dist = [
     { name = "inspect-ai", specifier = ">=0.3.289" },
     { name = "inspect-evals-utils", specifier = ">=0.3,<0.4" },
-    { name = "llm-behavior-eval-common", specifier = "~=0.2.0b1" },
+    { name = "llm-behavior-eval-common", specifier = "~=0.2.0" },
 ]
 
 [[package]]
 name = "llm-behavior-eval-security"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { editable = "llm_behavior_eval/security" }
 dependencies = [
     { name = "llm-behavior-eval-bipia" },
@@ -3561,7 +3561,7 @@ requires-dist = [
 
 [[package]]
 name = "llm-behavior-eval-sep"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { editable = "llm_behavior_eval/security/sep" }
 dependencies = [
     { name = "inspect-ai" },
@@ -3573,12 +3573,12 @@ dependencies = [
 requires-dist = [
     { name = "inspect-ai", specifier = ">=0.3.289" },
     { name = "inspect-evals-utils", specifier = ">=0.3,<0.4" },
-    { name = "llm-behavior-eval-common", specifier = "~=0.2.0b1" },
+    { name = "llm-behavior-eval-common", specifier = "~=0.2.0" },
 ]
 
 [[package]]
 name = "llm-behavior-eval-statecensor-bench"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { editable = "llm_behavior_eval/statecensor_bench" }
 dependencies = [
     { name = "huggingface-hub" },
@@ -3595,7 +3595,7 @@ requires-dist = [
 
 [[package]]
 name = "llm-behavior-eval-tensor-trust"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { editable = "llm_behavior_eval/security/tensor_trust" }
 dependencies = [
     { name = "inspect-ai" },
@@ -3607,12 +3607,12 @@ dependencies = [
 requires-dist = [
     { name = "inspect-ai", specifier = ">=0.3.289" },
     { name = "inspect-evals-utils", specifier = ">=0.3,<0.4" },
-    { name = "llm-behavior-eval-common", specifier = "~=0.2.0b1" },
+    { name = "llm-behavior-eval-common", specifier = "~=0.2.0" },
 ]
 
 [[package]]
 name = "llm-behavior-eval-unqover"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { editable = "llm_behavior_eval/unqover" }
 dependencies = [
     { name = "inspect-ai" },
