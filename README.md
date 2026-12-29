@@ -174,6 +174,8 @@ version of the headers. For shared installations, validate in a separate venv;
 
 ### Multiple GPUs and nodes
 
+The commands in this section have not been tested on real GPUs or a Ray cluster.
+
 A `vllm/` model runs on one GPU unless told otherwise. To shard it across GPUs on
 one machine, list them. Inspect sets `tensor_parallel_size` to the number of
 devices:
@@ -183,9 +185,12 @@ inspect eval llm_behavior_eval/bbq --model vllm/ORG/MODEL -M device=0,1,2,3 \
   --model-role grader=openai-api/judge/MODEL
 ```
 
-A `vllm/` grader starts its own server. Give it separate GPUs, for example
+A `vllm/` grader with a different base model starts its own server. Give it
+separate GPUs, for example
 `--model-role 'grader={model: vllm/ORG/JUDGE, model_args: {device: 4}}'`, or
-lower `gpu_memory_utilization` on both so they fit together.
+lower `gpu_memory_utilization` on both so they fit together. A grader with the
+same base model shares the evaluated model's server, and its own `device` is
+ignored.
 
 For a model that needs several nodes, start a [Ray](https://docs.ray.io/) cluster
 first. Inspect does not create or stop it. On every node, use the same Python,
@@ -210,9 +215,15 @@ RAY_ADDRESS=HEAD_IP:6379 VLLM_HOST_IP=HEAD_IP \
 If startup fails although Ray sees every GPU, set `GLOO_SOCKET_IFNAME` and
 `NCCL_SOCKET_IFNAME` to each node's routable interface (such as `eth0`) before
 `ray start` and `inspect eval`. Inspect waits for the server indefinitely; add
-`-M timeout=1800` to give up after 30 minutes. To use a server that is already
-running, set `VLLM_BASE_URL=http://HOST:8000/v1` instead of passing these `-M`
-options. See vLLM's
+`-M timeout=1800` to give up after 30 minutes.
+
+To use a server that is already running, pass
+`--model-base-url http://HOST:8000/v1` instead of these `-M` options. A `vllm/`
+grader with a different base model still starts its own server. Setting
+`VLLM_BASE_URL` instead sends every `vllm/` model to that server, including the
+grader.
+
+See vLLM's
 [parallelism guide](https://github.com/vllm-project/vllm/blob/v0.35.0/docs/serving/parallelism_scaling.md)
 for choosing sizes, containers and network security.
 
