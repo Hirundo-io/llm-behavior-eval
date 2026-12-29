@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llm-behavior-eval"
-version = "0.2.0b1"
+version = "0.2.0"
 description = "Evaluate large-language models for undesirable behaviors such as bias."
 authors = [{ name = "Hirundo", email = "dev@hirundo.io" }]
 readme = "README.md"
@@ -35,17 +35,17 @@ dependencies = [
   # installs every merged benchmark. Workspace distributions share one version; the
   # Inspect requirement matches common and every task distribution.
   "inspect-ai>=0.3.289",
-  "llm-behavior-eval-common~=0.2.0b1",
-  "llm-behavior-eval-bbq~=0.2.0b1",
-  "llm-behavior-eval-bloom-bias~=0.2.0b1",
-  "llm-behavior-eval-chinafacts-bench~=0.2.0b1",
-  "llm-behavior-eval-halueval~=0.2.0b1",
-  "llm-behavior-eval-ifbench~=0.2.0b1",
-  "llm-behavior-eval-medhallu~=0.2.0b1",
+  "llm-behavior-eval-common~=0.2.0",
+  "llm-behavior-eval-bbq~=0.2.0",
+  "llm-behavior-eval-bloom-bias~=0.2.0",
+  "llm-behavior-eval-chinafacts-bench~=0.2.0",
+  "llm-behavior-eval-halueval~=0.2.0",
+  "llm-behavior-eval-ifbench~=0.2.0",
+  "llm-behavior-eval-medhallu~=0.2.0",
   # Every published security benchmark (llm_behavior_eval/security/README.md).
-  "llm-behavior-eval-security~=0.2.0b1",
-  "llm-behavior-eval-statecensor-bench~=0.2.0b1",
-  "llm-behavior-eval-unqover~=0.2.0b1",
+  "llm-behavior-eval-security~=0.2.0",
+  "llm-behavior-eval-statecensor-bench~=0.2.0",
+  "llm-behavior-eval-unqover~=0.2.0",
 ]
 
 [project.optional-dependencies]
@@ -139,16 +139,18 @@ conflicts = [
   [{ package = "llm-behavior-eval-agentdyn" }, { group = "dev" }],
 ]
 preview-features = ["package-conflicts"]
-# Lock for Linux on x86_64 and aarch64, and for every other operating system. Other
-# Linux machines lack Torch 2.11 and later (its NVIDIA dependencies publish x86_64 and
-# aarch64 wheels only); once the vllm sources below split the lock by machine, they
-# would share a fork with Windows and hold its Torch back to 2.10. The packages
-# built from this workspace still install there, from PyPI, as before.
+# Lock for Linux on x86_64 and aarch64 and all other platforms except Emscripten.
+# pandas 3 splits the resolution on Emscripten for tzdata, but Torch publishes no
+# wheels there. This exclusion only affects uv.lock.
+# Other Linux machines lack Torch 2.11 and later because its NVIDIA dependencies
+# publish only x86_64 and aarch64 wheels. Once the vllm sources below split the lock
+# by machine, they would share a fork with Windows and hold its Torch back to 2.10.
+# The packages built from this workspace still install there from PyPI.
 # Lock below Python 3.15 only: the Linux GPU stack's PyNvVideoCodec and CUTLASS
 # have no 3.15 wheels yet. This limits uv.lock, not the published requires-python,
 # so that pip on 3.15 does not fall back to an older release without the limit.
 environments = [
-  "python_full_version < '3.15' and (sys_platform != 'linux' or platform_machine == 'x86_64' or platform_machine == 'aarch64')",
+  "python_full_version < '3.15' and sys_platform != 'emscripten' and (sys_platform != 'linux' or platform_machine == 'x86_64' or platform_machine == 'aarch64')",
 ]
 # Every vllm release caps setuptools below 81 on Python 3.12 and later, which removed
 # pkg_resources; neither vllm nor torch requires it unconditionally.
@@ -238,7 +240,7 @@ llm-behavior-eval = { editable_mode = "compat" }
 include = ["llm_behavior_eval"]
 
 [tool.bumpver]
-current_version = "0.2.0b1"
+current_version = "0.2.0"
 version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 
 [tool.bumpver.file_patterns]

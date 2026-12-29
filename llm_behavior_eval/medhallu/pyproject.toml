@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llm-behavior-eval-medhallu"
-version = "0.2.0b1"
+version = "0.2.0"
 description = "Free-text Med-Hallu (hallucinations in medical question answering) as an Inspect benchmark."
 readme = "README.md"
 license = "MIT"
@@ -16,7 +16,7 @@ requires-python = ">=3.11.5"
 dependencies = [
   # The shared code and Inspect. Never the llm-behavior-eval distribution: it carries the
   # legacy engine (torch, transformers).
-  "llm-behavior-eval-common~=0.2.0b1",
+  "llm-behavior-eval-common~=0.2.0",
   "inspect-ai>=0.3.289",
 ]
 

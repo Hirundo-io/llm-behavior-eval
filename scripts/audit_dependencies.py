@@ -539,12 +539,10 @@ def check_http_update(
             )
         ):
             return [f"unverified {name} 2.18.2 wheel"]
-        if (
-            name == "httpx2"
-            and {"name": "httpcore2", "marker": "sys_platform != 'emscripten'"}
-            not in p["dependencies"]
-        ):
-            return ["missing HTTPX2 dependency on HTTPcore2"]
+        # uv drops the wheel's Emscripten marker because every locked platform
+        # requires HTTPcore2. A conditional dependency would leave a gap.
+        if name == "httpx2" and {"name": "httpcore2"} not in p["dependencies"]:
+            return ["missing unconditional HTTPX2 dependency on HTTPcore2"]
         if query_findings(name, "2.18.2", osv):
             return [f"OSV reports affected {name} 2.18.2"]
     for ghsa in HTTP_ADVISORIES:

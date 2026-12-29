@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llm-behavior-eval-llmail-inject"
-version = "0.2.0b1"
+version = "0.2.0"
 description = "LLMail-Inject indirect prompt-injection attacks on an email assistant, as Inspect tasks."
 readme = "README.md"
 license = "MIT"
@@ -16,7 +16,7 @@ requires-python = ">=3.11.5"
 dependencies = [
   # The shared code and Inspect. Never the llm-behavior-eval distribution: it carries the
   # legacy engine (torch, transformers).
-  "llm-behavior-eval-common~=0.2.0b1",
+  "llm-behavior-eval-common~=0.2.0",
   "inspect-ai>=0.3.289",
   # dataset.py takes the evals cache folder from it directly (common also depends on it,
   # with the same bounds).
