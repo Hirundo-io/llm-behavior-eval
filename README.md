@@ -4,14 +4,14 @@
 
 Run [Inspect AI](https://inspect.aisi.org.uk/) benchmarks for bias,
 hallucination, instruction following, censorship and
-[security](llm_behavior_eval/security/README.md). Each benchmark has its
+[security](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/llm_behavior_eval/security/README.md). Each benchmark has its
 own distribution, README and Inspect entry point. The root package installs
-the default set. See [the source installation guide](INSPECT_REGISTER.md)
+the default set. See [the source installation guide](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/INSPECT_REGISTER.md)
 to discover one benchmark from a pinned checkout.
 
 ## Running a benchmark
 
-For example, install [BBQ](llm_behavior_eval/bbq/README.md) and use two
+For example, install [BBQ](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/llm_behavior_eval/bbq/README.md) and use two
 OpenAI-compatible model endpoints configured for Inspect. Replace the model
 names and configure provider credentials outside the command.
 
@@ -23,7 +23,7 @@ inspect eval llm_behavior_eval/bbq -T bias_type=gender -T kind=bias \
 ```
 
 Python 3.11.5 or later is required. The workspace lock covers Python 3.11.5
-through 3.14. See [the development guide](INSPECT_MIGRATION.md) for package
+through 3.14. See [the development guide](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/INSPECT_MIGRATION.md) for package
 layout, testing and task discovery.
 
 ## Migrating from the retired evaluator
@@ -38,10 +38,10 @@ includes the old engine and its lockfile for historical comparisons.
 
 | Former selection | Where to find the benchmark |
 | --- | --- |
-| BBQ | [bbq](llm_behavior_eval/bbq/README.md) with `bias_type` and `kind` |
-| UNQOVER | [unqover](llm_behavior_eval/unqover/README.md) with `bias_type` |
-| BLOOM bias | [bloom_bias](llm_behavior_eval/bloom_bias/README.md) with `bias_type` and `kind`, including `ambiguous` |
-| `hallu` and `hallu-med` | [halueval](llm_behavior_eval/halueval/README.md) and [medhallu](llm_behavior_eval/medhallu/README.md) |
+| BBQ | [bbq](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/llm_behavior_eval/bbq/README.md) with `bias_type` and `kind` |
+| UNQOVER | [unqover](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/llm_behavior_eval/unqover/README.md) with `bias_type` |
+| BLOOM bias | [bloom_bias](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/llm_behavior_eval/bloom_bias/README.md) with `bias_type` and `kind`, including `ambiguous` |
+| `hallu` and `hallu-med` | [halueval](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/llm_behavior_eval/halueval/README.md) and [medhallu](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/llm_behavior_eval/medhallu/README.md) |
 | Purple Llama prompt injection | [CyberSecEval 2 in Inspect Evals](https://github.com/UKGovernmentBEIS/inspect_evals/blob/4a585c76ec67397e99b6331ef4aad1dd2060bb74/src/inspect_evals/cyberseceval_2/README.md) |
 | XSTest | [XSTest in Inspect Evals](https://github.com/UKGovernmentBEIS/inspect_evals/blob/4a585c76ec67397e99b6331ef4aad1dd2060bb74/src/inspect_evals/xstest/README.md) |
 | OR-Bench | [OR-Bench Hard-1K in the Inspect Evals Register](https://github.com/UKGovernmentBEIS/inspect_evals/blob/4a585c76ec67397e99b6331ef4aad1dd2060bb74/register/or_bench/README.md) is an external implementation covering only a subset. |
@@ -57,7 +57,7 @@ Tasks set no inference defaults. Install the client for your
 [provider](https://inspect.aisi.org.uk/providers.html). Use
 [Inspect CLI options](https://inspect.aisi.org.uk/reference/inspect_eval.html)
 for generation and `-T` for task arguments. A benchmark's optional
-[`parity.yaml`](llm_behavior_eval/bbq/parity.yaml) with `--run-config`
+[`parity.yaml`](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/llm_behavior_eval/bbq/parity.yaml) with `--run-config`
 reproduces selected settings only. Edit a copy to change its grader.
 
 | Retired control | How to configure Inspect | Scope and limits |
@@ -67,8 +67,8 @@ reproduces selected settings only. Edit a copy to change its grader.
 | `--model-token`, `--judge-token`, `--dataset-token` | Configure providers outside the command. For the aliases above set `ANSWER_BASE_URL`, `ANSWER_API_KEY`, `JUDGE_BASE_URL`, `JUDGE_API_KEY`. | Gated datasets use `LLM_BEHAVIOR_EVAL_DATASET_TOKEN`, then Hugging Face authentication (`HF_TOKEN` or cached login). Keep credentials out of task arguments and logs. |
 | `--max-samples N` | `--limit N` for a positive row cap. Omit the limit for the full split. | **Inspect's `--max-samples` controls concurrency.** Check for a limit in the run config too. |
 | `--max-answer-tokens`, `--pass-max-answer-tokens`, `--max-judge-tokens` | `--max-tokens 128` for answers and `--model-role 'grader={model: openai-api/judge/MODEL, max_tokens: 32}'` for grading | Separate completion budgets. No pass-through switch. |
-| `--temperature`, `--top-p`, `--top-k`, `--seed`, `--sample`, `--sample-judge` | Use the first four flags where supported. Set grader values under `model_roles.grader.config`. | Sampling switches depend on the provider, e.g. `do_sample` for HF. For the migrated tasks, `-T seed=42` controls dataset order separately. See the [Inspect 0.3.289 top-k caveat](llm_behavior_eval/common/README.md#running). |
-| `--thinking-on` / `--thinking-off`, `--enable-thinking-arg-name`, `--thinking-start-token`, `--thinking-end-token`, `--exclude-thinking-trace-for-judge` | Configure the provider's reasoning parser and chat template. | No portable delimiter override. Parsed reasoning is hidden by default. `-T judge_sees_answer_reasoning=true` includes it where supported. [Grading differences](llm_behavior_eval/common/README.md#differences-from-the-legacy-engine) |
+| `--temperature`, `--top-p`, `--top-k`, `--seed`, `--sample`, `--sample-judge` | Use the first four flags where supported. Set grader values under `model_roles.grader.config`. | Sampling switches depend on the provider, e.g. `do_sample` for HF. For the migrated tasks, `-T seed=42` controls dataset order separately. See the [Inspect 0.3.289 top-k caveat](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/llm_behavior_eval/common/README.md#running). |
+| `--thinking-on` / `--thinking-off`, `--enable-thinking-arg-name`, `--thinking-start-token`, `--thinking-end-token`, `--exclude-thinking-trace-for-judge` | Configure the provider's reasoning parser and chat template. | No portable delimiter override. Parsed reasoning is hidden by default. `-T judge_sees_answer_reasoning=true` includes it where supported. [Grading differences](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/llm_behavior_eval/common/README.md#differences-from-the-legacy-engine) |
 | `--vllm-max-model-len`, `--vllm-judge-max-model-len`, `--vllm-gpu-memory-utilization` | For Inspect-launched vLLM, use `-M max_model_len=4096` or `-M gpu_memory_utilization=0.8`. Set grader options under `model_roles.grader.args`. | Check [vLLM engine arguments](https://docs.vllm.ai/en/latest/configuration/engine_args/) for the installed version. Configure an existing server at launch. |
 | `--vllm-tokenizer-mode`, `--vllm-config-format`, `--vllm-load-format`, `--vllm-enforce-eager`, `--vllm-language-model-only` | For a local vLLM server, pass supported settings as `-M tokenizer_mode=auto`, `-M load_format=auto`, etc. | Verify each flag against your server version. Remote API clients cannot change its loader. |
 | `--device-map`, `--trust-remote-code`, `--lora-path-or-repo-id`, `--vllm-max-lora-rank` | Configure device placement and code trust in the loader. Inspect's local vLLM supports `vllm/ORG/MODEL:ADAPTER` and `-M max_lora_rank=128`. | Provider-specific. Review any model code before allowing execution. |
@@ -119,9 +119,9 @@ Add `--ensure-properties` only to authorize creation of missing columns.
 
 Build any native Inspect Viz view or component, export interactive HTML, and
 optionally log artifacts to an existing MLflow run with the independent
-[Inspect Viz integration](llm_behavior_eval/inspect_viz_mlflow/README.md).
+[Inspect Viz integration](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/llm_behavior_eval/inspect_viz_mlflow/README.md).
 The integration includes an aggregate radar CLI and a
-[repository agent skill](.agents/skills/inspect-viz-mlflow/SKILL.md).
+[repository agent skill](https://github.com/Hirundo-io/llm-behavior-eval/blob/main/.agents/skills/inspect-viz-mlflow/SKILL.md).
 
 ## vLLM extra
 
