@@ -162,11 +162,6 @@ override-dependencies = ["setuptools>=84.1.0"]
 # with AgentDyn.
 exclude-dependencies = ["pydantic-ai", "vertexai"]
 
-[tool.uv.exclude-newer-package]
-# Remove both HTTP updates together on December 30 after 19:01:54 UTC.
-httpcore2 = "2026-12-23T19:01:52.039051Z"
-httpx2 = "2026-12-23T19:01:53.317160Z"
-
 [tool.uv.workspace]
 # Every distribution in this repository; see "Packaging" in INSPECT_MIGRATION.md.
 # A benchmark PR adds its directory here, to [tool.uv.sources], to the dev group and

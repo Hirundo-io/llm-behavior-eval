@@ -26,10 +26,6 @@ conflicts = [[
 exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
 exclude-newer-span = "P7D"
 
-[options.exclude-newer-package]
-httpcore2 = "2026-12-23T19:01:52.039051Z"
-httpx2 = "2026-12-23T19:01:53.31716Z"
-
 [manifest]
 members = [
     "inspect-viz-mlflow",

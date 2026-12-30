@@ -33,17 +33,3 @@ version = "13.0.0"
 summary = "ImageMath integer division or modulo on a crafted pixel crashes the process (CVE-2026-137940)"
 expires = 2027-01-15
 reason = "Rechecked 2026-12-28: GHSA-rr9w-vmjp-9cg9 lists no patched version and PyPI still lists 13.0.0 as latest. No direct ImageMath use found in this repository. Upgrade and remove this entry when a fixed release is available."
-
-[[early-update]]
-package = "httpx2"
-version = "2.18.2"
-advisory = "GHSA-wwwj-544w-g5v6"
-cutoff = 2026-12-23T19:01:53.317160Z
-reason = "HTTPX2 2.18.2 fixes the upstream compressed-response and streaming advisories."
-
-[[early-update]]
-package = "httpcore2"
-version = "2.18.2"
-advisory = "GHSA-wwwj-544w-g5v6"
-cutoff = 2026-12-23T19:01:52.039051Z
-reason = "HTTPX2 2.18.2 requires HTTPcore2 at exactly 2.18.2 outside Emscripten. The advisory applies to HTTPX2 only."
