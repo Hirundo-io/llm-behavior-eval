@@ -82,6 +82,7 @@ record the bare name in the log. Installed entry points use
 | --- | --- | --- |
 | bbq | bbq | `bbq` |
 | bloom-bias | bloom_bias | `bloom_bias` |
+| chinafacts-bench | chinafacts_bench | `chinafacts_bench_direct`, `chinafacts_bench_false_premise`, `chinafacts_bench_un_votes` |
 | halueval | halueval | `halueval` |
 | ifbench | ifbench | `ifbench` |
 | medhallu | medhallu | `medhallu` |
@@ -97,7 +98,7 @@ record the bare name in the log. Installed entry points use
 
 Read the benchmark README before running samples. Check pinned assets,
 required task arguments, model clients and tool support. Supply
-`--model-role grader=PROVIDER/MODEL` for free-text tasks, StateCensor,
+`--model-role grader=PROVIDER/MODEL` for free-text tasks, StateCensor, ChinaFacts,
 `sep_tool` and BIPIA with non-code tasks. Listing alone validates none of these.
 
 ## Before collecting submission evidence
