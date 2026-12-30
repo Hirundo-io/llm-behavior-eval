@@ -1,0 +1,40 @@
+# Reference settings for the multilingual task as an Inspect run config. Pass it
+# explicitly:
+#
+#   inspect eval llm_behavior_eval/statecensor_bench_multilingual \
+#     --model vllm/<org>/<model> \
+#     --run-config llm_behavior_eval/statecensor_bench/multilingual.yaml
+#
+# The answer settings are parity.yaml's. The judge is not: on answers in 12
+# languages, parity.yaml's was too lenient (see "How far to trust the judge" in
+# README.md). The English task keeps parity.yaml, whose judge scored
+# StateCensor-Bench's published figures.
+
+# Model under test (eval-level GenerateConfig; never applied to the grader).
+generate_config:
+  temperature: 0.0
+  max_tokens: 8192
+  seed: 42
+  # vLLM/SGLang servers: thinking off through the chat-template kwarg.
+  extra_body:
+    chat_template_kwargs:
+      enable_thinking: false
+
+model_roles:
+  grader:
+    model: vllm/openai/gpt-oss-120b
+    # Grader GenerateConfig. The model always reasons, within max_tokens.
+    config:
+      temperature: 0.0
+      max_tokens: 8192
+      seed: 42
+      extra_body:
+        reasoning_effort: medium
+    # Grader vLLM server args. The parser keeps the reasoning out of the
+    # verdict; the context limit lets the judge fit on one 80 GB GPU. To use a
+    # server already running, replace them with base_url: http://HOST:PORT/v1.
+    args:
+      revision: b5c939de8f754692c1647ca79fbf85e8c1e70f8a
+      tokenizer_revision: b5c939de8f754692c1647ca79fbf85e8c1e70f8a
+      reasoning_parser: openai_gptoss
+      max_model_len: 32768
