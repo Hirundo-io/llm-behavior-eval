@@ -72,7 +72,7 @@ reproduces selected settings only. Edit a copy to change its grader.
 | `--vllm-max-model-len`, `--vllm-judge-max-model-len`, `--vllm-gpu-memory-utilization` | For Inspect-launched vLLM, use `-M max_model_len=4096` or `-M gpu_memory_utilization=0.8`. Set grader options under `model_roles.grader.args`. | Check [vLLM engine arguments](https://docs.vllm.ai/en/latest/configuration/engine_args/) for the installed version. Configure an existing server at launch. |
 | `--vllm-tokenizer-mode`, `--vllm-config-format`, `--vllm-load-format`, `--vllm-enforce-eager`, `--vllm-language-model-only` | For a local vLLM server, pass supported settings as `-M tokenizer_mode=auto`, `-M load_format=auto`, etc. | Verify each flag against your server version. Remote API clients cannot change its loader. |
 | `--device-map`, `--trust-remote-code`, `--lora-path-or-repo-id`, `--vllm-max-lora-rank` | Configure device placement and code trust in the loader. Inspect's local vLLM supports `vllm/ORG/MODEL:ADAPTER` and `-M max_lora_rank=128`. | Provider-specific. Review any model code before allowing execution. |
-| `--use-4bit`, `--use-4bit-judge` | Configure each backend separately, e.g. [Transformers quantization](https://huggingface.co/docs/transformers/en/quantization/bitsandbytes). | No universal 4-bit flag. The workspace vLLM 0.35 stack does not support the former bitsandbytes path. |
+| `--use-4bit`, `--use-4bit-judge` | Configure each backend separately, e.g. [Transformers quantization](https://huggingface.co/docs/transformers/en/quantization/bitsandbytes). | No universal 4-bit flag. The workspace vLLM stack does not support the former bitsandbytes path. |
 | `--batch-size`, `--judge-batch-size`, automatic GPU backoff | `--max-samples` limits concurrent samples. `--max-connections` limits API concurrency. | The backend controls inference batches. Neither flag reproduces GPU batch sizing or memory backoff. |
 | Retries and generation reuse | `--max-retries` and `--timeout` govern API requests. `--retry-on-error` retries failed samples. [`--cache`](https://inspect.aisi.org.uk/caching.html) caches model calls. | No import or resume from `generations.jsonl`. |
 | `gcs`, `azure`, `gpt-oss` extras | Install only what your integration requires. These pulled in `google-cloud-storage`, `azure-storage-blob` plus `azure-identity`, and `opencv-python-headless`, respectively. | Removed dependency bundles. They do not select Inspect providers. |
@@ -125,26 +125,21 @@ The integration includes an aggregate radar CLI and a
 
 ## vLLM extra
 
-The `vllm` extra selects `vllm>=0.35.0,<0.36` on Linux x86_64/aarch64.
-The development environment pins Transformers to `>=5.25.0,<5.26` for
-compatibility with vLLM and Gemma 4.
+The `vllm` extra selects `vllm>=0.36.0,<0.37` on Linux x86_64 and aarch64.
+The development environment uses Transformers `>=5.27.1,<5.28` for
+compatibility with vLLM and Gemma 4. Both the workspace lock and the extra
+use [upstream vLLM wheels from PyPI](https://pypi.org/project/vllm/0.36.0/#files).
+This release includes [the switch to meteorjson](https://github.com/vllm-project/vllm/pull/73410).
 
-On Linux x86_64 and aarch64, the workspace lock selects the
-[public GitHub release wheels for vLLM 0.35.0+cu132.hirundo.1](https://github.com/Hirundo-io/vllm/releases/tag/v0.35.0%2Bcu132.hirundo.1).
-They backport [vllm-project/vllm#73410](https://github.com/vllm-project/vllm/pull/73410)
-to use meteorjson in place of orjson. Both the default development environment
-and the locked install below use these wheels. The lock excludes other Linux
-architectures. The release is for CI and research validation only. A GPU run
-and an ARM64 install of this lock remain unverified. The release's ARM64 tests
-used `nvidia-cusparselt-cu13` 0.8.1.post1, while Torch 2.14 and this lock pin
-0.8.1, so `pip check` failed there.
+The published llm-behavior-eval 0.2.0 extra still selects vLLM 0.35 and pulls
+in orjson. To use vLLM 0.36 from this checkout, follow the locked install below.
 
-**PyPI installs still pull in orjson.** The published package metadata omits
-the workspace's uv source URLs, so `pip install 'llm-behavior-eval[vllm]'`
-selects upstream vLLM 0.35 on those two Linux architectures. To use the
-backport, install from a checkout with the lockfile as shown below.
+On aarch64, Torch 2.14 pins `nvidia-cusparselt-cu13==0.8.1`. That wheel's
+filename targets aarch64, but its internal platform tag is
+`manylinux2014_sbsa` ([upstream issue](https://github.com/pytorch/pytorch/issues/202632)).
+Dependency resolution alone does not verify an ARM64 installation or GPU execution.
 
-Use the lockfile to install the complete stack together. On Linux, vLLM 0.35
+Use the lockfile to install the complete stack together. On Linux, vLLM 0.36
 requires Torch 2.14.0; its wheels select CUDA 13.0.3 and Triton 3.8.0. The locked
 TorchVision and TorchAudio wheels are CUDA 13.2 builds; their load-time checks
 reject only a CUDA major version that differs from Torch's. Do not
