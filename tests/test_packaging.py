@@ -276,8 +276,7 @@ def test_workspace_registers_every_member() -> None:
         if source == {"workspace": True}
     }
     assert workspace >= set(names)
-    # The one other source is vLLM without orjson ("vLLM extra" in README.md).
-    assert {normalize(name) for name in sources} - workspace == {"vllm"}
+    assert {normalize(name) for name in sources} == workspace
     assert missing_from_dev(pyproject, names) == set()
     # Every package is in place under the repository root.
     assert pyproject["tool"]["pyrefly"]["search-path"] == [".", "tests", "scripts"]
@@ -333,35 +332,45 @@ def test_only_conflicting_members_may_stay_out_of_dev() -> None:
 
 
 def test_vllm_release_wheels_match_each_linux_architecture() -> None:
-    version = "0.35.0+cu132.hirundo.1"
-    release = version.replace("+", "%2B")
+    version = "0.36.0"
+    # SHA-256 digests of the upstream v0.36.0 release assets, also on PyPI.
     machines = {
-        "x86_64": "2300659d5cdd090edab1e674cbb5978cd853c53b114aef924a30030b39dccc8c",
-        "aarch64": "2d16bf95343da722ad398b617b18497eee267e8d39d158bbc9d6da890993c902",
+        "x86_64": "5c3646be753395bb16f0f393ff9d9c4b2200037fa76ecf3438d0cbc8d08ca675",
+        "aarch64": "e85d962c84a5b1187ff8521b716669be83b97e2d667bf01a5219c6e9b8559c45",
     }
-    sources = root().pyproject["tool"]["uv"]["sources"]["vllm"]
     packages = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))["package"]
     assert not {"orjson", "meteorjson-orjson"} & {
         normalize(p["name"]) for p in packages
     }
-    builds = [p for p in packages if p["name"] == "vllm"]
-    project = next(p for p in packages if p["name"] == "llm-behavior-eval")
-    extra = project["optional-dependencies"]["vllm"]
-    assert len(sources) == len(builds) == len(machines)
+    [build] = [p for p in packages if p["name"] == "vllm"]
+    assert build["source"] == {"registry": "https://pypi.org/simple"}
+    assert build["version"] == version
+    assert "meteorjson" in {d["name"] for d in build["dependencies"]}
+    assert len(build["wheels"]) == len(machines)
+    [project] = [p for p in packages if p["name"] == "llm-behavior-eval"]
+    [locked] = project["optional-dependencies"]["vllm"]
+    assert locked["name"] == "vllm"
+    [extra] = root().pyproject["project"]["optional-dependencies"]["vllm"]
+    requirement = Requirement(extra)
+    assert requirement.name == "vllm" and requirement.url is None
+    assert version in requirement.specifier
+    assert requirement.marker is not None
     for machine, digest in machines.items():
-        url = (
-            f"https://github.com/Hirundo-io/vllm/releases/download/v{release}/"
-            f"vllm-{release}-cp38-abi3-manylinux_2_28_{machine}.whl"
-        )
-        marker = f"sys_platform == 'linux' and platform_machine == '{machine}'"
-        assert {"url": url, "marker": marker} in sources
         env = {"sys_platform": "linux", "platform_machine": machine}
-        [selected] = [d for d in extra if Marker(d["marker"]).evaluate(env)]
-        assert selected["source"] == {"url": url}
-        [build] = [p for p in builds if p["source"] == selected["source"]]
-        assert selected["version"] == build["version"] == version
-        assert build["wheels"] == [{"url": url, "hash": f"sha256:{digest}"}]
-        assert "meteorjson" in {d["name"] for d in build["dependencies"]}
+        assert requirement.marker.evaluate(env)
+        assert Marker(locked["marker"]).evaluate(env)
+        filename = f"vllm-{version}-cp311-abi3-manylinux_2_28_{machine}.whl"
+        [wheel] = [w for w in build["wheels"] if w["url"].endswith(f"/{filename}")]
+        assert wheel["url"].startswith("https://files.pythonhosted.org/packages/")
+        assert wheel["hash"] == f"sha256:{digest}"
+    for platform, machine in (
+        ("linux", "ppc64le"),
+        ("darwin", "x86_64"),
+        ("win32", "AMD64"),
+    ):
+        assert not requirement.marker.evaluate(
+            {"sys_platform": platform, "platform_machine": machine}
+        )
 
 
 def test_root_installs_every_member() -> None:

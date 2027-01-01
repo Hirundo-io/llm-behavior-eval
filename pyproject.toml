@@ -51,7 +51,7 @@ dependencies = [
 mlflow = ["mlflow>=2.0.0"]
 # vLLM publishes Linux wheels only. Torch pins Triton and the CUDA runtime together.
 vllm = [
-  "vllm>=0.35.0,<0.36; sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')",
+  "vllm>=0.36.0,<0.37; sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')",
 ]
 
 [dependency-groups]
@@ -62,11 +62,11 @@ dev = [
   "pyyaml>=6.0.2",
   "pre-commit>=4.3.0",
   "llm-behavior-eval[mlflow,vllm]",
-  # Local hf/ graders in the free-text parity configs. vLLM 0.35 needs
-  # Transformers below 5.26 and 5.25.0 fixes GHSA-p9cj-vqc4-6qf6.
+  # Local hf/ graders in the free-text parity configs. Keep Transformers within
+  # the range supported by vLLM 0.36 and tested with Gemma 4.
   "accelerate<2.0.0",
   "torch<3.0.0",
-  "transformers>=5.25.0,<5.26",
+  "transformers>=5.27.1,<5.28",
   # Every workspace distribution, installed editable in the dev environment, except
   # those that conflict with it ([tool.uv] conflicts).
   "llm-behavior-eval-common",
@@ -141,8 +141,7 @@ preview-features = ["package-conflicts"]
 # pandas 3 splits the resolution on Emscripten for tzdata, but Torch publishes no
 # wheels there. This exclusion only affects uv.lock.
 # Other Linux machines lack Torch 2.11 and later because its NVIDIA dependencies
-# publish only x86_64 and aarch64 wheels. Once the vllm sources below split the lock
-# by machine, they would share a fork with Windows and hold its Torch back to 2.10.
+# publish only x86_64 and aarch64 wheels.
 # The packages built from this workspace still install there from PyPI.
 # Lock below Python 3.15 only: the Linux GPU stack's PyNvVideoCodec and CUTLASS
 # have no 3.15 wheels yet. This limits uv.lock, not the published requires-python,
@@ -205,13 +204,6 @@ llm-behavior-eval-sep = { workspace = true }
 llm-behavior-eval-statecensor-bench = { workspace = true }
 llm-behavior-eval-tensor-trust = { workspace = true }
 llm-behavior-eval-unqover = { workspace = true }
-# vLLM without orjson ("vLLM extra" in README.md). Sources apply to uv.lock only: the
-# published extra still installs vLLM from PyPI. Drop these, and the environments
-# narrowing above, once a vLLM release without orjson fits the extra's range.
-vllm = [
-  { url = "https://github.com/Hirundo-io/vllm/releases/download/v0.35.0%2Bcu132.hirundo.1/vllm-0.35.0%2Bcu132.hirundo.1-cp38-abi3-manylinux_2_28_x86_64.whl", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
-  { url = "https://github.com/Hirundo-io/vllm/releases/download/v0.35.0%2Bcu132.hirundo.1/vllm-0.35.0%2Bcu132.hirundo.1-cp38-abi3-manylinux_2_28_aarch64.whl", marker = "sys_platform == 'linux' and platform_machine == 'aarch64'" },
-]
 
 [tool.uv.config-settings-package]
 # Every benchmark distribution's (and the shared package's) directory sits inside llm_behavior_eval/ (each maps its
